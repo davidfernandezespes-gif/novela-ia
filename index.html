@@ -743,8 +743,8 @@ textarea { resize: vertical; }
             </div>
             <div>
               <label>O subir libro directo</label>
-              <button type="button" class="btn" style="width:100%" id="btnPickDirectBook">⬆ Cargar .txt / .docx / .epub</button>
-              <input type="file" id="inpDirectBook" accept=".txt,.md,.pdf,.epub,.docx" style="display:none">
+              <button type="button" class="btn" style="width:100%" id="btnPickDirectBook">⬆ Cargar libro (.txt o .md)</button>
+              <input type="file" id="inpDirectBook" accept=".txt,.md" style="display:none">
             </div>
           </div>
           <div style="margin-top:12px">
@@ -785,6 +785,7 @@ textarea { resize: vertical; }
               <button type="button" class="btn" id="btnAdaptOnlyBibleCanonFirst">Solo adaptar Biblia y Canon primero</button>
             </div>
           </div>
+          <div id="analisisLibroBox" style="display:none;margin-top:14px"></div>
           <div class="row" style="margin-top:12px" id="srcBookDefaultBtnsRow">
             <button type="button" class="btn primary" id="btnGenIdeasFromSrc">Dame 6 ideas de este libro</button>
           </div>
@@ -1126,6 +1127,11 @@ textarea { resize: vertical; }
       </div>
     </div>
 
+    <div id="mFixedBox" style="display:none;margin-top:12px">
+      <label for="mFixedProvSel">Proveedor que usar siempre (modo fijo)</label>
+      <select id="mFixedProvSel" style="width:100%"></select>
+      <div id="mFixedNote" style="font-size:0.8rem;color:var(--muted);margin-top:4px"></div>
+    </div>
     <div class="row" style="justify-content:space-between;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
       <span id="mSummaryLine" style="font-family:monospace;font-size:0.83rem;color:var(--muted)">0 cuenta(s) en 0 motor(es) · 0 en pausa</span>
       <div class="row" style="gap:8px">
@@ -1145,16 +1151,18 @@ textarea { resize: vertical; }
     </div>
 
     <div id="mGuideBox" class="info-box" style="margin-top:10px">
-      <strong>Dónde pegar la plantilla de claves (fuera de esta app, en Google AI Studio):</strong>
+      <strong>Cómo añadir tus claves de IA en la nube:</strong>
       <ol style="margin:6px 0 10px;padding-left:20px;line-height:1.55;font-size:0.82rem">
-        <li>Descarga o copia la plantilla de <b>IA 100% gratuitas</b> de abajo y rellena tus claves de Gemini y demás proveedores en el Bloc de notas.</li>
-        <li>En la barra superior/lateral de <b>Google AI Studio</b> (icono de engranaje <b>Settings ⚙️</b> &gt; <b>Secrets</b>, fuera de la vista previa de Novela IA), crea un secreto llamado <code style="color:var(--primary);font-weight:700">AI_KEYS_JSON</code>.</li>
-        <li>Pega ahí todo el texto de la plantilla rellena y guarda. <i>(Por seguridad de AI Studio no hay casilla para subir claves dentro de la app.)</i></li>
+        <li>Descarga la plantilla de abajo (.json), o la de .env.</li>
+        <li>Ábrela con el Bloc de notas y rellena tus claves. Los huecos vacíos o con «PEGA_AQUI» se ignoran.</li>
+        <li>Pulsa <b>⬆ Subir plantilla rellena</b> y elige el archivo. Las claves se guardan en esta app, en tu navegador.</li>
       </ol>
       <div class="row" style="gap:8px;margin-bottom:8px">
         <button type="button" class="btn primary sm" id="mDlJson">⬇ Descargar plantilla gratis (.json)</button>
         <button type="button" class="btn sm" id="mDlEnv">⬇ Descargar plantilla (.env)</button>
-        <button type="button" class="btn sm" id="mCopyJson">📋 Copiar plantilla AI_KEYS_JSON</button>
+        <button type="button" class="btn sm" id="mCopyJson">📋 Copiar plantilla</button>
+      <label class="btn primary sm" style="cursor:pointer">⬆ Subir plantilla rellena<input type="file" id="inpKeysJson" accept=".json,.env,.txt" style="display:none"></label>
+      <div id="mKeysImportStatus" style="font-size:0.8rem;color:var(--muted);margin-top:6px"></div>
       </div>
       <div style="font-size:0.78rem;color:var(--muted);font-family:monospace">Los huecos vacíos o con "PEGA_AQUI_..." se ignoran solos. Para Cloudflare usa el formato ACCOUNT_ID:API_TOKEN (o los secretos CLOUDFLARE_ACCOUNT_ID y CLOUDFLARE_API_TOKEN).</div>
     </div>
@@ -1704,6 +1712,21 @@ async function detectLoadedLocalModel(chatUrl) {
   }
 }
 
+// LM Studio a veces responde HTTP 500/503 (modelo que se reinicia, memoria justa). Se reintenta en vez de parar la tarea.
+async function callOpenAICompatibleRetry(engine, prompt, temp, signal, system) {
+  const esperas = [15000, 30000, 60000];
+  for (let intento = 0; ; intento++) {
+    try {
+      return await callOpenAICompatible(engine, prompt, temp, signal, system);
+    } catch (e) {
+      if (e && e.name === "AbortError") throw e;
+      const esServidor = /HTTP 5\d\d/.test(String((e && e.message) || ""));
+      if (!esServidor || intento >= esperas.length) throw e;
+      setMsDraftStatus("LM Studio dio error del servidor (" + String(e.message).slice(0, 60) + "…). Reintento automático en " + (esperas[intento] / 1000) + " s.", true);
+      await new Promise(r => setTimeout(r, esperas[intento]));
+    }
+  }
+}
 async function callOpenAICompatible(engine, prompt, temp, signal, system) {
   const base = normalizeLocalBase(engine.url, engine.fallbackBase);
   let models = [];
@@ -1797,10 +1820,15 @@ async function runPromptCore(prompt, tier = "default", system = null) {
   const prov = AI_CFG.provider || "lmstudio";
   const attempts = [];
   if (prov === "lmstudio" || prov === "auto") {
-    attempts.push({ tag: "Bionic", run: () => callOpenAICompatible({
+    attempts.push({ tag: "Bionic", run: () => callOpenAICompatibleRetry({
       label: "LM Studio", url: AI_CFG.localUrl, model: AI_CFG.localModel, fallbackBase: "http://localhost:1234",
       onModel: m => { AI_CFG.localModel = m; persistAiCfg(); }
     }, prompt, temp, sig, sysText) });
+  }
+  if (prov !== "lmstudio" && prov !== "auto") {
+    const nc = nubeConfig(prov);
+    if (nc) attempts.push({ tag: nc.label, run: () => callCloudChat(nc, prompt, temp, sig, sysText) });
+    else attempts.push({ tag: prov, run: () => { throw new Error("Falta la clave de " + prov + ". Sube la plantilla de claves en Motores."); } });
   }
   if (prov === "auto" && AI_CFG.groqKey) attempts.push({ tag: "Groq", run: () => callCloudChat({ label: "Groq", url: "https://api.groq.com/openai/v1/chat/completions", key: AI_CFG.groqKey, model: (AI_CFG.models && AI_CFG.models.groq) || "llama-3.3-70b-versatile" }, prompt, temp, sig, sysText) });
   if (prov === "auto" && AI_CFG.orKey) attempts.push({ tag: "OpenRouter", run: () => callCloudChat({ label: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", key: AI_CFG.orKey, model: (AI_CFG.models && AI_CFG.models.openrouter) || "openrouter/free" }, prompt, temp, sig, sysText) });
@@ -2267,12 +2295,88 @@ function setCatalogKeyVal(id, raw) {
   }
 }
 
+// Endpoints de cada proveedor en la nube (formato compatible con OpenAI)
+const NUBE_ENDPOINTS = {
+  gemini: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+  groq: "https://api.groq.com/openai/v1/chat/completions",
+  cerebras: "https://api.cerebras.ai/v1/chat/completions",
+  openrouter: "https://openrouter.ai/api/v1/chat/completions",
+  mistral: "https://api.mistral.ai/v1/chat/completions",
+  sambanova: "https://api.sambanova.ai/v1/chat/completions",
+  nvidia: "https://integrate.api.nvidia.com/v1/chat/completions",
+  github: "https://models.github.ai/inference/chat/completions",
+  together: "https://api.together.xyz/v1/chat/completions",
+  huggingface: "https://router.huggingface.co/v1/chat/completions",
+  cohere: "https://api.cohere.ai/compatibility/v1/chat/completions",
+  xai: "https://api.x.ai/v1/chat/completions"
+};
+// Configuración lista para llamar a un proveedor de la nube, o null si falta su clave
+function nubeConfig(id) {
+  const item = CASCADE_CATALOG.find(x => x.id === id);
+  if (!item || id === "lmstudio") return null;
+  let key = getCatalogKeyVal(id), url = NUBE_ENDPOINTS[id] || "";
+  if (id === "gemini") key = (AI_CFG.geminiKeys || [])[0] || "";
+  if (id === "cloudflare") {
+    const [acc, tok] = String(key).split(":");
+    url = acc && tok ? "https://api.cloudflare.com/client/v4/accounts/" + acc.trim() + "/ai/v1/chat/completions" : "";
+    key = tok ? tok.trim() : "";
+  }
+  if (!url || !key) return null;
+  return { label: item.name, url, key: String(key).trim(), model: (AI_CFG.models && AI_CFG.models[id]) || item.defaultModel };
+}
+// Importa la plantilla rellena (.json o .env). Ignora huecos y nombres que no reconoce.
+function aplicarPlantillaClaves(texto) {
+  let obj = null;
+  try { obj = JSON.parse(texto); } catch (e) {
+    obj = {};
+    texto.split(/\r?\n/).forEach(l => { const m = l.match(/^\s*([A-Za-z0-9_]+)\s*=\s*"?(.*?)"?\s*$/); if (m) obj[m[1]] = m[2]; });
+  }
+  if (obj && obj.claves && typeof obj.claves === "object") obj = obj.claves;
+  const norm = k => String(k).toLowerCase().replace(/_api_key|_api|_key|_token|_access|[^a-z0-9]/g, "");
+  const ALIAS = { hf: "huggingface" };
+  const porId = {}, ignoradas = [];
+  let cfAcc = "", cfTok = "";
+  Object.entries(obj || {}).forEach(([k, v]) => {
+    const val = Array.isArray(v) ? v.join(",") : String(v == null ? "" : v).trim();
+    if (!val || /PEGA_AQUI|PEGA_TU/i.test(val)) { ignoradas.push(k); return; }
+    const id = norm(k);
+    if (id === "cloudflareaccountid") cfAcc = val;
+    else if (id === "cloudflare") cfTok = val;
+    else if (ALIAS[id] || CASCADE_CATALOG.some(x => x.id === id && x.id !== "lmstudio")) porId[ALIAS[id] || id] = val;
+    else ignoradas.push(k);
+  });
+  if (cfAcc && cfTok) porId.cloudflare = cfAcc + ":" + cfTok;
+  const aplicadas = Object.keys(porId);
+  aplicadas.forEach(id => setCatalogKeyVal(id, porId[id]));
+  persistAiCfg(); renderMotorModalUI(); renderSidebar();
+  const st = $("#mKeysImportStatus");
+  if (st) st.textContent = aplicadas.length
+    ? "✓ Claves guardadas: " + aplicadas.join(", ") + (ignoradas.length ? ". Ignoradas (vacías o sin reconocer): " + ignoradas.join(", ") : "")
+    : "No encontré ninguna clave válida en el archivo. Revisa que hayas rellenado los huecos.";
+  return aplicadas.length;
+}
+$("#inpKeysJson").onchange = async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
+  const txt = await f.text().catch(() => "");
+  aplicarPlantillaClaves(txt);
+};
 function renderMotorModalUI() {
   if (!Array.isArray(AI_CFG.order)) AI_CFG.order = CASCADE_CATALOG.map(x => x.id);
   if (!Array.isArray(AI_CFG.enabled)) AI_CFG.enabled = CASCADE_CATALOG.map(x => x.id);
   if (!AI_CFG.models) AI_CFG.models = {};
 
   const isAuto = (AI_CFG.provider || "lmstudio") === "auto";
+  const fixedSel = $("#mFixedProvSel");
+  if (fixedSel) {
+    const opciones = [{ id: "lmstudio", name: "LM Studio (PC)" }].concat(CASCADE_CATALOG.filter(x => x.id !== "lmstudio" && NUBE_ENDPOINTS[x.id] || x.id === "cloudflare").map(x => ({ id: x.id, name: x.name })));
+    fixedSel.innerHTML = opciones.map(o => `<option value="${o.id}">${esc(o.name)}${o.id === "lmstudio" || nubeConfig(o.id) ? "" : " · falta la clave"}</option>`).join("");
+    const cur = AI_CFG.provider && AI_CFG.provider !== "auto" ? AI_CFG.provider : "lmstudio";
+    fixedSel.value = opciones.some(o => o.id === cur) ? cur : "lmstudio";
+    fixedSel.onchange = () => { AI_CFG.provider = fixedSel.value; persistAiCfg(); renderMotorModalUI(); };
+    $("#mFixedBox").style.display = isAuto ? "none" : "";
+    const nota = $("#mFixedNote");
+    if (nota) nota.textContent = fixedSel.value === "lmstudio" ? "Usa solo LM Studio en tu PC." : "Usa solo " + fixedSel.options[fixedSel.selectedIndex].textContent.replace(/ · falta la clave/, "") + ". Si falla, no cambia a otro proveedor.";
+  }
   $("#mModeAuto").style.background = isAuto ? "var(--surface)" : "transparent";
   $("#mModeAuto").style.color = isAuto ? "var(--ink)" : "var(--muted)";
   $("#mModeFixed").style.background = !isAuto ? "var(--surface)" : "transparent";
@@ -2412,7 +2516,7 @@ $("#btnCloseMotorModal").onclick = () => $("#motorModalBg").classList.remove("op
 $("#btnCloseMotorModal2").onclick = () => $("#motorModalBg").classList.remove("open");
 
 $("#mModeAuto").onclick = () => { AI_CFG.provider = "auto"; renderMotorModalUI(); };
-$("#mModeFixed").onclick = () => { AI_CFG.provider = "lmstudio"; renderMotorModalUI(); };
+$("#mModeFixed").onclick = () => { AI_CFG.provider = (AI_CFG.provider && AI_CFG.provider !== "auto") ? AI_CFG.provider : "lmstudio"; persistAiCfg(); renderMotorModalUI(); };
 $("#mRotAll").onclick = () => { MODAL_ROT_MODE = "all"; renderMotorModalUI(); };
 $("#mRotCascade").onclick = () => { MODAL_ROT_MODE = "cascade"; renderMotorModalUI(); };
 
@@ -3840,15 +3944,72 @@ $("#inpRefFile").onchange = async e => {
   $("#refsItemsBox").innerHTML = CUR_BOOK.refs.map(r => `<div class="info-box"><strong>${esc(r.nombre)}</strong> (${esc(r.tipo)}): ${esc(r.voz || "")}</div>`).join("");
 };
 $("#btnPickDirectBook").onclick = () => $("#inpDirectBook").click();
+let UPLOADED_BOOK = null; // { nombre, texto, analisis } — fuente de análisis; NO sustituye los capítulos del libro abierto
+// Muestra representativa: inicio, tres puntos del medio y final (un libro entero no cabe en el modelo)
+function muestraLibroParaAnalisis(texto) {
+  const n = texto.length, t = 2500;
+  const partes = [0, 0.33, 0.66].map(p => texto.slice(Math.floor(n * p), Math.floor(n * p) + t));
+  partes.push(texto.slice(Math.max(0, n - t)));
+  return partes.join("\n[...]\n");
+}
+function parseAnalisisLibro(raw) {
+  const s0 = raw.indexOf("{"), e0 = raw.lastIndexOf("}");
+  if (s0 < 0 || e0 < 0) return null;
+  try { return JSON.parse(raw.slice(s0, e0 + 1)); } catch (err) { return null; }
+}
+const listaTxt = v => Array.isArray(v) ? v.join(", ") : String(v || "—");
+function renderAnalisisLibro() {
+  const box = $("#analisisLibroBox"); if (!box) return;
+  if (!UPLOADED_BOOK) { box.style.display = "none"; box.innerHTML = ""; return; }
+  box.style.display = "";
+  const a = UPLOADED_BOOK.analisis;
+  const izq = !a
+    ? `<em>Analizando «${esc(UPLOADED_BOOK.nombre)}»… (puede tardar un poco)</em>`
+    : `<div><strong>Género:</strong> ${esc(listaTxt(a.genero))}</div>
+       <div><strong>Subgénero:</strong> ${esc(listaTxt(a.subgenero))}</div>
+       <div><strong>Temática:</strong> ${esc(listaTxt(a.tematica))}</div>
+       <div><strong>Tono:</strong> ${esc(a.tono || "—")}</div>
+       <div><strong>Orientación / identidad LGTBQ+:</strong> ${esc(a.lgbt || "—")}</div>
+       <div><strong>Intensidad:</strong> ${esc(a.intensidad || "—")}</div>
+       <div><strong>Punto de vista:</strong> ${esc(a.pov || "—")} · <strong>Época:</strong> ${esc(a.epoca || "—")}</div>
+       <div style="margin-top:6px">${esc(a.resumen || "")}</div>`;
+  const raw = UPLOADED_BOOK.raw ? `<div style="white-space:pre-wrap;font-size:0.85rem">${esc(UPLOADED_BOOK.raw)}</div>` : "";
+  box.innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start">
+      <div class="info-box" style="background:var(--surface)">
+        <strong>1. Género y temática</strong>
+        <div style="margin-top:6px;font-size:0.9rem">${izq}${raw}</div>
+      </div>
+      <div class="info-box" style="background:var(--surface)">
+        <strong>2. Generador de ideas</strong>
+        <div style="margin-top:6px;font-size:0.9rem">Crea ideas nuevas del mismo género y temática que el libro subido.</div>
+        <button type="button" class="btn primary sm" id="btnIdeasDesdeAnalisis" style="margin-top:8px" ${a ? "" : "disabled"}>Dame 6 ideas con este análisis</button>
+        <div id="ideasAnalisisBox" style="margin-top:8px"></div>
+      </div>
+    </div>`;
+  const b = $("#btnIdeasDesdeAnalisis");
+  if (b) b.onclick = async () => {
+    const out = $("#ideasAnalisisBox"); out.innerHTML = `<div class="info-box">Generando 6 ideas…</div>`;
+    const raw2 = await runPrompt("Con este análisis de un libro: " + JSON.stringify(UPLOADED_BOOK.analisis) + ". Propón 6 ideas originales en español para un libro nuevo del mismo género, subgénero y temática. Devuelve SOLO JSON array [{\"titulo\":\"...\",\"resumen\":\"...\"}].", "default", buildSystemPrompt(CUR_BOOK)).catch(() => "");
+    out.innerHTML = "";
+    const s1 = raw2.indexOf("["), e1 = raw2.lastIndexOf("]");
+    let arr = []; try { arr = JSON.parse(raw2.slice(s1, e1 + 1)); } catch (err) {}
+    if (!Array.isArray(arr) || !arr.length) { out.innerHTML = `<div class="info-box">${esc(raw2.slice(0, 300) || "Sin respuesta del modelo.")}</div>`; return; }
+    arr.slice(0, 6).forEach(item => { const d = document.createElement("div"); d.className = "info-box"; d.style.background = "var(--surface-2)"; d.innerHTML = `<strong>${esc(item.titulo || "Idea")}</strong><div style="margin-top:4px">${esc(item.resumen || "")}</div>`; out.appendChild(d); });
+  };
+}
 $("#inpDirectBook").onchange = async e => {
   const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
-  const txt = await f.text().catch(() => ""); if (!txt.trim()) return;
-  $("#msImportPasteTa").value = txt;
-  const parts = txt.split(/\n(?=Capítulo\s+\d+|CAPÍTULO\s+\d+|Cap\.\s*\d+)/i).filter(Boolean);
-  CUR_BOOK.capitulos = (parts.length ? parts : [txt]).map((t, i) => ({ titulo: `Capítulo ${i + 1}`, texto: t.trim(), resumen: "", resumenLen: -1 }));
-  CUR_BOOK.numCaps = CUR_BOOK.capitulos.length; saveStore();
-  $("#srcBookResultsBox").innerHTML = `<div class="info-box">Cargado "${esc(f.name)}" en ${CUR_BOOK.capitulos.length} capítulo(s).</div>`;
-  renderAll();
+  const ext = (f.name.split(".").pop() || "").toLowerCase();
+  if (ext !== "txt" && ext !== "md") { showBannerError("De momento solo puedo leer .txt o .md. Guarda el libro como .txt y vuelve a subirlo."); return; }
+  const texto = await f.text().catch(() => "");
+  if (!texto.trim()) { showBannerError("El archivo está vacío."); return; }
+  UPLOADED_BOOK = { nombre: f.name, texto, analisis: null, raw: "" };
+  renderAnalisisLibro();
+  const raw = await runPrompt("Analiza este libro a partir de estas muestras (inicio, medio y final). Devuelve SOLO un objeto JSON con las claves: genero (array), subgenero (array), tematica (array), tono, lgbt (orientación e identidad LGTBQ+ de los protagonistas, o 'ninguna'), intensidad, pov, epoca y resumen (3 a 4 frases). Si algo no se puede saber, escribe 'no se aprecia' y no lo inventes.\n\"\"\"" + muestraLibroParaAnalisis(texto) + "\"\"\"", "default", buildSystemPrompt(CUR_BOOK)).catch(() => "");
+  UPLOADED_BOOK.analisis = parseAnalisisLibro(raw || "");
+  if (!UPLOADED_BOOK.analisis) UPLOADED_BOOK.raw = raw ? "No pude separar el análisis en campos. Respuesta del modelo:\n" + raw : "El modelo no respondió. Revisa LM Studio y vuelve a subir el libro.";
+  renderAnalisisLibro();
 };
 $("#btnGenIdeasFromSrc").onclick = async () => {
   const srcId = $("#srcBookSelect").value; const mode = $("#srcBookModeSelect").value || "tematica"; const extra = $("#srcBookExtraInput").value.trim();
