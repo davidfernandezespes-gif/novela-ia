@@ -2833,7 +2833,9 @@ $("#msOpenEndChk").onchange = e => { CUR_BOOK.cierreAbierto = e.target.checked; 
 $("#msTitleInp").oninput = e => { const idx = (+$("#msChapterSel").value || 1) - 1; if (CUR_BOOK.capitulos[idx]) CUR_BOOK.capitulos[idx].titulo = e.target.value; saveStore(); };
 $("#msTextArea").oninput = e => { const idx = (+$("#msChapterSel").value || 1) - 1; if (CUR_BOOK.capitulos[idx]) { CUR_BOOK.capitulos[idx].texto = e.target.value; CUR_BOOK.capitulos[idx].resumenLen = -1; } saveStore(); };
 $("#msCanonActiveTa").oninput = e => { CUR_BOOK.canon = e.target.value; saveStore(); };
+let SERIE_ACTIVE = null; // { cur, total } mientras corre «Redactar todos seguidos»
 function setMsDraftStatus(msg, isErr) {
+  if (SERIE_ACTIVE && msg) msg = "Serie: capítulo " + SERIE_ACTIVE.cur + " de " + SERIE_ACTIVE.total + " · " + msg;
   let box = $("#msDraftStatusBox");
   if (!box) {
     box = document.createElement("div");
@@ -2851,9 +2853,9 @@ function setMsDraftStatus(msg, isErr) {
   box.textContent = msg || "";
 }
 
-async function draftChapterByIndex(idx, keepFacts) {
-  const targetBook = CUR_BOOK;
-  if (!targetBook) return;
+async function draftChapterByIndex(idx, keepFacts, bookOverride = null) {
+  const targetBook = bookOverride || CUR_BOOK;
+  if (!targetBook) { setMsDraftStatus("No hay libro abierto para redactar.", true); return; }
   while (targetBook.capitulos.length <= idx) targetBook.capitulos.push({ titulo: "", texto: "", resumen: "", resumenLen: -1 });
   const existingCap = targetBook.capitulos[idx] || { titulo: "", texto: "" };
   const liveTitleInput = ($("#msTitleInp") && $("#msTitleInp").value.trim()) || "";
@@ -2877,7 +2879,8 @@ async function draftChapterByIndex(idx, keepFacts) {
     : "Escribe el capítulo " + (idx + 1) + " (\"" + resolvedTitle + "\") en español. " + buildBookStyleDirective(targetBook) + " " + (planDesc ? "Plan: " + planDesc + ". " : "") + "Canon: " + (targetBook.canon || "") + ". Sinopsis: " + (targetBook.bible.sinopsis || targetBook.bible.braindump || "") + ". " + (prevTxt ? "Final anterior:\n" + prevTxt : "");
 
   try {
-    const txt = await runPrompt(basePrompt, "default");
+    // Se pasa la Biblia del libro que se redacta, no la que esté en pantalla en ese momento
+    const txt = await runPrompt(basePrompt, "default", buildSystemPrompt(targetBook));
     if (txt && txt.trim()) {
       const ta = $("#msTextArea");
       const prevScroll = ta ? ta.scrollTop : 0;
@@ -2924,17 +2927,31 @@ $("#btnMsRewriteSame").onclick = async () => {
 };
 $("#btnMsAllSeries").onclick = async () => {
   const op = typeof beginCancellableOp === "function" ? beginCancellableOp("Redactar serie de capítulos") : 0;
+  const book = CUR_BOOK;
+  if (!book) { if (typeof endCancellableOp === "function") endCancellableOp(op); return; }
+  const total = Math.max(1, +$("#msSeriesCount").value || book.numCaps || 12);
+  book.numCaps = total;
+  let hechos = 0, yaTenian = 0, fallos = [], cancelado = false;
   try {
-    const total = Math.max(1, +$("#msSeriesCount").value || CUR_BOOK.numCaps || 12);
-    CUR_BOOK.numCaps = total;
     for (let i = 0; i < total; i++) {
-      if (typeof isOpCancelled === "function" && isOpCancelled(op)) break;
-      if (CUR_BOOK.capitulos[i] && CUR_BOOK.capitulos[i].texto && CUR_BOOK.capitulos[i].texto.trim()) continue;
-      await draftChapterByIndex(i, false);
+      if (CANCEL_REQUESTED) { cancelado = true; break; }
+      const prev = book.capitulos[i];
+      if (prev && prev.texto && prev.texto.trim()) { yaTenian++; continue; }
+      SERIE_ACTIVE = { cur: i + 1, total };
+      setMsDraftStatus("Redactando… (" + hechos + " hechos, " + fallos.length + " con error)", false);
+      try { await draftChapterByIndex(i, false, book); }
+      catch (e) { console.error("Serie: error en capítulo " + (i + 1), e); }
+      const cap = book.capitulos[i];
+      if (cap && cap.texto && cap.texto.trim()) hechos++; else fallos.push(i + 1);
     }
   } finally {
+    SERIE_ACTIVE = null;
     if (typeof endCancellableOp === "function") endCancellableOp(op);
   }
+  const partes = [hechos + " redactados", yaTenian + " ya tenían texto", fallos.length + " sin texto"];
+  let resumen = (cancelado ? "Serie cancelada: " : "Serie terminada: ") + partes.join(", ") + ".";
+  if (fallos.length) resumen += " Capítulos sin texto: " + fallos.join(", ") + " (pulsa «Redactar todos seguidos» otra vez para reintentarlos).";
+  setMsDraftStatus(resumen, fallos.length > 0 && !cancelado);
 };
 $("#btnMsPatchApply").onclick = async () => {
   const idx = (+$("#msChapterSel").value || 1) - 1; const instr = $("#msPatchInp").value.trim(); const cap = CUR_BOOK.capitulos[idx];
@@ -5199,7 +5216,8 @@ bootDisk();
   ["btnGenIdeasFromSrc", "Ideas desde fuente"],
   ["btnExtractMyIdea", "Extraer idea"],
   ["btnExtractBibleFull", "Biblia"],
-  ["btnRegenBibleZero", "Regenerar Biblia desde cero"]
+  ["btnRegenBibleZero", "Regenerar Biblia desde cero"],
+  ["btnMsAllSeries", "Redactar todos seguidos"]
 ].forEach(([id, label]) => {
   const el = document.getElementById(id);
   if (!el || !el.onclick) return;
