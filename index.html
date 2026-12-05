@@ -1286,11 +1286,17 @@ function bookProgressPct(b) {
   const caps = Array.isArray(b.capitulos) ? b.capitulos : [];
   const written = caps.filter(c => c && c.texto && String(c.texto).trim().length > 0).length;
   const total = Math.max(1, +(b.numCaps) || caps.length || 1);
-  if (written >= total && written > 0) return 100;
-  const hasSyn = !!(b.bible && b.bible.sinopsis && String(b.bible.sinopsis).trim());
-  const hasPj = !!(b.bible && Array.isArray(b.bible.personajes) && b.bible.personajes.length);
-  if (written === 0 && !hasSyn && !hasPj) return 0;
-  return Math.max(0, Math.min(100, Math.round(Math.min(80, (written / total) * 80) + (hasSyn ? 10 : 0) + (hasPj ? 10 : 0))));
+  // Reparto del 100%: Biblia 20 (sinopsis 10 + personajes 10), escaleta 10, redacción 50, revisión editorial 20
+  const bible = b.bible || {};
+  let pct = 0;
+  if (bible.sinopsis && String(bible.sinopsis).trim()) pct += 10;
+  if (Array.isArray(bible.personajes) && bible.personajes.length) pct += 10;
+  if ((b.escenas || []).some(e => e && e.que)) pct += 10;
+  pct += 50 * Math.min(1, written / total);
+  const job = b.pipelineJob || {};
+  if (job.status === "completed" && written >= total) pct += 20;
+  else if (job.status === "paused") pct += 20 * Math.min(1, (job.capCursor || 0) / total);
+  return Math.max(0, Math.min(100, Math.round(pct)));
 }
 
 function progressScaleStyle(pct, isActive) {
@@ -4879,7 +4885,7 @@ function describeBookWorkStatus(b) {
   } else if (written > 0 && written < total) {
     doing = `Redactando capítulos (${written}/${total})`;
   } else if (written >= total && written > 0) {
-    doing = `Manuscrito completado (${written}/${total} caps)`;
+    doing = `Manuscrito completado (${written}/${total} caps) · falta revisión editorial`;
   } else if ((b.escenas || []).length > 0) {
     doing = `Escaleta planificada (${b.escenas.length} caps)`;
   } else if (b.bible && (b.bible.sinopsis || (b.bible.personajes || []).length)) {
