@@ -533,6 +533,13 @@ textarea { resize: vertical; }
   <span id="busySave" style="opacity:.85;font-size:0.8rem"></span>
   <button type="button" id="btnPauseLoop" class="btn sm" style="display:none;background:#fff;color:#1e3a8a">⏸ Pausar</button>
 </div>
+<div id="schedBar" style="position:sticky;top:0;z-index:49;background:#f1f5f9;color:#0f172a;padding:6px 14px;font-size:0.88rem;display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-bottom:1px solid #cbd5e1">
+  <strong>⏰ Programar inicio de la cola:</strong>
+  <input type="time" id="schedTime" style="padding:4px 6px">
+  <button type="button" id="btnSchedule" class="btn sm">Programar</button>
+  <button type="button" id="btnUnschedule" class="btn sm">▶ Arrancar ya (quitar hora)</button>
+  <span id="schedInfo" style="opacity:.85"></span>
+</div>
 <style>@keyframes busyPulse{from{opacity:.3}to{opacity:1}}</style>
 <header class="topbar">
   <div class="brand-title">Novela IA</div>
@@ -1397,8 +1404,26 @@ function resumeSavedQueue() {
     saveQueue();
   }
 }
+// Hora de inicio programada: la cola no arranca antes de esa hora (se guarda en el navegador)
+const SCHED_KEY = "nIA_studio_v5:programacion";
+let QUEUE_START_AT = 0;
+function loadSchedule() {
+  try { const v = JSON.parse(localStorage.getItem(SCHED_KEY) || "null"); QUEUE_START_AT = (v && v.startAt) || 0; } catch (e) { QUEUE_START_AT = 0; }
+}
+function saveSchedule() {
+  try { localStorage.setItem(SCHED_KEY, JSON.stringify({ startAt: QUEUE_START_AT })); } catch (e) {}
+}
+function renderSchedule() {
+  const el = $("#schedInfo"); if (!el) return;
+  if (QUEUE_START_AT > Date.now()) el.textContent = "La cola empezará el " + new Date(QUEUE_START_AT).toLocaleString("es-ES") + ".";
+  else el.textContent = "Sin hora programada: la cola arranca en cuanto haya trabajos.";
+}
+function setScheduleStart(ts) {
+  QUEUE_START_AT = ts || 0; saveSchedule(); renderSchedule(); renderBusyBar(); processJobs();
+}
 async function processJobs() {
   if (JOB_RUNNING || QUEUE_PAUSED) return;
+  if (QUEUE_START_AT && Date.now() < QUEUE_START_AT) { renderBusyBar(); return; }
   const job = JOB_QUEUE.shift();
   if (!job) { saveQueue(); renderBusyBar(); return; }
   JOB_RUNNING = { label: job.label, bookId: job.bookId, btnId: job.btnId };
@@ -3786,6 +3811,20 @@ $("#btnEscWizard").onclick = () => {
 };
 
 $("#btnPauseLoop").onclick = () => toggleQueuePause();
+$("#btnSchedule").onclick = () => {
+  const v = $("#schedTime").value;
+  if (!v) { showBannerError("Elige una hora para programar la cola."); return; }
+  const [h, m] = v.split(":").map(Number);
+  const d = new Date(); d.setHours(h, m, 0, 0);
+  if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1); // si la hora ya pasó, es mañana
+  setScheduleStart(d.getTime());
+};
+$("#btnUnschedule").onclick = () => setScheduleStart(0);
+loadSchedule(); renderSchedule();
+// Cada 30 s revisa si ya llegó la hora programada y arranca la cola (aguanta suspensiones del equipo)
+setInterval(() => {
+  if (QUEUE_START_AT && Date.now() >= QUEUE_START_AT) { QUEUE_START_AT = 0; saveSchedule(); renderSchedule(); processJobs(); }
+}, 30000);
 $("#btnRedoAllChapters").onclick = async () => {
   if (ACTIVE_OP_ID > 0 && ACTIVE_OP_LABEL) { showBannerError("Ya hay una operación en curso. Espera o cancélala antes de rehacer."); return; }
   const book = CUR_BOOK;
@@ -4642,7 +4681,8 @@ function renderBusyBar() {
   $("#busyText").textContent = working ? "Trabajando" + (titulo ? " en «" + titulo + "»" : "") + ": " + (ACTIVE_OP_LABEL || (JOB_RUNNING && JOB_RUNNING.label) || "") : "Guardando en disco…";
   let det = working ? BUSY_DETAIL : "";
   if (queued) det += (det ? " · " : "") + "en cola: " + JOB_QUEUE.map(j => j.label + " («" + jobBookTitle(j.bookId) + "»)").join(", ");
-  if (PENDING_SWITCH) det += (det ? " · " : "") + "cambiará a «" + jobBookTitle(PENDING_SWITCH) + "» al terminar";
+  if (QUEUE_START_AT > Date.now()) det += (det ? " · " : "") + "inicio programado: " + new Date(QUEUE_START_AT).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  if (PENDING_SWITCH) det +=(det ? " · " : "") + "cambiará a «" + jobBookTitle(PENDING_SWITCH) + "» al terminar";
   $("#busyDetail").textContent = det;
   $("#busySave").textContent = BUSY_SAVE_MSG;
   $("#busyDot").style.display = working || BUSY_SAVING ? "inline-block" : "none";
