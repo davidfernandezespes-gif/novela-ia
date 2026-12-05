@@ -1184,6 +1184,11 @@ textarea { resize: vertical; }
           <input type="text" id="cfgLocalModelInp" placeholder="gemma-4-e2b" style="font-family:monospace;font-size:0.82rem">
           <select id="cfgLocalModelSel" style="width:100%;margin-top:6px;font-size:0.85rem"><option>Pulsa ↻ Detectar para ver tus modelos</option></select>
           <div id="cfgLocalReco" style="font-size:0.8rem;color:var(--muted);margin-top:6px"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:0.82rem;margin-top:8px">
+            <label style="margin:0;display:flex;gap:4px;align-items:center"><input type="checkbox" id="cfgAutoChk"> Buscar mejor modelo automáticamente cada</label>
+            <select id="cfgAutoMin" style="font-size:0.82rem;padding:2px"><option value="1">1 min</option><option value="2">2 min</option><option value="5">5 min</option><option value="10">10 min</option></select>
+          </div>
+          <div id="cfgAutoStatus" style="font-size:0.8rem;color:var(--muted);margin-top:4px"></div>
         </div>
       </div>
     </div>
@@ -1266,6 +1271,8 @@ let AI_CFG = {
   localUrl: "http://localhost:1234/v1/chat/completions",
   localModel: "gemma-4-e2b",
   velocidad: "equilibrada",
+  autoBuscar: true,
+  autoMin: 5,
   geminiKeys: PRELOADED_KEYS.gemini || [],
   groqKey: PRELOADED_KEYS.groq || "",
   orKey: PRELOADED_KEYS.openrouter || "",
@@ -2466,6 +2473,7 @@ function scoreForWriting(m) {
   if (/coder|code|math/.test(id)) return -50;
   let sc = 0;
   const pm = id.match(/(\d+(?:\.\d+)?)\s*b\b/); if (pm) sc += Math.min(+pm[1], 40) * 2;
+  else if (/\d+\s*m\b/.test(id)) sc -= 4; // modelos de millones de parámetros (p. ej. 40m) son demasiado pequeños para novelas
   if (/\be\d?b\b|e2b|e4b/.test(id)) sc -= 4;
   if (/q[23]|iq[1-3]/.test(q + " " + id)) sc -= 6;
   if (/q[5-8]/.test(q + " " + id)) sc += 3; else if (/q4/.test(q + " " + id)) sc += 1;
@@ -2493,6 +2501,50 @@ $("#mDetectLMStudio").onclick = async () => {
   reco.innerHTML = `<strong>Te recomiendo: ${esc(best.id)}</strong>${best.quant ? " (" + esc(best.quant) + ")" : ""}. Criterio: modelo de instrucciones de 7B o más, cargado y con cuantización Q4 o superior. Descarta modelos de código, embeddings y visión.${avisos.length ? " ⚠ " + esc(avisos.join("; ")) + "." : ""}`;
 };
 $("#cfgLocalModelSel").onchange = () => { $("#cfgLocalModelInp").value = $("#cfgLocalModelSel").value; };
+
+// Búsqueda automática de un motor mejor: solo usa modelos ya cargados en LM Studio
+let AUTO_TIMER = null;
+function setAutoStatus(msg) {
+  const el = $("#cfgAutoStatus"); if (el) el.textContent = msg;
+  const foot = $("#sideFooterStatus"); if (foot && msg) foot.textContent = "Modelo: " + (AI_CFG.localModel || "—") + " · " + msg;
+}
+async function autoBuscarMejorModelo() {
+  if (!AI_CFG.autoBuscar) return;
+  if (JOB_RUNNING || JOB_QUEUE.length || ACTIVE_OP_ID > 0) { setAutoStatus("Trabajo en curso: lo vuelvo a revisar en el próximo ciclo."); return; }
+  const inv = await lmStudioInventory(AI_CFG.localUrl);
+  if (!inv || !inv.length) { setAutoStatus("LM Studio no responde (¿servidor activo?)."); return; }
+  const cargados = inv.filter(m => m.state === "loaded" && scoreForWriting(m) > -500)
+    .map(m => ({ m, sc: scoreForWriting(m) })).sort((a, b) => b.sc - a.sc);
+  if (!cargados.length) { setAutoStatus("No hay ningún modelo de texto cargado en LM Studio."); return; }
+  const actual = inv.find(m => m.id === AI_CFG.localModel);
+  const scActual = actual && actual.state === "loaded" ? scoreForWriting(actual) : -Infinity;
+  const mejor = cargados[0];
+  if (mejor.m.id !== AI_CFG.localModel && mejor.sc >= scActual + 3) {
+    AI_CFG.localModel = mejor.m.id;
+    AI_CFG.models = AI_CFG.models || {}; AI_CFG.models.lmstudio = mejor.m.id;
+    persistAiCfg();
+    const inp = $("#cfgLocalModelInp"); if (inp) inp.value = mejor.m.id;
+    setAutoStatus("Cambiado automáticamente a " + mejor.m.id + " (más completo).");
+    return;
+  }
+  // Aviso si hay un modelo mejor descargado pero sin cargar
+  const mejorSinCargar = inv.filter(m => m.state !== "loaded" && scoreForWriting(m) > mejor.sc + 3)
+    .sort((a, b) => scoreForWriting(b) - scoreForWriting(a))[0];
+  if (mejorSinCargar) setAutoStatus("Hay un modelo más completo sin cargar: " + mejorSinCargar.id + ". Cárgalo en LM Studio y lo cambiaré solo.");
+  else setAutoStatus("Revisado " + new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) + ": ya usas el mejor modelo cargado.");
+}
+function arrancarAutoBusqueda() {
+  if (AUTO_TIMER) { clearInterval(AUTO_TIMER); AUTO_TIMER = null; }
+  if (!AI_CFG.autoBuscar) { setAutoStatus("Búsqueda automática desactivada."); return; }
+  const ms = Math.max(1, +AI_CFG.autoMin || 5) * 60000;
+  AUTO_TIMER = setInterval(autoBuscarMejorModelo, ms);
+  autoBuscarMejorModelo();
+}
+$("#cfgAutoChk").checked = !!AI_CFG.autoBuscar;
+$("#cfgAutoMin").value = String(AI_CFG.autoMin || 5);
+$("#cfgAutoChk").onchange = () => { AI_CFG.autoBuscar = $("#cfgAutoChk").checked; persistAiCfg(); arrancarAutoBusqueda(); };
+$("#cfgAutoMin").onchange = () => { AI_CFG.autoMin = +$("#cfgAutoMin").value; persistAiCfg(); arrancarAutoBusqueda(); };
+arrancarAutoBusqueda();
 
 
 let TEST_ALL_RUNNING = false;
@@ -2932,11 +2984,18 @@ $("#btnMsAllSeries").onclick = async () => {
   const total = Math.max(1, +$("#msSeriesCount").value || book.numCaps || 12);
   book.numCaps = total;
   let hechos = 0, yaTenian = 0, fallos = [], cancelado = false;
+  // Un capítulo cuenta como completo solo si tiene al menos 200 palabras y termina en un cierre de frase.
+  // Así se rehacen los vacíos y los que se quedaron cortados a mitad.
+  const esCompleto = capituloCompleto;
+  const pendientes = [];
+  for (let k = 0; k < total; k++) if (!esCompleto(book.capitulos[k])) pendientes.push(k + 1);
+  const incompletosAlInicio = pendientes.length;
+  if (pendientes.length) setMsDraftStatus("Revisión previa: " + pendientes.length + " capítulo(s) vacíos o incompletos (" + pendientes.join(", ") + "). Empiezo por el primero.", false);
   try {
     for (let i = 0; i < total; i++) {
       if (CANCEL_REQUESTED) { cancelado = true; break; }
       const prev = book.capitulos[i];
-      if (prev && prev.texto && prev.texto.trim()) { yaTenian++; continue; }
+      if (esCompleto(prev)) { yaTenian++; continue; }
       SERIE_ACTIVE = { cur: i + 1, total };
       setMsDraftStatus("Redactando… (" + hechos + " hechos, " + fallos.length + " con error)", false);
       try { await draftChapterByIndex(i, false, book); }
@@ -2948,7 +3007,7 @@ $("#btnMsAllSeries").onclick = async () => {
     SERIE_ACTIVE = null;
     if (typeof endCancellableOp === "function") endCancellableOp(op);
   }
-  const partes = [hechos + " redactados", yaTenian + " ya tenían texto", fallos.length + " sin texto"];
+  const partes = [hechos + " redactados", yaTenian + " ya completos", incompletosAlInicio + " vacíos o incompletos al empezar", fallos.length + " sin texto al final"];
   let resumen = (cancelado ? "Serie cancelada: " : "Serie terminada: ") + partes.join(", ") + ".";
   if (fallos.length) resumen += " Capítulos sin texto: " + fallos.join(", ") + " (pulsa «Redactar todos seguidos» otra vez para reintentarlos).";
   setMsDraftStatus(resumen, fallos.length > 0 && !cancelado);
@@ -4804,8 +4863,26 @@ $("#btnGenChaptersOutline").onclick = async () => {
   }
 };
 
+// Criterio único de capítulo terminado: al menos 200 palabras y cierre de frase
+const capituloCompleto = c => !!(c && c.texto && c.texto.trim() && cuenta(c.texto) >= 200 && /[.!?…»"”)]\s*$/.test(c.texto.trim()));
+function capitulosIncompletos(book) {
+  const caps = (book && book.capitulos) || [];
+  const n = Math.max(+((book && book.numCaps) || 0), caps.length);
+  const out = [];
+  for (let k = 0; k < n; k++) if (!capituloCompleto(caps[k])) out.push(k + 1);
+  return out;
+}
+// Bloquea los análisis si hay capítulos vacíos o cortados: primero hay que rehacerlos
+function bloqueoIncompletos(nombre) {
+  const lista = capitulosIncompletos(CUR_BOOK);
+  if (!lista.length) return false;
+  showBannerError("No puedo hacer «" + nombre + "»: hay " + lista.length + " capítulo(s) vacíos o cortados (" + lista.join(", ") + "). Rehácelos primero con «Redactar todos seguidos» y después analiza.");
+  return true;
+}
+
 const _origAuditWhole = $("#btnAuditWholeBook").onclick;
 $("#btnAuditWholeBook").onclick = async () => {
+  if (bloqueoIncompletos("Auditoría de continuidad")) return;
   const op = beginCancellableOp("Auditoría de continuidad");
   try {
     await _origAuditWhole();
@@ -4818,6 +4895,7 @@ $("#btnAuditWholeBook").onclick = async () => {
 
 const _origAuditLoop = $("#btnAuditTotalLoop").onclick;
 $("#btnAuditTotalLoop").onclick = async () => {
+  if (bloqueoIncompletos("Auditoría total")) return;
   const op = beginCancellableOp("Auditoría total");
   try {
     await _origAuditLoop();
@@ -4830,6 +4908,7 @@ $("#btnAuditTotalLoop").onclick = async () => {
 
 const _origRaeAll = $("#btnRaeFixAllBook").onclick;
 $("#btnRaeFixAllBook").onclick = async () => {
+  if (bloqueoIncompletos("Revisión RAE")) return;
   const op = beginCancellableOp("Revisión RAE");
   try {
     await _origRaeAll();
@@ -4842,6 +4921,7 @@ $("#btnRaeFixAllBook").onclick = async () => {
 
 const _origRaeLoop = $("#btnRaeTotalLoop").onclick;
 $("#btnRaeTotalLoop").onclick = async () => {
+  if (bloqueoIncompletos("Revisión RAE total")) return;
   const op = beginCancellableOp("Revisión RAE total");
   try {
     await _origRaeLoop();
@@ -4854,6 +4934,7 @@ $("#btnRaeTotalLoop").onclick = async () => {
 
 const _origR0All = $("#btnReader0AllBook").onclick;
 $("#btnReader0AllBook").onclick = async () => {
+  if (bloqueoIncompletos("Lector 0")) return;
   const op = beginCancellableOp("Lector 0");
   try {
     await _origR0All();
@@ -4866,6 +4947,7 @@ $("#btnReader0AllBook").onclick = async () => {
 
 const _origR0Loop = $("#btnReader0TotalLoop").onclick;
 $("#btnReader0TotalLoop").onclick = async () => {
+  if (bloqueoIncompletos("Lector 0 total")) return;
   const op = beginCancellableOp("Lector 0 total");
   try {
     await _origR0Loop();
@@ -4878,6 +4960,7 @@ $("#btnReader0TotalLoop").onclick = async () => {
 
 const _origPipelineClick = $("#btnRunAllThreeTotal").onclick;
 $("#btnRunAllThreeTotal").onclick = async () => {
+  if (bloqueoIncompletos("Ciclo completo de revisión")) return;
   const op = beginCancellableOp("Ciclo completo de revisión");
   try {
     await _origPipelineClick();
