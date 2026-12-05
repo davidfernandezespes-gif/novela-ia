@@ -1747,7 +1747,7 @@ async function callOpenAICompatible(engine, prompt, temp, signal, system) {
     }
     if (!res.ok) {
       const txt = await res.text().catch(() => "");
-      if (res.status === 400 && /runtime|engine|not (loaded|registered)/i.test(txt)) {
+      if (res.status === 400 && /runtime|engine|not (loaded|registered)|failed to load/i.test(txt)) {
         runtimeErrors.push(model);
         continue; // este modelo no se puede ejecutar: probar el siguiente
       }
@@ -1759,7 +1759,7 @@ async function callOpenAICompatible(engine, prompt, temp, signal, system) {
     if (model !== engine.model && engine.onModel) engine.onModel(model);
     return { text, model };
   }
-  throw new Error(`${engine.label}: ninguno de los modelos cargados se puede ejecutar (${runtimeErrors.join(", ")}). Su motor no está instalado en LM Studio: instala el runtime correspondiente (Settings → Runtime) o carga otro modelo y elígelo en Configuración.`);
+  throw new Error(`${engine.label}: ninguno de los modelos se pudo cargar o ejecutar (${runtimeErrors.join(", ")}). En LM Studio carga un modelo de texto grande (7B o más) y elígelo en Configuración, o pulsa ↻ Detectar.`);
 }
 
 async function callCloudChat(c, prompt, temp, signal, system) {
