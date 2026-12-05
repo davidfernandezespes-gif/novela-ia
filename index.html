@@ -1376,10 +1376,18 @@ function switchToBook(b) {
   renderAll();
 }
 // Cola: un trabajo cada vez; cada trabajo se ejecuta sobre su libro
+// Trabajos rápidos (ideas, Biblia, escaleta): se colocan delante de los lentos (manuscrito, revisiones)
+const FAST_JOB_IDS = new Set(["btnGen6Ideas", "btnGenIdeasFromSrc", "btnExtractMyIdea", "btnExtractBibleFull", "btnRegenBibleZero", "btnGenChaptersOutline"]);
 function enqueueJob(label, fn, btnId = null, bookIdOverride = null) {
   const bookId = bookIdOverride || (CUR_BOOK && CUR_BOOK.id);
   return new Promise(resolve => {
-    JOB_QUEUE.push({ label, bookId, btnId, fn, resolve });
+    const job = { label, bookId, btnId, fn, resolve };
+    if (FAST_JOB_IDS.has(btnId)) {
+      const i = JOB_QUEUE.findIndex(j => !FAST_JOB_IDS.has(j.btnId));
+      if (i < 0) JOB_QUEUE.push(job); else JOB_QUEUE.splice(i, 0, job);
+    } else {
+      JOB_QUEUE.push(job);
+    }
     saveQueue(); renderBusyBar(); processJobs();
   });
 }
@@ -5187,7 +5195,11 @@ bootDisk();
   ["btnRaeFixAllBook", "Revisión RAE"],
   ["btnReader0AllBook", "Lector 0"],
   ["btnRunAllThreeTotal", "Ciclo completo de revisión"],
-  ["btnGen6Ideas", "Generar ideas"]
+  ["btnGen6Ideas", "Generar ideas"],
+  ["btnGenIdeasFromSrc", "Ideas desde fuente"],
+  ["btnExtractMyIdea", "Extraer idea"],
+  ["btnExtractBibleFull", "Biblia"],
+  ["btnRegenBibleZero", "Regenerar Biblia desde cero"]
 ].forEach(([id, label]) => {
   const el = document.getElementById(id);
   if (!el || !el.onclick) return;
