@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 45</span></div>
+  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 46</span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -3226,7 +3226,7 @@ $("#cfgAutoChk").checked = !!AI_CFG.autoBuscar;
 $("#cfgAutoMin").value = String(AI_CFG.autoMin || 5);
 $("#cfgAutoChk").onchange = () => { AI_CFG.autoBuscar = $("#cfgAutoChk").checked; persistAiCfg(); arrancarAutoBusqueda(); };
 $("#cfgAutoMin").onchange = () => { AI_CFG.autoMin = +$("#cfgAutoMin").value; persistAiCfg(); arrancarAutoBusqueda(); };
-arrancarAutoBusqueda();
+setTimeout(arrancarAutoBusqueda, 1000);   // diferido: las variables de la cola aún no existen en este punto del script
 
 
 let TEST_ALL_RUNNING = false;
