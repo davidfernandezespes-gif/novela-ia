@@ -1203,8 +1203,11 @@ textarea { resize: vertical; }
         <div>
           <div class="row" style="justify-content:space-between;margin-bottom:4px">
             <label style="margin:0">LM Studio / Bionic (puerto 1234)</label>
-            <button type="button" class="btn sm" id="mDetectLMStudio" style="border:0;color:var(--primary);padding:2px 6px">↻ Detectar</button>
-            <button type="button" class="btn sm" id="mTestLMStudio" style="border:0;color:var(--primary);padding:2px 6px">▶ Probar IA</button>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+              <button type="button" class="btn sm" id="mDetectLMStudio" style="border:0;color:var(--primary);padding:2px 6px">↻ Detectar</button>
+              <button type="button" class="btn sm" id="mTestLMStudio" style="border:0;color:var(--primary);padding:2px 6px">▶ Probar IA</button>
+              <span id="mTestResult" style="font-size:0.8rem;color:var(--muted)"></span>
+            </div>
           </div>
           <input type="text" id="cfgLocalUrlInp" placeholder="http://localhost:1234/v1/chat/completions" style="margin-bottom:6px;font-family:monospace;font-size:0.82rem">
           <input type="text" id="cfgLocalModelInp" placeholder="gemma-4-e2b" style="font-family:monospace;font-size:0.82rem">
@@ -2715,7 +2718,7 @@ function scoreForWriting(m) {
   return sc;
 }
 $("#mTestLMStudio").onclick = async () => {
-  const btn = $("#mTestLMStudio"), reco = $("#cfgLocalReco");
+  const btn = $("#mTestLMStudio"), reco = $("#mTestResult");
   const url = $("#cfgLocalUrlInp").value.trim() || "http://localhost:1234/v1/chat/completions";
   const model = ($("#cfgLocalModelSel").value || $("#cfgLocalModelInp").value || "").trim();
   if (!model) { reco.textContent = "Elige primero un modelo (pulsa ↻ Detectar)."; return; }
