@@ -548,6 +548,7 @@ textarea { resize: vertical; }
 <style>@keyframes busyPulse{from{opacity:.3}to{opacity:1}}</style>
 <style>@media (max-width:1180px){ .topbar .brand-title{display:none} }
 #bottomRightBooksWidget{display:none !important}
+#sideFooterStatus{display:none !important}
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
@@ -562,6 +563,9 @@ textarea { resize: vertical; }
   </nav>
   <div class="row" style="gap:8px">
     <button type="button" class="btn" id="btnCancelActiveOp" style="display:none;border-color:var(--danger);color:var(--danger)">⏹ Cancelar</button>
+    <span id="topStatus" style="font-size:0.8rem;color:var(--muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+    <button type="button" class="btn" id="btnGuardarManual" title="Guarda el libro, la cola y la configuración ahora mismo">💾 Guardar</button>
+    <button type="button" class="btn" id="btnForzarIA" title="Desbloquea la cola si se ha quedado parada" style="border-color:#b45309;color:#b45309">⚡ Forzar trabajo en IA</button>
     <button type="button" class="btn sm" id="btnDiskFile" title="Guardado automático en un archivo de tu disco">💾 Archivo</button>
     <button type="button" class="btn primary" id="btnNewBookTop">+ Nuevo libro</button>
   </div>
@@ -1962,7 +1966,7 @@ async function runPromptCoreInner(prompt, tier = "default", system = null) {
   if (prov === "auto" && AI_CFG.groqKey) attempts.push({ tag: "Groq", run: () => callCloudChat({ label: "Groq", url: "https://api.groq.com/openai/v1/chat/completions", key: AI_CFG.groqKey, model: (AI_CFG.models && AI_CFG.models.groq) || "llama-3.3-70b-versatile" }, prompt, temp, sig, sysText) });
   if (prov === "auto" && AI_CFG.orKey) attempts.push({ tag: "OpenRouter", run: () => callCloudChat({ label: "OpenRouter", url: "https://openrouter.ai/api/v1/chat/completions", key: AI_CFG.orKey, model: (AI_CFG.models && AI_CFG.models.openrouter) || "openrouter/free" }, prompt, temp, sig, sysText) });
 
-  $("#sideFooterStatus").textContent = "Consultando IA local...";
+  // (sin mensaje en el pie: el resultado se muestra junto al botón de prueba)
   try {
     const errors = [];
     let out = null;
@@ -1980,14 +1984,14 @@ async function runPromptCoreInner(prompt, tier = "default", system = null) {
     const ms = Math.round(performance.now() - t0);
     $("#sideLatencyVal").textContent = `${ms} ms`;
     SESSION_TOK += Math.max(1, Math.round((prompt.length + out.text.length) / 3.8));
-    $("#sideFooterStatus").textContent = `${AI_CFG.ultimo} listo (${ms} ms)`;
+    // (sin mensaje de éxito en el pie)
     showBannerError("");
     renderSidebar();
     return out.text;
   } catch (e) {
-    if (e.name === "AbortError") { $("#sideFooterStatus").textContent = "Cancelado"; throw e; }
+    if (e.name === "AbortError") { mostrarEnBarra("Llamada cancelada."); throw e; }
     showBannerError("IA local: " + (e.message || e));
-    $("#sideFooterStatus").textContent = "Error conexión local";
+    mostrarEnBarra("Error de conexión con LM Studio: revisa el servidor.");
     throw e;
   } finally {
     ACTIVE_ABORT_CONTROLLERS.delete(ctrl);
@@ -2762,7 +2766,7 @@ $("#cfgLocalModelSel").onchange = () => { $("#cfgLocalModelInp").value = $("#cfg
 let AUTO_TIMER = null;
 function setAutoStatus(msg) {
   const el = $("#cfgAutoStatus"); if (el) el.textContent = msg;
-  const foot = $("#sideFooterStatus"); if (foot && msg) foot.textContent = "Modelo: " + (AI_CFG.localModel || "—") + " · " + msg;
+  if (msg) mostrarEnBarra("Modelo: " + (AI_CFG.localModel || "—") + " · " + msg);
 }
 // Tamaño en miles de millones de parámetros (null si no se puede leer). Modelos de menos de 7B no sirven para novelas.
 function tamanoModeloB(m) {
@@ -2938,7 +2942,7 @@ function saveMotorModalAndClose() {
   AI_CFG.localFallback = $("#mLocalFallbackChk").checked;
   localStorage.setItem(LS_AI, JSON.stringify(AI_CFG));
   $("#motorModalBg").classList.remove("open");
-  $("#sideFooterStatus").textContent = "Configuración guardada · " + (AI_CFG.ultimo || AI_CFG.localModel || "Listo");
+  mostrarEnBarra("Configuración guardada · " + (AI_CFG.ultimo || AI_CFG.localModel || "Listo"));
   renderSidebar();
 }
 $("#btnSaveMotorModal").onclick = saveMotorModalAndClose;
@@ -5238,6 +5242,15 @@ function cancelAllActiveOperations() {
 }
 
 $("#btnCancelActiveOp").onclick = () => cancelAllActiveOperations();
+$("#btnForzarIA").onclick = () => {
+  // Desbloqueo: corta la llamada en curso, quita pausas y vuelve a arrancar la cola
+  try { cancelAllActiveOperations(); } catch (e) {}
+  JOB_RUNNING = null; QUEUE_PAUSED = false; LOOP_PAUSED = false; JOB_CTX = null;
+  CANCEL_REQUESTED = false; BUSY_DETAIL = "";
+  ACTIVE_OP_LABEL = "";
+  renderBusyBar();
+  setTimeout(() => { processJobs(); }, 1500);
+};
 
 // Wrap key long/async actions so they register a cancellable op and restore UI cleanly on cancel
 const _origGen6 = $("#btnGen6Ideas").onclick;
@@ -5522,7 +5535,25 @@ async function idbSet(k, v) {
   });
 }
 
-function setFileStatus(msg) { $("#sideFooterStatus").textContent = msg; }
+function setFileStatus(msg) { mostrarEnBarra(msg); }
+function mostrarEnBarra(msg) {
+  const el = $("#topStatus");
+  if (!el) return;
+  el.textContent = msg || "";
+  el.title = msg || "";
+}
+$("#btnGuardarManual").onclick = () => {
+  try {
+    if (CUR_BOOK) saveSpecificBook(CUR_BOOK);
+    saveStore();
+    persistAiCfg();
+    saveQueue();
+    const h = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    mostrarEnBarra("✓ Guardado a las " + h);
+  } catch (e) {
+    mostrarEnBarra("No se pudo guardar: " + String(e && e.message || e).slice(0, 120));
+  }
+};
 
 function updateDiskButton() {
   const b = $("#btnDiskFile");
