@@ -545,7 +545,9 @@ textarea { resize: vertical; }
   <span id="schedInfo" style="opacity:.85"></span>
 </div>
 <style>@keyframes busyPulse{from{opacity:.3}to{opacity:1}}</style>
+<style>@media (max-width:1180px){ .topbar .brand-title{display:none} }</style>
 <header class="topbar">
+  <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="brand-title">Novela IA</div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
@@ -1539,6 +1541,7 @@ function renderSidebar() {
 
   const velMap = { rapida: "Rápido", equilibrada: "Ahorro", calidad: "Calidad" };
   $("#sideMotorBadge").textContent = `${AI_CFG.provider === "auto" ? "Auto" : AI_CFG.provider} · ${AI_CFG.ultimo || "Groq #2"}`;
+  if ($("#topMotor")) $("#topMotor").textContent = "🧠 " + $("#sideMotorBadge").textContent;
   $("#sideSessionVal").textContent = `${SESSION_TOK.toLocaleString("es-ES")} tok · ${CACHE_CNT}`;
   document.querySelectorAll("#sideVelSeg button").forEach(b => b.classList.toggle("active", b.dataset.vel === (AI_CFG.velocidad || "equilibrada")));
 }
