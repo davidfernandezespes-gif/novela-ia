@@ -548,7 +548,7 @@ textarea { resize: vertical; }
 <style>@keyframes busyPulse{from{opacity:.3}to{opacity:1}}</style>
 <style>@media (max-width:1180px){ .topbar .brand-title{display:none} }
 #bottomRightBooksWidget{display:none !important}
-#sideFooterStatus{display:none !important}
+#sideFooterStatus,.motor-footer-note,.sidebar-bottom .motor-footer-note{display:none !important}
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
@@ -561,7 +561,7 @@ textarea { resize: vertical; }
     <button data-tab="publicar">Publicar</button>
     <button data-tab="lector">Lector</button>
   </nav>
-  <div class="row" style="gap:8px">
+  <div class="row" style="gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:62%">
     <button type="button" class="btn" id="btnCancelActiveOp" style="display:none;border-color:var(--danger);color:var(--danger)">⏹ Cancelar</button>
     <span id="topStatus" style="font-size:0.8rem;color:var(--muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
     <button type="button" class="btn" id="btnGuardarManual" title="Guarda el libro, la cola y la configuración ahora mismo">💾 Guardar</button>
