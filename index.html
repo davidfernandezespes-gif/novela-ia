@@ -2714,12 +2714,21 @@ function setAutoStatus(msg) {
   const el = $("#cfgAutoStatus"); if (el) el.textContent = msg;
   const foot = $("#sideFooterStatus"); if (foot && msg) foot.textContent = "Modelo: " + (AI_CFG.localModel || "—") + " · " + msg;
 }
+// Tamaño en miles de millones de parámetros (null si no se puede leer). Modelos de menos de 7B no sirven para novelas.
+function tamanoModeloB(m) {
+  const pm = String(m.id || "").toLowerCase().match(/(\d+(?:\.\d+)?)\s*b\b/);
+  return pm ? +pm[1] : null;
+}
+function esModeloUtil(m) {
+  const t = tamanoModeloB(m);
+  return t !== null && t >= 7;
+}
 async function autoBuscarMejorModelo() {
   if (!AI_CFG.autoBuscar) return;
   if (JOB_RUNNING || JOB_QUEUE.length || ACTIVE_OP_ID > 0) { setAutoStatus("Trabajo en curso: lo vuelvo a revisar en el próximo ciclo."); return; }
   const inv = await lmStudioInventory(AI_CFG.localUrl);
   if (!inv || !inv.length) { setAutoStatus("LM Studio no responde (¿servidor activo?)."); return; }
-  const cargados = inv.filter(m => m.state === "loaded" && scoreForWriting(m) > -500)
+  const cargados = inv.filter(m => m.state === "loaded" && esModeloUtil(m) && scoreForWriting(m) > -500)
     .map(m => ({ m, sc: scoreForWriting(m) })).sort((a, b) => b.sc - a.sc);
   if (!cargados.length) { setAutoStatus("No hay ningún modelo de texto cargado en LM Studio."); return; }
   const actual = inv.find(m => m.id === AI_CFG.localModel);
@@ -2734,7 +2743,7 @@ async function autoBuscarMejorModelo() {
     return;
   }
   // Aviso si hay un modelo mejor descargado pero sin cargar
-  const mejorSinCargar = inv.filter(m => m.state !== "loaded" && scoreForWriting(m) > mejor.sc + 3)
+  const mejorSinCargar = inv.filter(m => m.state !== "loaded" && esModeloUtil(m) && scoreForWriting(m) > mejor.sc + 3)
     .sort((a, b) => scoreForWriting(b) - scoreForWriting(a))[0];
   if (mejorSinCargar) setAutoStatus("Hay un modelo más completo sin cargar: " + mejorSinCargar.id + ". Cárgalo en LM Studio y lo cambiaré solo.");
   else setAutoStatus("Revisado " + new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) + ": ya usas el mejor modelo cargado.");
