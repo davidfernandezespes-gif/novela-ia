@@ -530,6 +530,7 @@ textarea { resize: vertical; }
   <strong id="busyText">Trabajando…</strong>
   <span id="busyDetail" style="opacity:.85"></span>
   <span style="flex:1"></span>
+  <span id="busyTimer" style="font-family:monospace;font-size:0.82rem;opacity:.95"></span>
   <span id="busySave" style="opacity:.85;font-size:0.8rem"></span>
   <button type="button" id="btnPauseLoop" class="btn sm" style="display:none;background:#fff;color:#1e3a8a">⏸ Pausar</button>
 </div>
@@ -1465,6 +1466,7 @@ async function processJobs() {
   const job = JOB_QUEUE.shift();
   if (!job) { saveQueue(); renderBusyBar(); return; }
   JOB_RUNNING = { label: job.label, bookId: job.bookId, btnId: job.btnId };
+  JOB_STARTED_AT = Date.now();
   renderBusyBar();
   const jb = DB_BOOKS.libros.find(x => x.id === job.bookId) || VIEW_BOOK;
   try {
@@ -1476,7 +1478,7 @@ async function processJobs() {
     if (!(e && e.name === "AbortError")) showBannerError("Error en «" + job.label + "»: " + (e.message || e));
   } finally {
     JOB_CTX = null;
-    JOB_RUNNING = null;
+    JOB_RUNNING = null; JOB_STARTED_AT = 0;
     job.resolve();
     saveQueue();
     renderBusyBar();
@@ -1885,6 +1887,11 @@ async function runPrompt(prompt, tier = "default", system = null) {
   finally { JOB_CTX = ctx; }    // al volver, el trabajo recupera su libro
 }
 async function runPromptCore(prompt, tier = "default", system = null) {
+  CALL_STARTED_AT = Date.now();
+  try { return await runPromptCoreInner(prompt, tier, system); }
+  finally { CALL_STARTED_AT = 0; CALLS_DONE++; }
+}
+async function runPromptCoreInner(prompt, tier = "default", system = null) {
   const sysText = system || buildSystemPrompt(CUR_BOOK);
   if (CANCEL_REQUESTED) throw new DOMException("Cancelado por el usuario", "AbortError");
   const t0 = performance.now();
@@ -5053,8 +5060,23 @@ function updateCancelButtonUI() {
   }
 }
 
+// Cronómetros de la barra de trabajo
+let OP_STARTED_AT = 0, JOB_STARTED_AT = 0, CALL_STARTED_AT = 0, CALLS_DONE = 0;
+function fmtT(ms) { const t = Math.max(0, Math.floor(ms / 1000)); return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); }
+function renderTimers() {
+  const el = $("#busyTimer"); if (!el) return;
+  if (!(ACTIVE_OP_ID > 0) && !JOB_RUNNING) { el.textContent = ""; return; }
+  const now = Date.now(), partes = [];
+  if (ACTIVE_OP_ID > 0 && OP_STARTED_AT) partes.push("operación " + fmtT(now - OP_STARTED_AT));
+  if (JOB_RUNNING && JOB_STARTED_AT) partes.push("cola " + fmtT(now - JOB_STARTED_AT));
+  partes.push(CALL_STARTED_AT ? "IA pensando " + fmtT(now - CALL_STARTED_AT) : "IA sin llamada activa");
+  partes.push(CALLS_DONE + " respuesta(s)");
+  el.textContent = "⏱ " + partes.join(" · ");
+}
+setInterval(renderTimers, 1000);
 function beginCancellableOp(label) {
   CANCEL_REQUESTED = false;
+  OP_STARTED_AT = Date.now();
   ACTIVE_OP_ID += 1;
   ACTIVE_OP_LABEL = String(label || "operación en curso");
   updateCancelButtonUI();
@@ -5063,7 +5085,7 @@ function beginCancellableOp(label) {
 
 function endCancellableOp(opId) {
   if (opId === ACTIVE_OP_ID) {
-    ACTIVE_OP_ID = 0;
+    ACTIVE_OP_ID = 0; OP_STARTED_AT = 0;
     ACTIVE_OP_LABEL = "";
     updateCancelButtonUI();
   }
