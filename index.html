@@ -5650,6 +5650,21 @@ async function bootDisk() {
 loadStore();
 renderAll();
 bootDisk();
+// ===== Controles del motor en la barra superior (se mueven, siguen siendo los mismos botones) =====
+(function moverControlesMotorArriba() {
+  const barra = document.querySelector(".topbar");
+  if (!barra || !$("#sideVelSeg")) return;
+  const caja = document.createElement("div");
+  caja.id = "topMotorBox";
+  caja.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;margin-right:8px";
+  const seg = $("#sideVelSeg");
+  seg.style.cssText = "display:inline-flex;width:auto;margin:0";
+  const lat = $("#sideLatencyVal").parentNode, ses = $("#sideSessionVal").parentNode, btns = $("#btnSideOpenMotor").parentNode;
+  [lat, ses].forEach(n => { n.style.cssText = "display:flex;gap:4px;font-size:0.78rem;margin:0"; });
+  btns.style.cssText = "display:flex;gap:6px;margin:0";
+  caja.append(seg, lat, ses, btns);
+  barra.appendChild(caja);
+})();
 // ===== Trabajos en cola: los botones largos se encolan en vez de pisarse =====
 [
   ["btnGenChaptersOutline", "Escaleta"],
