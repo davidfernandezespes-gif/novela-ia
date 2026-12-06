@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V57</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V59</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -1582,14 +1582,21 @@ function toggleQueuePause() {
   renderBusyBar();
 }
 // Al abrir la app: si quedaron trabajos sin terminar, ofrece reanudarlos
+const COLA_COPIA_KEY = "nIA_studio_v5:cola_copia";   // copia de seguridad: la última cola guardada, antes de cualquier cambio al reabrir
 function resumeSavedQueue() {
   let guardado = null;
   try { guardado = JSON.parse(localStorage.getItem(COLA_KEY) || "null"); } catch (e) {}
-  const jobs = (guardado && guardado.jobs || []).filter(j => j.btnId && JOB_HANDLERS[j.btnId] && DB_BOOKS.libros.some(b => b.id === j.bookId));
-  if (!jobs.length) { saveQueue(); return; }
+  const todos = (guardado && guardado.jobs) || [];
+  // Copia de seguridad: nunca se pierde la cola anterior aunque se descarte al abrir
+  if (todos.length) { try { localStorage.setItem(COLA_COPIA_KEY, JSON.stringify({ copiadoEl: Date.now(), jobs: todos })); } catch (e) {} }
+  const jobs = todos.filter(j => j.btnId && JOB_HANDLERS[j.btnId] && DB_BOOKS.libros.some(b => b.id === j.bookId));
+  const noReanudables = todos.filter(j => !jobs.includes(j));
+  if (!jobs.length && !noReanudables.length) { saveQueue(); return; }
   const lista = jobs.map(j => j.label + " («" + jobBookTitle(j.bookId) + "»)").join(", ");
-  if (confirm("Tenías " + jobs.length + " trabajo(s) sin terminar: " + lista + ".\n\n¿Reanudarlos ahora? Aceptar = reanudar. Cancelar = descartarlos.")) {
-    jobs.forEach(j => enqueueJob(j.label, () => JOB_HANDLERS[j.btnId](), j.btnId, j.bookId));
+  const extra = noReanudables.length ? "\n\nNo se pueden reanudar automáticamente " + noReanudables.length + " trabajo(s) (" + noReanudables.map(j => j.label).join(", ") + "). Siguen guardados en la copia de seguridad del navegador." : "";
+  if (!jobs.length) { showBannerError("Había " + noReanudables.length + " trabajo(s) que no se pueden reanudar solos. Copia guardada en el navegador."); saveQueue(); return; }
+  if (confirm("Tenías " + jobs.length + " trabajo(s) sin terminar: " + lista + "." + extra + "\n\n¿Reanudarlos ahora? Aceptar = reanudar. Cancelar = descartarlos (la copia de seguridad se conserva).")) {
+    jobs.forEach(j => enqueueJob(j.label, () => JOB_HANDLERS[j.btnId](j.bookId), j.btnId, j.bookId));
   } else {
     saveQueue();
   }
@@ -2219,9 +2226,11 @@ $("#btnLibrosDeIdeas").onclick = () => {
   try {
   let creados = 0, repetidos = 0;
   const nuevosIds = [];
+  const existentesIds = [];
   IDEAS_GENERADAS.forEach(({ idea, snap }) => {
     const titulo = String(idea.titulo || "Nueva historia").trim();
-    if (DB_BOOKS.libros.some(x => String(x.titulo || "").trim().toLowerCase() === titulo.toLowerCase())) { repetidos++; return; }
+    const previo = DB_BOOKS.libros.find(x => String(x.titulo || "").trim().toLowerCase() === titulo.toLowerCase());
+    if (previo) { repetidos++; existentesIds.push(previo.id); return; }
     const nb = makeBook(titulo, { numCaps: snap.caps });
     const b = snap.bible || {};
     const copia = JSON.parse(JSON.stringify({ genero: b.genero || [], subgenero: b.subgenero || [], lgbt: b.lgbt, lgbtTipos: b.lgbtTipos || [], lgbtOtro: b.lgbtOtro || "", pov: b.pov, tiempo: b.tiempo, lenguaje: b.lenguaje }));
@@ -2249,6 +2258,16 @@ $("#btnLibrosDeIdeas").onclick = () => {
   ];
   nuevosIds.forEach(bookId => {
     PASOS_LIBRO_NUEVO.forEach(([btnId, label]) => {
+      const fn = JOB_HANDLERS[btnId] ? () => JOB_HANDLERS[btnId]() : () => { const el = document.getElementById(btnId); if (el) el.click(); };
+      enqueueJob(label + " · " + jobBookTitle(bookId), fn, btnId, bookId);
+    });
+  });
+  // Libro que ya existía con ese título: se reutiliza y solo se encolan los pasos que le faltan (no se duplica ni se rehace lo hecho)
+  existentesIds.forEach(bookId => {
+    const b = DB_BOOKS.libros.find(x => x.id === bookId);
+    if (!b) return;
+    const faltan = faltasLibro(b).map(f => f.btn);
+    PASOS_LIBRO_NUEVO.filter(([btnId]) => btnId !== "btnExportEpub" && faltan.includes(btnId)).forEach(([btnId, label]) => {
       const fn = JOB_HANDLERS[btnId] ? () => JOB_HANDLERS[btnId]() : () => { const el = document.getElementById(btnId); if (el) el.click(); };
       enqueueJob(label + " · " + jobBookTitle(bookId), fn, btnId, bookId);
     });
@@ -5960,6 +5979,9 @@ async function reintentoAutomaticoCiclo() {
   } catch (e) {}
 }
 setInterval(reintentoAutomaticoCiclo, 300000);
+// Manejadores para trabajos nuevos, para que sobrevivan a una recarga de la app
+JOB_HANDLERS.btnExportEpub = () => { const el = document.getElementById("btnExportEpub"); if (el) el.click(); };
+JOB_HANDLERS.reanudarCicloAuto = bid => { const b = DB_BOOKS.libros.find(x => x.id === bid); if (b) return runUnifiedTotalPipeline(true, b); };
 setInterval(vigilarCola, 300000);
 setInterval(renderTimers, 1000);
 function beginCancellableOp(label) {
