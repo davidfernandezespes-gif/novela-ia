@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V54</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V55</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -2207,7 +2207,9 @@ function pintarIdeasGuardadas() {
   IDEAS_GENERADAS.forEach(({ idea }) => cards.appendChild(ideaCard(idea, snap.fmt, snap.caps, snap.inten)));
 }
 $("#btnLibrosDeIdeas").onclick = () => {
-  if (!IDEAS_GENERADAS.length) { mostrarEnBarra("Primero pulsa «Dame ideas completas»."); return; }
+  try { cargarIdeasGuardadas(); } catch (e) {}
+  if (!IDEAS_GENERADAS.length) { showBannerError("No hay ideas para convertir. Pulsa primero «Dame ideas completas» (o revisa que las ideas no se hayan borrado)."); mostrarEnBarra("Primero pulsa «Dame ideas completas»."); return; }
+  try {
   let creados = 0, repetidos = 0;
   const nuevosIds = [];
   IDEAS_GENERADAS.forEach(({ idea, snap }) => {
@@ -2245,6 +2247,10 @@ $("#btnLibrosDeIdeas").onclick = () => {
     });
   });
   mostrarEnBarra(`✓ ${creados} libro(s) creados desde las ideas${repetidos ? ", " + repetidos + " ya existían" : ""}${nuevosIds.length ? ". Trabajo automático en cola (Trabajos)" : ""}.`);
+  if (creados) showBannerError(`✓ ${creados} libro(s) creados desde las ideas. El trabajo automático está en Trabajos.`);
+  } catch (e) {
+    showBannerError("No se pudieron crear los libros: " + String(e && e.message || e).slice(0, 160));
+  }
 };
 // ===== Aviso antes de cambiar ideas o Biblia si ya hay escaleta o capítulos =====
 function hayEscaletaOTexto(b) {
