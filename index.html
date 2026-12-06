@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 31</span></div>
+  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 34</span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -1535,6 +1535,7 @@ function switchToBook(b) {
   try { localStorage.setItem(LS_IDX, JSON.stringify({ activo: DB_BOOKS.activo, ids: DB_BOOKS.libros.map(x => x.id) })); } catch (e) {}
   MS_AUDIT_DATA = CUR_BOOK.auditData || null;
   MS_UNDO_STACK = [];
+  if (CUR_BOOK._ultimaPestana) switchPage(CUR_BOOK._ultimaPestana);   // vuelve a la pestaña donde lo dejaste
   renderAll();
 }
 // Cola: un trabajo cada vez; cada trabajo se ejecuta sobre su libro
@@ -1616,7 +1617,7 @@ async function processJobs() {
   if (idxLibre < 0) { saveQueue(); renderBusyBar(); return; }   // todos los pendientes están en pausa
   const job = JOB_QUEUE.splice(idxLibre, 1)[0];
   if (!job) { saveQueue(); renderBusyBar(); return; }
-  JOB_RUNNING = { label: job.label, bookId: job.bookId, btnId: job.btnId };
+  JOB_RUNNING = { label: job.label, bookId: job.bookId, btnId: job.btnId, _job: job };
   JOB_STARTED_AT = Date.now();
   renderBusyBar();
   const jb = DB_BOOKS.libros.find(x => x.id === job.bookId) || VIEW_BOOK;
@@ -1629,12 +1630,30 @@ async function processJobs() {
     if (!(e && e.name === "AbortError")) showBannerError("Error en «" + job.label + "»: " + (e.message || e));
   } finally {
     JOB_CTX = null;
+    const pausadoPorUsuario = !!job.pausedByUser;
     JOB_RUNNING = null; JOB_STARTED_AT = 0; BUSY_DETAIL = "";
-    job.resolve();
+    if (pausadoPorUsuario) {
+      job.pausedByUser = false; job.hold = true;
+      JOB_QUEUE.unshift(job);      // queda en pausa, primero de la lista, sin perder su libro
+      CANCEL_REQUESTED = false;     // para que el siguiente trabajo no herede la cancelación
+    } else {
+      job.resolve();
+    }
     saveQueue();
     renderBusyBar();
     processJobs();
   }
+}
+// Pausa solo el trabajo que está en marcha: corta su llamada actual y lo deja en pausa en la cola.
+// Lo ya guardado (capítulos terminados) se conserva; los demás trabajos siguen su orden.
+function pausarTrabajoActual() {
+  if (!JOB_RUNNING || !JOB_RUNNING._job) return;
+  const nombre = JOB_RUNNING.label;
+  JOB_RUNNING._job.pausedByUser = true;
+  BUSY_DETAIL = "pausando…";
+  cancelAllActiveOperations();
+  mostrarEnBarra("«" + nombre + "» en pausa. Puedes reanudarlo desde Pendientes.");
+  renderBusyBar(); renderPanelCola();
 }
 function jobStatusTxt(id) {
   let t = "";
@@ -2261,6 +2280,8 @@ async function runPromptCoreInner(prompt, tier = "default", system = null) {
 }
 
 function switchPage(tabName) {
+  // Cada libro recuerda la última pestaña en la que estuviste (solo al navegar, no durante un trabajo)
+  if (!JOB_CTX && VIEW_BOOK && tabName) VIEW_BOOK._ultimaPestana = tabName;
   document.querySelectorAll("#topTabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
   document.querySelectorAll(".page-tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + tabName));
   if (tabName === "ideas") renderIdeasPage();
@@ -3476,6 +3497,14 @@ $("#msOpenEndChk").onchange = e => { CUR_BOOK.cierreAbierto = e.target.checked; 
 $("#msTitleInp").oninput = e => { const idx = (+$("#msChapterSel").value || 1) - 1; if (CUR_BOOK.capitulos[idx]) CUR_BOOK.capitulos[idx].titulo = e.target.value; saveStore(); };
 $("#msTextArea").oninput = e => { const idx = (+$("#msChapterSel").value || 1) - 1; if (CUR_BOOK.capitulos[idx]) { CUR_BOOK.capitulos[idx].texto = e.target.value; CUR_BOOK.capitulos[idx].resumenLen = -1; } saveStore(); };
 $("#msCanonActiveTa").oninput = e => { CUR_BOOK.canon = e.target.value; saveStore(); };
+// Hace que el selector de capítulos siga al capítulo que se está redactando o revisando (solo si ese libro es el que se ve)
+function seguirCapitulo(book, idx) {
+  if (!book || !VIEW_BOOK || VIEW_BOOK.id !== book.id || typeof idx !== "number" || idx < 0) return;
+  VIEW_BOOK._activeCapIdx = idx;
+  const sel = $("#msChapterSel");
+  if (sel && sel.value !== String(idx + 1)) sel.value = String(idx + 1);
+  try { renderMsPage(); } catch (e) {}
+}
 let SERIE_ACTIVE = null; // { cur, total } mientras corre «Redactar todos seguidos»
 function setMsDraftStatus(msg, isErr) {
   if (SERIE_ACTIVE && msg) msg = "Serie: capítulo " + SERIE_ACTIVE.cur + " de " + SERIE_ACTIVE.total + " · " + msg;
@@ -3516,6 +3545,7 @@ async function draftChapterByIndex(idx, keepFacts, bookOverride = null) {
     btnDraft.disabled = true;
     btnDraft.textContent = "⏳ Redactando capítulo " + (idx + 1) + "...";
   }
+  seguirCapitulo(targetBook, idx);
   setMsDraftStatus("Redactando capítulo " + (idx + 1) + " (\"" + resolvedTitle + "\")...", false);
 
   const basePrompt = keepFacts
@@ -3532,8 +3562,9 @@ async function draftChapterByIndex(idx, keepFacts, bookOverride = null) {
       targetBook.capitulos[idx].texto = txt.trim();
       targetBook.capitulos[idx].resumenLen = -1;
       saveSpecificBook(targetBook, true);
-      if (CUR_BOOK && CUR_BOOK.id === targetBook.id) {
+      if (VIEW_BOOK && VIEW_BOOK.id === targetBook.id) {
         $("#msChapterSel").value = String(idx + 1);
+        VIEW_BOOK._activeCapIdx = idx;
         renderMsPage();
         if ($("#msTextArea")) $("#msTextArea").scrollTop = prevScroll;
       }
@@ -3796,6 +3827,7 @@ async function runRaeCorrection(onlyCur) {
     const idx = idxs[k];
     const cap = CUR_BOOK.capitulos[idx];
     if (!cap || !cap.texto || !cap.texto.trim()) continue;
+    seguirCapitulo(CUR_BOOK, idx);
     st.textContent = "Corrigiendo ortotipo y estilo RAE (" + (k + 1) + "/" + idxs.length + ") · Cap. " + (idx + 1) + "...";
 
     const promptRae =
@@ -3874,6 +3906,7 @@ async function runReaderZero(onlyCur) {
     const idx = idxs[k];
     const cap = CUR_BOOK.capitulos[idx];
     if (!cap || !cap.texto || !cap.texto.trim()) continue;
+    seguirCapitulo(CUR_BOOK, idx);
     rep.innerHTML = `<div style="font-weight:600">⏳ Lector 0 analizando y puliendo (${k + 1}/${idxs.length}) · Cap. ${idx + 1}...</div>` + logs.map(x => `<div style="margin-top:4px;color:var(--ok)">✓ ${esc(x)}</div>`).join("");
 
     const styleDir = typeof buildBookStyleDirective === "function" ? buildBookStyleDirective(CUR_BOOK) : "";
@@ -5495,7 +5528,7 @@ function renderPanelCola() {
   const now = Date.now();
   let h = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>Trabajos</strong><button type="button" class="btn sm" id="panelCerrar">✕ Cerrar</button></div>';
   h += JOB_RUNNING
-    ? '<div style="padding:8px;border-radius:8px;background:#dbeafe;margin-bottom:8px"><strong>▶ En marcha:</strong> ' + esc(JOB_RUNNING.label) + ' · «' + esc(jobBookTitle(JOB_RUNNING.bookId)) + '» · ' + fmtT(now - JOB_STARTED_AT) + (CALL_STARTED_AT ? ' · IA pensando ' + fmtT(now - CALL_STARTED_AT) : ' · sin llamada a la IA ahora') + '</div>'
+    ? '<div style="padding:8px;border-radius:8px;background:#dbeafe;margin-bottom:8px"><strong>▶ En marcha:</strong> ' + esc(JOB_RUNNING.label) + ' · «' + esc(jobBookTitle(JOB_RUNNING.bookId)) + '» · ' + fmtT(now - JOB_STARTED_AT) + (CALL_STARTED_AT ? ' · IA pensando ' + fmtT(now - CALL_STARTED_AT) : ' · sin llamada a la IA ahora') + ' <button type="button" class="btn sm" id="panelPausarActual" style="margin-left:6px">⏸ Pausar este trabajo</button></div>'
     : '<div style="color:#64748b;margin-bottom:8px">Nada en marcha ahora.</div>';
   h += '<div style="margin-bottom:6px"><strong>Pendientes (' + JOB_QUEUE.length + '):</strong></div>';
   if (!JOB_QUEUE.length) h += '<div style="color:#64748b">No hay trabajos esperando.</div>';
@@ -5509,9 +5542,10 @@ function renderPanelCola() {
   h += '</div>';
   box.innerHTML = h;
   box.querySelector("#panelCerrar").onclick = () => { box.dataset.open = "0"; renderPanelCola(); };
+  const pa = box.querySelector("#panelPausarActual"); if (pa) pa.onclick = () => pausarTrabajoActual();
   box.querySelectorAll("[data-q]").forEach(b => b.onclick = () => quitarPendiente(+b.dataset.q));
   box.querySelectorAll("[data-up]").forEach(b => b.onclick = () => { const [x] = JOB_QUEUE.splice(+b.dataset.up, 1); if (x) JOB_QUEUE.unshift(x); saveQueue(); renderBusyBar(); renderPanelCola(); });
-  box.querySelectorAll("[data-hold]").forEach(b => b.onclick = () => { const j = JOB_QUEUE[+b.dataset.hold]; if (!j) return; j.hold = !j.hold; saveQueue(); renderBusyBar(); renderPanelCola(); if (!j.hold) processJobs(); });
+  box.querySelectorAll("[data-hold]").forEach(b => b.onclick = () => { const j = JOB_QUEUE[+b.dataset.hold]; if (!j) return; j.hold = !j.hold; if (!j.hold) { JOB_QUEUE.splice(+b.dataset.hold, 1); JOB_QUEUE.unshift(j); } saveQueue(); renderBusyBar(); renderPanelCola(); if (!j.hold) processJobs(); });
   const qt = box.querySelector("#panelQuitarTodos");
   if (qt) qt.onclick = () => { while (JOB_QUEUE.length) quitarPendiente(0); };
   box.querySelector("#panelPausa").onclick = () => { toggleQueuePause(); renderPanelCola(); };
