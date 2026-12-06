@@ -830,6 +830,14 @@ textarea { resize: vertical; }
             <div><label for="bibleSynopsisTa">Sinopsis</label><textarea id="bibleSynopsisTa" rows="4"></textarea></div>
             <div><label for="bibleWorldTa">Reglas del mundo y ambientación</label><textarea id="bibleWorldTa" rows="4"></textarea></div>
             <div><label for="bibleVoiceTa">Voz del autor (ADN estilístico)</label><textarea id="bibleVoiceTa" rows="3"></textarea></div>
+            <div>
+              <label for="bibleLenguajeSel">Tipo de lenguaje</label>
+              <select id="bibleLenguajeSel" style="width:100%"><option value="sencillo">Sencillo</option><option value="natural">Natural y cotidiano (recomendado)</option><option value="profesional">Profesional y cuidado</option><option value="literario">Literario expresivo</option><option value="rebuscado">Rebuscado y culto</option></select>
+              <div class="row" style="margin-top:8px;gap:8px">
+                <button type="button" class="btn sm" id="btnAjustarLenguaje">✎ Ajustar lenguaje de los capítulos escritos</button>
+              </div>
+              <div style="font-size:0.8rem;color:var(--muted);margin-top:4px">Reescribe los capítulos completos con este tipo de lenguaje, sin cambiar los hechos.</div>
+            </div>
             <div><label for="bibleSituationTa">Situación actual de la trama</label><textarea id="bibleSituationTa" rows="3"></textarea></div>
           </div>
           <div style="margin-top:14px"><label for="bibleCanonTa">Hoja de Canon (memoria permanente de continuidad)</label><p class="desc" style="margin-bottom:6px">Nombres exactos, rasgos físicos, cicatrices, objetos y hechos clave que la IA respetará de principio a fin.</p><textarea id="bibleCanonTa" rows="5" style="font-family:Georgia,serif"></textarea></div>
@@ -1216,6 +1224,7 @@ const LS_AI = "nIA_studio_v5:ai";
 
 const GENEROS_MAP = {
   "Ficción y Drama": ["Contemporánea", "Ficción literaria", "Drama familiar", "Histórica", "Realismo mágico", "Humor / Sátira"],
+  "Comedia": ["Comedia romántica", "Comedia de enredo", "Comedia negra", "Comedia costumbrista"],
   "Romance y Erótica": ["Romance contemporáneo", "Dark romance", "Romance gótico", "Romantasy", "Erótica"],
   "Fantasía": ["Fantasía épica", "Fantasía urbana", "Fantasía oscura", "Romantasy"],
   "Ciencia ficción": ["Space opera / Futurista", "Cyberpunk", "Steampunk", "Distopía / Postapocalíptico"],
@@ -1519,6 +1528,21 @@ function renderSidebar() {
 
 
 
+// Tipo de lenguaje: se elige en la Biblia y se puede cambiar también en novelas ya escritas
+const LENGUAJE_OPTS = [
+  { id: "sencillo", name: "Sencillo" },
+  { id: "natural", name: "Natural y cotidiano (recomendado)" },
+  { id: "profesional", name: "Profesional y cuidado" },
+  { id: "literario", name: "Literario expresivo" },
+  { id: "rebuscado", name: "Rebuscado y culto" }
+];
+const LENGUAJE_RULES = {
+  sencillo: "TIPO DE LENGUAJE: SENCILLO. Frases cortas y directas, palabras cotidianas y claras. Prohibidos los cultismos, los arcaísmos y el vocabulario rebuscado. Debe entenderse a la primera.",
+  natural: "TIPO DE LENGUAJE: NATURAL Y COTIDIANO. Palabras normales de la vida diaria, con naturalidad y ritmo de conversación. Prohibido usar palabras rebuscadas, raras o de diccionario cuando hay una palabra corriente que sirve.",
+  profesional: "TIPO DE LENGUAJE: PROFESIONAL Y CUIDADO. Vocabulario preciso y correcto, sin adornos. Claro y sobrio. Evita palabras rebuscadas y frases recargadas.",
+  literario: "TIPO DE LENGUAJE: LITERARIO EXPRESIVO. Imágenes y ritmo cuidados, con palabras precisas pero habituales. No uses arcaísmos ni vocabulario de diccionario sin necesidad.",
+  rebuscado: "TIPO DE LENGUAJE: REBUSCADO Y CULTO. Vocabulario rico y poco frecuente, sintaxis compleja y giros elaborados, siempre con sentido y sin caer en lo ridículo."
+};
 function buildBookStyleDirective(book) {
   const b = (book && book.bible) || {};
   const gens = [...(Array.isArray(b.genero) ? b.genero : []), ...(Array.isArray(b.subgenero) ? b.subgenero : [])];
@@ -1532,6 +1556,7 @@ function buildBookStyleDirective(book) {
   if (b.pov) rules.push("PUNTO DE VISTA: " + b.pov + ".");
   if (b.tiempo) rules.push("TIEMPO VERBAL: " + b.tiempo + ".");
   if (b.voz && String(b.voz).trim()) rules.push("VOZ DEL AUTOR: " + String(b.voz).trim());
+  rules.push(LENGUAJE_RULES[b.lenguaje] || LENGUAJE_RULES.natural);
 
   const isTerror = /terror|horror|gótico|oscura|sobrenatural/.test(gensLower);
   const isHumor = /humor|sátira|comedia/.test(gensLower);
@@ -1644,6 +1669,53 @@ function orientationBlock(b, withChars = true) {
 }
 function lgbtLine(b) { return orientationBlock(b); }
 
+// Guías de comedia: se activan solo cuando el libro es de Comedia. La romántica satírica si el subgénero es «Comedia romántica».
+const COMEDIA_GENERAL = `Actúa como un novelista de comedia con oído fino para el ritmo, la sátira y el humor de situación. Escribe una novela de comedia [SUBTIPO] con personajes de carne y hueso, conflictos reales y un humor que nazca de la lógica interna de los personajes y de sus contradicciones, nunca de chistes sueltos pegados con cinta aislante.
+
+REGLAS DE ORO DEL HUMOR
+1. La comedia nace del conflicto y de la seriedad: los personajes se toman muy en serio cosas pequeñas o absurdas. Cuanto más grave es su cara, mejor funciona la escena.
+2. Regla de tres y escalada: si repites un motivo, una frase o un problema, la tercera vez debe escalar o girar de forma inesperada.
+3. Cero chistes de catálogo: evita monólogos o ocurrencias que frenen la acción. El humor avanza la trama o revela quién miente, quién exagera o quién tiene miedo.
+4. Contraste de registros: mezcla lenguaje solemne, burocrático, épico o técnico con situaciones cotidianas, torpes o desastrosas.
+5. Frases cortas de impacto. Alterna con periodos más largos y enredados cuando el personaje intente justificarse o salir del atolladero.
+6. Muestra la vergüenza ajena y la incomodidad sin caer en la crueldad gratuita: el lector debe reírse con el caos, no disfrutar humillando a alguien indefenso.
+
+PROHIBICIONES (ANTI-CLICHÉ)
+- Prohibido cerrar escenas con un chiste fácil o un guiño al lector que rompa el tono sin motivo.
+- Prohibido personajes planos que existan solo para hacer de tonto o de gracioso de turno. Cada personaje tiene su propia agenda.
+- Prohibido explicar el chiste después de soltarlo. Si no se entiende sin aclaración, reescríbelo.
+- Prohibido el humor genérico de redes sociales o frases de taza.
+
+ESTRUCTURA DE CADA ESCENA (sin escribirla como nota)
+Define qué quiere el personaje en esa escena y qué obstáculo ridículo o humano lo frena. Marca la escalada a mitad de escena. Escribe diálogos vivos, subtexto, acciones físicas visibles y buen ritmo.`;
+
+const COMEDIA_ROMANTICA = `Actúa como un novelista de comedia romántica satírica con oído para los diálogos afilados, el subtexto incómodo y el ritmo ágil. Escribe una novela donde la atracción y el roce crezcan a partir del engaño, la autoparodia y el choque entre lo que los personajes aparentan ser y lo que de verdad sienten o necesitan. Nada de azúcar vacío ni chistes sueltos: el humor nace de su orgullo, de sus contradicciones y de lo mal que disimulan.
+
+REGLAS DE ORO DE LA COMEDIA ROMÁNTICA SATÍRICA
+1. Diálogo como esgrima: los personajes rara vez dicen lo que sienten de frente. Responden con ironía, evasivas, cumplidos envenenados o justificaciones rápidas que delatan más de lo que ocultan.
+2. Sátira encarnada, no sermones: ridiculiza posturas, modas, discursos grandilocuentes o hipocresías del entorno a través de actos concretos y ridículos de los personajes, nunca con discursos moralizantes.
+3. Escala del enredo y regla de tres: cada vez que intentan tapar una grieta de su farsa o controlar la situación, el plan se complica un poco más. A la tercera repetición, el motivo o el obstáculo gira y expone su vulnerabilidad.
+4. La comedia surge de tomarse demasiado en serio: cuanto más grave o elegante intenta sonar el personaje mientras su plan se desmorona, más funciona la escena.
+5. Frases cortas de impacto para cortar una réplica, marcar un silencio incómodo o soltar una verdad disfrazada de broma. Alterna con frases largas y enredadas cuando intenten dar explicaciones que nadie pidió.
+6. Fricción con química: el humor no debe enfriar la atracción. Cada choque o momento ridículo deja al descubierto algo real, frágil o deseable del otro.
+
+PROHIBICIONES (ANTI-CLICHÉ)
+- Prohibido el cierre de escena con remate fácil de comedia barata o guiño cursi.
+- Prohibido resolver un malentendido grave en dos líneas sin consecuencias ni vergüenza previa.
+- Prohibido personajes secundarios de cartón (el amigo chistoso sin vida propia o el villano unidimensional). Todos persiguen algo.
+- Prohibido explicar el chiste o el doble sentido después de escribirlo.
+
+ESTRUCTURA DE CADA ESCENA (sin escribirla como nota)
+Define qué quiere cada uno en esa escena, qué finge querer y qué obstáculo del enredo central lo frena. Marca el giro a mitad de escena donde la máscara se resquebraja o la tensión sube. Escribe diálogos vivos, réplicas con filo, acciones físicas visibles y buen ritmo.`;
+
+function guiaComedia(subs) {
+  const romantica = subs.some(x => /romántica/i.test(x));
+  if (romantica) return COMEDIA_ROMANTICA;
+  const sub = subs.find(x => /^comedia/i.test(x));
+  const subtipo = sub ? sub.replace(/^comedia\s*/i, "").trim().toLowerCase() : "de enredo";
+  return COMEDIA_GENERAL.replace("[SUBTIPO]", subtipo);
+}
+
 function buildSystemPrompt(book) {
   const b = (book && book.bible) || {};
   const gens = Array.isArray(b.genero) ? b.genero : [];
@@ -1652,12 +1724,14 @@ function buildSystemPrompt(book) {
   parts.push("# ROL\nEres un novelista literario consagrado y editor sénior. Escribes en español con calidad editorial: prosa viva, densa y verosímil; nunca plana, simétrica ni didáctica.");
   parts.push("# ORIENTACIÓN Y PERSONAJES (OBLIGATORIO, PRIORIDAD MÁXIMA)\n" + orientationBlock(b));
   parts.push("# CAOS HUMANO\n" + CAOS_HUMANO);
+  if ([...gens, ...subs].some(x => /^comedia/i.test(x))) parts.push("# GUÍA DE COMEDIA\n" + guiaComedia(subs));
   parts.push("# FORMATO\n" + (FORMAT_RULES[b.formato] || FORMAT_RULES.novela));
   if (gens.length) parts.push("# GÉNERO\n" + gens.map(g => "- " + g + ": " + (GENRE_FAMILY_RULES[g] || "")).join("\n"));
   if (subs.length) parts.push("# SUBGÉNEROS (aplica todos a la vez; si se combinan, que interactúen en la misma escena)\n" + subs.map(x => "- " + x + ": " + (GENRE_RULES[x] || "")).join("\n"));
   parts.push("# INTENSIDAD ROMÁNTICA / ERÓTICA\n" + (INTENSITY_RULES[b.intensidad] || INTENSITY_RULES.sutil));
   parts.push("# NARRACIÓN\nPunto de vista: " + (b.pov || "tercera limitada") + ". Tiempo verbal: " + (b.tiempo || "pasado") + ".");
   if (b.voz && String(b.voz).trim()) parts.push("# VOZ DEL AUTOR\n" + String(b.voz).trim());
+  parts.push("# LENGUAJE\n" + (LENGUAJE_RULES[b.lenguaje] || LENGUAJE_RULES.natural));
   const refs = book && Array.isArray(book.refs) ? book.refs : [];
   if (refs.length) parts.push("# ADN ESTILÍSTICO DE REFERENCIA (imita la forma, nunca copies frases ni tramas)\n" + refs.map(r => "- " + r.nombre + " (" + r.tipo + "): " + (r.ficha || r.voz || "")).join("\n"));
   if (book && book.canon && String(book.canon).trim()) parts.push("# CANON (obligatorio, no contradecir)\n" + String(book.canon).trim());
@@ -1962,6 +2036,7 @@ function renderBiblePage() {
   $("#bibleSynopsisTa").value = bb.sinopsis || "";
   $("#bibleWorldTa").value = bb.mundo || "";
   $("#bibleVoiceTa").value = bb.voz || "";
+  $("#bibleLenguajeSel").value = bb.lenguaje || "natural";
   $("#bibleSituationTa").value = bb.situacion || "";
   $("#bibleCanonTa").value = CUR_BOOK.canon || "";
   $("#bibleLgbtOtherInp").value = bb.lgbtOtro || "";
@@ -2859,6 +2934,30 @@ $("#bibleLgbtOtherInp").oninput = e => { CUR_BOOK.bible.lgbtOtro = e.target.valu
 $("#bibleSynopsisTa").oninput = e => { CUR_BOOK.bible.sinopsis = e.target.value; saveStore(); };
 $("#bibleWorldTa").oninput = e => { CUR_BOOK.bible.mundo = e.target.value; saveStore(); };
 $("#bibleVoiceTa").oninput = e => { CUR_BOOK.bible.voz = e.target.value; saveStore(); };
+$("#bibleLenguajeSel").onchange = e => { CUR_BOOK.bible.lenguaje = e.target.value; saveStore(); };
+// Reescribe los capítulos completos con el tipo de lenguaje elegido (conserva hechos)
+$("#btnAjustarLenguaje").onclick = async () => {
+  const book = CUR_BOOK;
+  const op = beginCancellableOp("Ajustar lenguaje");
+  const lista = (book.capitulos || []).map((c, i) => i).filter(i => capituloCompleto(book.capitulos[i]));
+  if (!lista.length) { setMsDraftStatus("No hay capítulos completos que ajustar.", true); endCancellableOp(op); return; }
+  let ok = 0, fallos = [], cancelado = false;
+  try {
+    for (let k = 0; k < lista.length; k++) {
+      if (CANCEL_REQUESTED) { cancelado = true; break; }
+      const i = lista[k];
+      SERIE_ACTIVE = { cur: k + 1, total: lista.length };
+      setMsDraftStatus("Ajustando lenguaje (" + ok + " hechos, " + fallos.length + " con error)", false);
+      const antes = book.capitulos[i].texto;
+      try { await draftChapterByIndex(i, true, book); } catch (e) { console.error("Ajustar lenguaje: cap " + (i + 1), e); }
+      if (capituloCompleto(book.capitulos[i]) && book.capitulos[i].texto !== antes) ok++; else fallos.push(i + 1);
+    }
+  } finally {
+    SERIE_ACTIVE = null;
+    endCancellableOp(op);
+  }
+  setMsDraftStatus((cancelado ? "Cancelado. " : "Terminado. ") + ok + " capítulo(s) ajustados" + (fallos.length ? "; sin cambio: " + fallos.join(", ") : "") + ".", fallos.length > 0 && !cancelado);
+};
 $("#bibleSituationTa").oninput = e => { CUR_BOOK.bible.situacion = e.target.value; saveStore(); };
 $("#bibleCanonTa").oninput = e => { CUR_BOOK.canon = e.target.value; saveStore(); };
 let EXTRACT_FIX = "";
@@ -3032,7 +3131,7 @@ async function draftChapterByIndex(idx, keepFacts, bookOverride = null) {
   setMsDraftStatus("Redactando capítulo " + (idx + 1) + " (\"" + resolvedTitle + "\")...", false);
 
   const basePrompt = keepFacts
-    ? "Reescribe el capítulo " + (idx + 1) + " (\"" + resolvedTitle + "\") conservando exactamente los mismos hechos, personajes y sucesos:\n\"\"\"" + (existingCap.texto || "") + "\"\"\""
+    ? "Reescribe el capítulo " + (idx + 1) + " (\"" + resolvedTitle + "\") conservando exactamente los mismos hechos, personajes y sucesos. Ajusta el registro del lenguaje a las reglas de LENGUAJE del sistema:\n\"\"\"" + (existingCap.texto || "") + "\"\"\""
     : "Escribe el capítulo " + (idx + 1) + " (\"" + resolvedTitle + "\") en español. " + buildBookStyleDirective(targetBook) + " " + (planDesc ? "Plan: " + planDesc + ". " : "") + "Canon: " + (targetBook.canon || "") + ". Sinopsis: " + (targetBook.bible.sinopsis || targetBook.bible.braindump || "") + ". " + (prevTxt ? "Final anterior:\n" + prevTxt : "");
 
   try {
@@ -5462,7 +5561,8 @@ bootDisk();
   ["btnExtractMyIdea", "Extraer idea"],
   ["btnExtractBibleFull", "Biblia"],
   ["btnRegenBibleZero", "Regenerar Biblia desde cero"],
-  ["btnMsAllSeries", "Redactar todos seguidos"]
+  ["btnMsAllSeries", "Redactar todos seguidos"],
+  ["btnAjustarLenguaje", "Ajustar lenguaje"]
 ].forEach(([id, label]) => {
   const el = document.getElementById(id);
   if (!el || !el.onclick) return;
