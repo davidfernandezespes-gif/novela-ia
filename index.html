@@ -525,7 +525,7 @@ textarea { resize: vertical; }
 </style>
 </head>
 <body>
-<div id="busyBar" style="display:none;position:sticky;top:0;z-index:50;background:#1e3a8a;color:#fff;padding:8px 14px;font-size:0.9rem;align-items:center;gap:10px">
+<div id="busyBar" style="display:none;position:sticky;top:0;z-index:50;background:#1e3a8a;color:#fff;padding:8px 14px;font-size:0.9rem;align-items:center;flex-wrap:wrap;gap:10px">
   <span id="busyDot" style="width:10px;height:10px;border-radius:50%;background:#fbbf24;display:inline-block;animation:busyPulse 1s infinite alternate"></span>
   <strong id="busyText">Trabajando…</strong>
   <span id="busyDetail" style="opacity:.85"></span>
@@ -533,6 +533,7 @@ textarea { resize: vertical; }
   <span id="busyTimer" style="font-family:monospace;font-size:0.82rem;opacity:.95"></span>
   <span id="busySave" style="opacity:.85;font-size:0.8rem"></span>
   <button type="button" id="btnPauseLoop" class="btn sm" style="display:none;background:#fff;color:#1e3a8a">⏸ Pausar</button>
+  <button type="button" id="btnVerCola" class="btn sm" style="display:none;background:#fff;color:#1e3a8a">📋 Pendientes</button>
 </div>
 <div id="schedBar" style="position:sticky;top:0;z-index:49;background:#f1f5f9;color:#0f172a;padding:6px 14px;font-size:0.88rem;display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-bottom:1px solid #cbd5e1">
   <strong>⏰ Programar inicio de la cola:</strong>
@@ -1402,13 +1403,25 @@ function switchToBook(b) {
 }
 // Cola: un trabajo cada vez; cada trabajo se ejecuta sobre su libro
 // Trabajos rápidos (ideas, Biblia, escaleta): se colocan delante de los lentos (manuscrito, revisiones)
+const MANUSCRITO_JOB_IDS = new Set(["btnAutoWriteBook", "btnMsAllSeries", "btnRedoAllChapters", "btnAjustarLenguaje"]);
+const REVISION_JOB_IDS = new Set(["btnAuditTotalLoop", "btnRaeTotalLoop", "btnReader0TotalLoop", "btnRaeFixAllBook", "btnReader0AllBook", "btnRunAllThreeTotal"]);
 const FAST_JOB_IDS = new Set(["btnGen6Ideas", "btnGenIdeasFromSrc", "btnExtractMyIdea", "btnExtractBibleFull", "btnRegenBibleZero", "btnGenChaptersOutline"]);
 function enqueueJob(label, fn, btnId = null, bookIdOverride = null) {
   const bookId = bookIdOverride || (CUR_BOOK && CUR_BOOK.id);
+  const yaEsta = JOB_QUEUE.some(j => j.btnId === btnId && j.bookId === bookId)
+    || (JOB_RUNNING && JOB_RUNNING.btnId === btnId && JOB_RUNNING.bookId === bookId);
+  if (btnId && yaEsta) {
+    showBannerError("«" + label + "» ya está en marcha o en cola para «" + jobBookTitle(bookId) + "». No lo añado otra vez.");
+    return Promise.resolve();
+  }
   return new Promise(resolve => {
     const job = { label, bookId, btnId, fn, resolve };
     if (FAST_JOB_IDS.has(btnId)) {
       const i = JOB_QUEUE.findIndex(j => !FAST_JOB_IDS.has(j.btnId));
+      if (i < 0) JOB_QUEUE.push(job); else JOB_QUEUE.splice(i, 0, job);
+    } else if (MANUSCRITO_JOB_IDS.has(btnId)) {
+      // Redacción: va antes que cualquier revisión que ya esté esperando
+      const i = JOB_QUEUE.findIndex(j => REVISION_JOB_IDS.has(j.btnId));
       if (i < 0) JOB_QUEUE.push(job); else JOB_QUEUE.splice(i, 0, job);
     } else {
       JOB_QUEUE.push(job);
@@ -5046,7 +5059,59 @@ function renderBusyBar() {
   $("#busyDot").style.display = working || BUSY_SAVING ? "inline-block" : "none";
   const pb = $("#btnPauseLoop");
   if (pb) { pb.style.display = working ? "" : "none"; pb.textContent = QUEUE_PAUSED ? "▶ Reanudar todo" : "⏸ Pausar todo"; }
+  const vc = $("#btnVerCola");
+  if (vc) { vc.style.display = working ? "" : "none"; vc.textContent = "📋 Pendientes (" + (JOB_QUEUE.length + (JOB_RUNNING ? 1 : 0)) + ")"; }
+  if (typeof renderPanelCola === "function" && $("#panelCola")) renderPanelCola();
 }
+// Panel de trabajos: lo que está en marcha y lo que espera, con opción de quitar cada uno
+function quitarPendiente(i) {
+  const j = JOB_QUEUE.splice(i, 1)[0];
+  if (j) j.resolve();
+  saveQueue(); renderBusyBar(); renderPanelCola();
+}
+function renderPanelCola() {
+  let box = $("#panelCola");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "panelCola";
+    box.style.cssText = "position:fixed;top:70px;right:16px;z-index:200;width:min(480px,92vw);max-height:70vh;overflow:auto;background:#fff;color:#0f172a;border:2px solid #1e3a8a;border-radius:12px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:0.88rem";
+    document.body.appendChild(box);
+  }
+  if (box.dataset.open !== "1") { box.style.display = "none"; return; }
+  box.style.display = "";
+  const now = Date.now();
+  let h = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>Trabajos</strong><button type="button" class="btn sm" id="panelCerrar">✕ Cerrar</button></div>';
+  h += JOB_RUNNING
+    ? '<div style="padding:8px;border-radius:8px;background:#dbeafe;margin-bottom:8px"><strong>▶ En marcha:</strong> ' + esc(JOB_RUNNING.label) + ' · «' + esc(jobBookTitle(JOB_RUNNING.bookId)) + '» · ' + fmtT(now - JOB_STARTED_AT) + (CALL_STARTED_AT ? ' · IA pensando ' + fmtT(now - CALL_STARTED_AT) : ' · sin llamada a la IA ahora') + '</div>'
+    : '<div style="color:#64748b;margin-bottom:8px">Nada en marcha ahora.</div>';
+  h += '<div style="margin-bottom:6px"><strong>Pendientes (' + JOB_QUEUE.length + '):</strong></div>';
+  if (!JOB_QUEUE.length) h += '<div style="color:#64748b">No hay trabajos esperando.</div>';
+  JOB_QUEUE.forEach((j, i) => {
+    h += '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px;margin-bottom:6px"><span>' + (i + 1) + '. ' + esc(j.label) + ' · «' + esc(jobBookTitle(j.bookId)) + '»</span><button type="button" class="btn sm" data-q="' + i + '">✕ Quitar</button></div>';
+  });
+  h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">';
+  if (JOB_QUEUE.length) h += '<button type="button" class="btn sm" id="panelQuitarTodos">Quitar todos los pendientes</button>';
+  h += '<button type="button" class="btn sm" id="panelPausa">' + (QUEUE_PAUSED ? '▶ Reanudar' : '⏸ Pausar todo') + '</button>';
+  if (JOB_RUNNING || ACTIVE_OP_ID > 0) h += '<button type="button" class="btn sm" id="panelCancelarMarcha">⏹ Cancelar lo que está en marcha</button>';
+  h += '</div>';
+  box.innerHTML = h;
+  box.querySelector("#panelCerrar").onclick = () => { box.dataset.open = "0"; renderPanelCola(); };
+  box.querySelectorAll("[data-q]").forEach(b => b.onclick = () => quitarPendiente(+b.dataset.q));
+  const qt = box.querySelector("#panelQuitarTodos");
+  if (qt) qt.onclick = () => { while (JOB_QUEUE.length) quitarPendiente(0); };
+  box.querySelector("#panelPausa").onclick = () => { toggleQueuePause(); renderPanelCola(); };
+  const cm = box.querySelector("#panelCancelarMarcha");
+  if (cm) cm.onclick = () => { if (typeof cancelAllActiveOperations === "function") cancelAllActiveOperations(); renderPanelCola(); };
+}
+$("#btnVerCola").onclick = () => {
+  let box = $("#panelCola");
+  const abierto = box && box.dataset.open === "1";
+  if (!box) { renderPanelCola(); box = $("#panelCola"); }
+  box.dataset.open = abierto ? "0" : "1";
+  renderPanelCola();
+};
+// Se refresca solo si el ratón no está encima, para no romper los clics
+setInterval(() => { const b = $("#panelCola"); if (b && b.dataset.open === "1" && !b.matches(":hover")) renderPanelCola(); }, 2000);
 function setBusyDetail(txt) { BUSY_DETAIL = txt || ""; renderBusyBar(); }
 function updateCancelButtonUI() {
   renderBusyBar();
@@ -5147,7 +5212,17 @@ $("#btnGenChaptersOutline").onclick = async () => {
 };
 
 // Criterio único de capítulo terminado: al menos 200 palabras y cierre de frase
-const capituloCompleto = c => !!(c && c.texto && c.texto.trim() && cuenta(c.texto) >= 200 && /[.!?…»"”)]\s*$/.test(c.texto.trim()));
+// Mínimo de palabras por capítulo: el 60 % de la longitud media de los capítulos ya escritos del libro (400 si aún no hay ninguno)
+// Rangos de palabras por capítulo según el formato del libro (mismos que aparecen en el desplegable)
+const RANGO_FORMATO = { novela: [1600, 2200], micronovela: [800, 1200], microrrelatos: [140, 320], relatos: [700, 1200], infantil: [350, 650], poemario: [80, 220] };
+function umbralPalabras(book) {
+  const r = RANGO_FORMATO[book && book.bible && book.bible.formato];
+  if (r) return r[0]; // un capítulo es completo si llega al mínimo de su formato
+  const ws = ((book && book.capitulos) || []).map(c => cuenta(c && c.texto)).filter(n => n > 0).sort((a, b) => a - b);
+  if (!ws.length) return 400;
+  return Math.max(100, Math.round(ws[Math.floor(ws.length / 2)] * 0.6));
+}
+const capituloCompleto = c => !!(c && c.texto && c.texto.trim() && cuenta(c.texto) >= umbralPalabras(CUR_BOOK) && /[.!?…»"”)]\s*$/.test(c.texto.trim()));
 function capitulosIncompletos(book) {
   const caps = (book && book.capitulos) || [];
   const n = Math.max(+((book && book.numCaps) || 0), caps.length);
@@ -5159,7 +5234,10 @@ function capitulosIncompletos(book) {
 function bloqueoIncompletos(nombre) {
   const lista = capitulosIncompletos(CUR_BOOK);
   if (!lista.length) return false;
-  showBannerError("No puedo hacer «" + nombre + "»: hay " + lista.length + " capítulo(s) vacíos o cortados (" + lista.join(", ") + "). Rehácelos primero con «Redactar todos seguidos» y después analiza.");
+  // Las revisiones van después de terminar todos los capítulos; solo se hacen antes si lo pides expresamente
+  const pedidoExpreso = window.confirm("«" + nombre + "» debe hacerse cuando la novela esté terminada.\n\nFaltan o están cortados " + lista.length + " capítulo(s): " + lista.join(", ") + ".\n\n¿Lo haces igualmente ahora? Aceptar = sí, revisar ya. Cancelar = no, primero termina los capítulos.");
+  if (pedidoExpreso) { showBannerError("Revisando con capítulos incompletos, por tu petición expresa."); return false; }
+  showBannerError("«" + nombre + "» queda en espera: faltan capítulos por terminar (" + lista.join(", ") + ").");
   return true;
 }
 
