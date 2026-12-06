@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 43</span></div>
+  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 44</span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -1047,7 +1047,7 @@ textarea { resize: vertical; }
           <div class="card">
             <h2>Carátula del libro</h2>
             <div class="grid2" style="margin-top:10px"><div><label for="pubAuthorInp">Autor/seudónimo</label><input type="text" id="pubAuthorInp" placeholder="Nombre del autor"></div><div><label for="pubRatioSel">Formato de portada</label><select id="pubRatioSel"><option value="3:4">Vertical libro estándar (3:4)</option><option value="9:16">Vertical eBook (9:16)</option><option value="1:1">Cuadrada (1:1)</option></select></div></div>
-            <div style="margin-top:10px"><label for="pubStyleSel">Estilo visual</label><select id="pubStyleSel"><option value="editorial">Editorial profesional acorde al género</option><option value="gotica">Gótica / romántica oscura</option><option value="fantasia">Fantasía épica</option><option value="minimalista">Minimalista moderna</option></select></div>
+            <div style="margin-top:10px"><label for="pubStyleSel">Estilo visual</label><select id="pubStyleSel"><option value="editorial">Editorial profesional acorde al género</option><option value="gotica">Gótica / romántica oscura</option><option value="fantasia">Fantasía épica</option><option value="minimalista">Minimalista moderna</option><optgroup label="Dibujo"><option value="animacion3d">Animación 3D infantil (película de familia)</option><option value="caricatura">Caricatura colorida</option><option value="acuarela">Acuarela infantil</option><option value="juvenil">Cómic juvenil moderno</option><option value="manga">Manga / anime juvenil</option><option value="cuento">Cuento clásico ilustrado</option></optgroup></select></div>
             <div style="margin-top:10px"><label for="pubCoverIdeaTa">Idea visual (opcional)</label><textarea id="pubCoverIdeaTa" rows="3" placeholder="Ej: dos siluetas bajo la lluvia, luna creciente dorada..."></textarea></div>
             <button type="button" class="btn primary" id="btnGenCoverArt" style="width:100%;margin-top:12px">✨ Diseñar carátula editorial</button>
             <div class="row" style="margin-top:8px;gap:6px"><button type="button" class="btn sm" id="btnUploadCoverImg">⬆ Subir imagen</button><input type="file" id="inpCoverFile" accept="image/*" style="display:none"><button type="button" class="btn sm" id="btnDownloadCoverPng">⬇ PNG</button><button type="button" class="btn sm" id="btnCopyCoverPrompt">Prompt externo</button></div>
@@ -4137,6 +4137,19 @@ function ensureCoverPromptBox() {
   return box;
 }
 
+// Descripciones genéricas de estilo (sin nombres de estudios ni personajes con marca)
+const ESTILOS_PORTADA = {
+  editorial: "Editorial profesional acorde al género, acabado de publicación.",
+  gotica: "Gótica y romántica oscura: sombras profundas, luz tenue, ambiente intenso.",
+  fantasia: "Fantasía épica: paisaje amplio, luz dramática, sensación de aventura.",
+  minimalista: "Minimalista moderna: formas simples, pocos colores, mucho espacio libre.",
+  animacion3d: "Ilustración 3D suave de película de animación infantil: personajes expresivos, colores cálidos, luz amable.",
+  caricatura: "Caricatura colorida: trazo exagerado, personajes con expresiones divertidas, fondo vivo.",
+  acuarela: "Ilustración infantil en acuarela: bordes suaves, colores pastel, textura de papel.",
+  juvenil: "Cómic juvenil moderno: colores vivos, composición dinámica, contraste fuerte.",
+  manga: "Estilo manga o anime juvenil: líneas limpias, ojos expresivos, fondo con profundidad.",
+  cuento: "Ilustración de cuento clásico: trazo a tinta con acuarela, aire de libro de cuentos."
+};
 function buildEditorialCoverPromptText() {
   const title = (CUR_BOOK && CUR_BOOK.titulo) || "Libro sin título";
   const author = ($("#pubAuthorInp") && $("#pubAuthorInp").value.trim()) || (CUR_BOOK && CUR_BOOK.pub && CUR_BOOK.pub.autor) || "";
@@ -4148,7 +4161,7 @@ function buildEditorialCoverPromptText() {
 
   return [
     `Portada editorial profesional para el libro "${title}"${author ? ` de ${author}` : ""}.`,
-    `Formato de aspecto: ${ratioVal}. Estilo: ${styleVal}. Géneros: ${genres}${subgenres ? ` (${subgenres})` : ""}.`,
+    `Formato de aspecto: ${ratioVal}. Estilo: ${ESTILOS_PORTADA[styleVal] || styleVal}. Géneros: ${genres}${subgenres ? ` (${subgenres})` : ""}.`,
     ideaVal ? `Escena y elementos visuales: ${ideaVal}.` : "",
     `Composición limpia, con espacio equilibrado para el título, iluminación cuidada y acabado de publicación.`
   ].filter(Boolean).join(" ");
@@ -4193,10 +4206,16 @@ function renderCanvasEditorialCoverDataUrl() {
     editorial: ["#182238", "#324b72", "#e8b86d", "#f8fafc"],
     gotica: ["#130d18", "#36182c", "#d97757", "#f7efe8"],
     fantasia: ["#10232b", "#1e4d54", "#86efac", "#f0fdf4"],
-    minimalista: ["#f4f4f5", "#27272a", "#1d5eff", "#111827"]
+    minimalista: ["#f4f4f5", "#27272a", "#1d5eff", "#111827"],
+    animacion3d: ["#1e6fa8", "#7fd3f7", "#ffd166", "#ffffff"],
+    caricatura: ["#ff7b54", "#ffd23f", "#3a86ff", "#ffffff"],
+    acuarela: ["#e9f5f2", "#cfe8ea", "#e07a9b", "#3d4b57"],
+    juvenil: ["#2b2d42", "#8d99ae", "#ef233c", "#edf2f4"],
+    manga: ["#0b0c10", "#1f2833", "#66fcf1", "#f8f8f8"],
+    cuento: ["#3b2f2f", "#6b4f3a", "#f2c14e", "#f7ecd6"]
   };
   const [cBg1, cBg2, cAccent, cInk] = palettes[styleKey] || palettes.editorial;
-  const isLight = styleKey === "minimalista";
+  const isLight = ["minimalista", "acuarela"].includes(styleKey);
 
   const grad = ctx.createLinearGradient(0, 0, w, h);
   grad.addColorStop(0, cBg1);
