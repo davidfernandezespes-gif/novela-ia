@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 44</span></div>
+  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 45</span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -4089,8 +4089,14 @@ $("#pubCoverIdeaTa").oninput = e => { CUR_BOOK.pub.ideaPortada = e.target.value;
 $("#pubHookTa").oninput = e => { CUR_BOOK.pub.gancho = e.target.value; saveStore(); };
 $("#pubIndexTa").oninput = e => { CUR_BOOK.pub.indice = e.target.value; saveStore(); };
 $("#btnBuildIndexZeroTok").onclick = () => { $("#pubIndexTa").value = CUR_BOOK.capitulos.map((c, i) => `${i + 1}. ${c.titulo || "Capítulo " + (i + 1)} (${cuenta(c.texto)} pal.)`).join("\n"); CUR_BOOK.pub.indice = $("#pubIndexTa").value; saveStore(); };
-$("#btnPolishIndexAI").onclick = async () => { const r = await runPrompt(`Pule y haz más sugerentes los títulos de este índice en español:
-${$("#pubIndexTa").value}`, "quick").catch(() => ""); if (r) { $("#pubIndexTa").value = r; CUR_BOOK.pub.indice = r; saveStore(); } };
+// Quita los recuentos «(468 pal.)» del índice: no se envían a la IA ni se devuelven
+const quitarRecuentoPal = t => String(t || "").replace(/\s*\(\s*[\d.,]+\s*pal\.?\s*\)/gi, "").replace(/[ \t]+$/gm, "");
+$("#btnPolishIndexAI").onclick = async () => {
+  const lista = quitarRecuentoPal($("#pubIndexTa").value);
+  const r = await runPrompt(`Pule y haz más sugerentes los títulos de este índice en español. Devuelve solo la lista numerada, un título por línea, sin número de palabras ni paréntesis:
+${lista}`, "quick").catch(() => "");
+  if (r) { const limpio = quitarRecuentoPal(r); $("#pubIndexTa").value = limpio; CUR_BOOK.pub.indice = limpio; saveStore(); }
+};
 $("#btnCopyIndexTxt").onclick = () => navigator.clipboard?.writeText($("#pubIndexTa").value).catch(() => {});
 $("#btnGenHook4").onclick = async () => { const focus = $("#pubHookFocusInp").value.trim(); const r = await runPrompt(`Escribe un gancho comercial de exactamente 4 líneas para "${CUR_BOOK.titulo}". Sinopsis: ${CUR_BOOK.bible.sinopsis || ""}. ${focus ? "Enfoque: " + focus : ""}`, "default").catch(() => ""); if (r) { $("#pubHookTa").value = r; CUR_BOOK.pub.gancho = r; saveStore(); } };
 $("#btnCopyHook4").onclick = () => navigator.clipboard?.writeText($("#pubHookTa").value).catch(() => {});
