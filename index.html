@@ -547,6 +547,7 @@ textarea { resize: vertical; }
 </div>
 <style>@keyframes busyPulse{from{opacity:.3}to{opacity:1}}</style>
 <style>@media (max-width:1180px){ .topbar .brand-title{display:none} }
+#bottomRightBooksWidget{display:none !important}
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
@@ -1783,6 +1784,29 @@ function persistAiCfg() {
   try { localStorage.setItem(LS_AI, JSON.stringify(AI_CFG)); } catch (e) {}
 }
 
+function limpiarTextoPublicable(texto, num, titulo) {
+  let t = String(texto || "").replace(/\r/g, "");
+  t = t.replace(/^\s*```[a-z]*\s*$/gim, "").replace(/^\s*#{1,6}[ \t]+(.+)$/gm, "§§$1");
+  const lineas = t.split("\n");
+  const norm = x => String(x || "").toLowerCase().replace(/[^a-záéíóúüñ0-9]+/gi, " ").trim();
+  const idx = lineas.findIndex(l => l.trim() !== "");
+  if (idx >= 0) {
+    const primera = lineas[idx].trim().replace(/^§§\s*/, "");
+    const cabecera = norm(formatChapterFullHeading(num, titulo));
+    const sinNumero = x => norm(x).replace(/^\d+ /, "");
+    const pareceTitulo = primera.length < 120 && !/[.!?…»"”]$/.test(primera) &&
+      (/^cap[ií]tulo\s*\d+/i.test(primera) || /^\d+\s*[.:)\-–—]/.test(primera) ||
+       norm(primera) === cabecera || (titulo && sinNumero(primera) === sinNumero(titulo)));
+    if (pareceTitulo) lineas.splice(idx, 1);
+  }
+  t = lineas.join("\n");
+  t = t.replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/__([^_\n]+)__/g, "$1");
+  t = t.replace(/(^|[^*\w])\*([^*\n]+)\*(?![*\w])/g, "$1$2");
+  t = t.replace(/(^|[\s(])_([^_\n]+)_(?=[\s.,;:!?)]|$)/gm, "$1$2");
+  t = t.replace(/`+/g, "").replace(/^\s*[*•]\s+/gm, "").replace(/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/gm, "");
+  t = t.replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n");
+  return t.trim();
+}
 function cleanModelText(t) {
   return String(t || "").replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/^[\s\S]*?<\/think>/i, "").trim();
 }
@@ -3537,7 +3561,7 @@ async function runReaderZero(onlyCur) {
 
     if (raw && raw.trim().length > 80) {
       MS_UNDO_STACK.push({ idx, cap: JSON.parse(JSON.stringify(cap)) });
-      cap.texto = raw.trim().replace(/^```[a-z]*\n?/i, "").replace(/```$/i, "").trim();
+      cap.texto = limpiarTextoPublicable(raw, idx + 1, cap.titulo);
       cap.resumenLen = -1;
       saveStore();
       logs.push(`Cap. ${idx + 1} (${cap.titulo || "Sin título"}): ritmo, claridad, repeticiones y gancho pulidos.`);
@@ -3826,7 +3850,7 @@ function generateDocxBlob(book) {
   const paras = [para(book.titulo || "Sin título", "Title")];
   (book.capitulos || []).forEach((c, i) => {
     paras.push(para(formatChapterFullHeading(i + 1, c.titulo), "Heading1"));
-    String(c.texto || "").split(/\n+/).map(p => p.trim()).filter(Boolean).forEach(p => paras.push(para(p)));
+    limpiarTextoPublicable(c.texto, i + 1, c.titulo).split(/\n+/).map(p => p.trim()).filter(Boolean).forEach(p => paras.push(p.startsWith("§§") ? '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">' + xmlEsc(p.slice(2).trim()) + '</w:t></w:r></w:p>' : para(p)));
   });
   const doc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + paras.join("") + '<w:sectPr/></w:body></w:document>';
   const ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
@@ -3840,7 +3864,7 @@ $("#btnExportDocx").onclick = () => {
   a.download = (CUR_BOOK.titulo || "libro") + ".docx";
   a.click();
 };
-$("#btnExportPdf").onclick = () => { const w = window.open("", "_blank"); if (!w) return; w.document.write(`<html><head><title>${esc(CUR_BOOK.titulo)}</title><style>body{font-family:Georgia,serif;max-width:680px;margin:40px auto;line-height:1.7}h1,h2{page-break-after:avoid}</style></head><body><h1>${esc(CUR_BOOK.titulo)}</h1>` + CUR_BOOK.capitulos.map((c, i) => `<h2>${esc(formatChapterFullHeading(i + 1, c.titulo))}</h2><p>${esc(c.texto || "").replace(/\n+/g, "</p><p>")}</p>`).join("") + `
+$("#btnExportPdf").onclick = () => { const w = window.open("", "_blank"); if (!w) return; w.document.write(`<html><head><title>${esc(CUR_BOOK.titulo)}</title><style>body{font-family:Georgia,serif;max-width:680px;margin:40px auto;line-height:1.7}h1,h2{page-break-after:avoid}</style></head><body><h1>${esc(CUR_BOOK.titulo)}</h1>` + CUR_BOOK.capitulos.map((c, i) => `<h2>${esc(formatChapterFullHeading(i + 1, c.titulo))}</h2>${limpiarTextoPublicable(c.texto, i + 1, c.titulo).split(/\n+/).filter(Boolean).map(p => p.startsWith("§§") ? "<h3>" + esc(p.slice(2).trim()) + "</h3>" : "<p>" + esc(p) + "</p>").join("")}`).join("") + `
 </body></html>`); w.document.close(); w.print(); };
 const _CRC32_TABLE = (() => {
   const t = new Uint32Array(256);
@@ -3920,7 +3944,7 @@ function generateKindleReadyEpubBlob(book) {
   const author = (book && book.pub && book.pub.autor) || "Autor";
   const bookUuid = "urn:uuid:" + ((book && book.id) || nid()) + "-" + Date.now().toString(16);
   const rawCaps = Array.isArray(book && book.capitulos) ? book.capitulos : [];
-  const chapters = rawCaps.map((c, i) => ({ num: i + 1, titulo: (c && c.titulo && String(c.titulo).trim()) || ("Capítulo " + (i + 1)), texto: (c && c.texto) ? String(c.texto).trim() : "" })).filter(c => c.texto.length > 0 || c.titulo.length > 0);
+  const chapters = rawCaps.map((c, i) => ({ num: i + 1, titulo: (c && c.titulo && String(c.titulo).trim()) || ("Capítulo " + (i + 1)), texto: (c && c.texto) ? limpiarTextoPublicable(c.texto, i + 1, c.titulo) : "" })).filter(c => c.texto.length > 0 || c.titulo.length > 0);
   if (!chapters.length) chapters.push({ num: 1, titulo: "Capítulo 1", texto: "" });
   const coverInfo = dataUrlToUint8Array(book && book.caratulaDataUrl);
   const entries = [];
@@ -3934,7 +3958,7 @@ function generateKindleReadyEpubBlob(book) {
   const tocLinks = chapters.map((c, idx) => "<li><a href=\"chap_" + (idx + 1) + ".xhtml\">" + xmlEsc(c.num + ". " + c.titulo) + "</a></li>").join("");
   entries.push({ name: "OEBPS/index_page.xhtml", data: "<?xml version=\"1.0\" encoding=\"UTF-8\"?><!DOCTYPE html><html xmlns=\"http://www.w3.org/1999/xhtml\" lang=\"es\"><head><meta charset=\"utf-8\"/><title>Índice</title><link rel=\"stylesheet\" type=\"text/css\" href=\"style.css\"/></head><body><h1>Índice</h1><ul class=\"toc-list\">" + tocLinks + "</ul></body></html>" });
   chapters.forEach((c, idx) => {
-    const paras = (c.texto || "").split(/\n+/).map(p => p.trim()).filter(Boolean).map((p, pIdx) => "<p class=\"" + (pIdx === 0 ? "first" : "") + "\">" + xmlEsc(p) + "</p>").join("");
+    const paras = (c.texto || "").split(/\n+/).map(p => p.trim()).filter(Boolean).map((p, pIdx) => p.startsWith("§§") ? "<h2>" + xmlEsc(p.slice(2).trim()) + "</h2>" : "<p class=\"" + (pIdx === 0 ? "first" : "") + "\">" + xmlEsc(p) + "</p>").join("");
     entries.push({ name: "OEBPS/chap_" + (idx + 1) + ".xhtml", data: "<?xml version=\"1.0\" encoding=\"UTF-8\"?><!DOCTYPE html><html xmlns=\"http://www.w3.org/1999/xhtml\" lang=\"es\"><head><meta charset=\"utf-8\"/><title>" + xmlEsc(c.titulo) + "</title><link rel=\"stylesheet\" type=\"text/css\" href=\"style.css\"/></head><body><h1 class=\"chap-title\">" + xmlEsc(formatChapterFullHeading(c.num, c.titulo)) + "</h1>" + paras + "</body></html>" });
   });
   entries.push({ name: "OEBPS/nav.xhtml", data: "<?xml version=\"1.0\" encoding=\"UTF-8\"?><!DOCTYPE html><html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\" lang=\"es\"><head><meta charset=\"utf-8\"/><title>Índice</title></head><body><nav epub:type=\"toc\" id=\"toc\"><h1>Índice</h1><ol><li><a href=\"index_page.xhtml\">Índice</a></li>" + tocLinks + "</ol></nav></body></html>" });
@@ -5003,7 +5027,7 @@ function renderReaderPage() {
     const cap = caps[READER_CAP_IDX] || { titulo: "", texto: "" };
     const heading = formatChapterFullHeading(READER_CAP_IDX + 1, cap.titulo);
     const paras = String(cap.texto || "").trim()
-      ? String(cap.texto).trim().split(/\n+/).map(p => p.trim()).filter(Boolean).map(p => `<p style="margin:0 0 1em;text-indent:1.2em">${esc(p)}</p>`).join("")
+      ? limpiarTextoPublicable(cap.texto, READER_CAP_IDX + 1, cap.titulo).split(/\n+/).map(p => p.trim()).filter(Boolean).map(p => p.startsWith("§§") ? `<h3 style="margin:1.4em 0 0.6em">${esc(p.slice(2).trim())}</h3>` : `<p style="margin:0 0 1em;text-indent:1.2em">${esc(p)}</p>`).join("")
       : `<p style="opacity:0.65;font-style:italic">Este capítulo aún no tiene texto redactado.</p>`;
 
     box.innerHTML = `
