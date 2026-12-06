@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">V49</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">V51</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -2109,6 +2109,40 @@ $("#ideasFormatSelect").addEventListener("change", () => {
   pintarRecomendacionCaps();
 });
 
+// ===== Borrar un libro (con confirmación) =====
+function borrarLibroActual() {
+  if (!CUR_BOOK) return;
+  const b = CUR_BOOK;
+  const titulo = b.titulo || "libro";
+  if (!window.confirm("¿Borrar «" + titulo + "» con todo lo que tiene (Biblia, capítulos, manuscrito y publicación)?\n\nNo se puede deshacer desde la app.")) return;
+  if (!window.confirm("Última confirmación: se borra «" + titulo + "» de la app. ¿Seguro?")) return;
+  // Cancela lo que esté en marcha de ese libro y quita sus trabajos de la cola
+  if (JOB_RUNNING && JOB_RUNNING.bookId === b.id) { try { cancelAllActiveOperations(); } catch (e) {} }
+  for (let i = JOB_QUEUE.length - 1; i >= 0; i--) { if (JOB_QUEUE[i].bookId === b.id) { const [j] = JOB_QUEUE.splice(i, 1); try { j.resolve(); } catch (e) {} } }
+  DB_BOOKS.libros = DB_BOOKS.libros.filter(x => x.id !== b.id);
+  try { localStorage.removeItem("nIA_studio_v5:b:" + b.id); } catch (e) {}
+  if (!DB_BOOKS.libros.length) DB_BOOKS.libros.push(makeBook("Nueva novela", { numCaps: 30 }));
+  VIEW_BOOK = null;
+  switchToBook(DB_BOOKS.libros[0]);
+  saveQueue();
+  saveStore();
+  mostrarEnBarra("«" + titulo + "» borrado. Ahora estás en «" + (CUR_BOOK.titulo || "libro") + "».");
+}
+// Botón «Borrar libro» en la barra superior, junto a «+ Nuevo libro»
+(function () {
+  const nuevo = document.getElementById("btnNewBookTop");
+  if (!nuevo || document.getElementById("btnDelBookTop")) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "btnDelBookTop";
+  btn.className = "btn";
+  btn.title = "Borra el libro que tienes abierto";
+  btn.style.cssText = "border-color:#b91c1c;color:#b91c1c";
+  btn.textContent = "🗑 Borrar libro";
+  btn.onclick = () => borrarLibroActual();
+  nuevo.insertAdjacentElement("beforebegin", btn);
+})();
+
 // Aviso grande al pasar el ratón por una falta
 function mostrarAvisoFalta(el, texto) {
   if (!texto) return;
@@ -2145,6 +2179,33 @@ function preguntarHacerFalta(b, btnId) {
 // ===== Ideas → libros: crea un libro por cada idea generada =====
 let BASE_IDEAS_SNAP = null;
 const IDEAS_GENERADAS = [];
+const IDEAS_KEY = "nIA_studio_v5:ideas";
+function guardarIdeas() {
+  try { localStorage.setItem(IDEAS_KEY, JSON.stringify({ guardado: Date.now(), lista: IDEAS_GENERADAS, snap: BASE_IDEAS_SNAP })); }
+  catch (e) { showBannerError("No se pudieron guardar las ideas en este navegador (¿almacenamiento lleno?)."); }
+}
+function cargarIdeasGuardadas() {
+  if (IDEAS_GENERADAS.length) return;
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(IDEAS_KEY) || "null"); } catch (e) {}
+  if (!d || !Array.isArray(d.lista) || !d.lista.length) return;
+  BASE_IDEAS_SNAP = d.snap || null;
+  d.lista.forEach(x => IDEAS_GENERADAS.push(x));
+}
+// Vuelve a pintar las ideas guardadas al abrir la pestaña Ideas
+function pintarIdeasGuardadas() {
+  const listBox = $("#ideasGeneratedList");
+  if (!listBox || listBox.childElementCount || !IDEAS_GENERADAS.length || !BASE_IDEAS_SNAP) return;
+  const snap = BASE_IDEAS_SNAP;
+  const info = document.createElement("div");
+  info.className = "info-box";
+  info.textContent = "Ideas guardadas (" + IDEAS_GENERADAS.length + "). Pulsa «Crear un libro por cada idea» para crear los libros.";
+  const cards = document.createElement("div");
+  cards.style.cssText = "display:flex;flex-direction:column;gap:8px;margin-top:8px";
+  listBox.appendChild(info);
+  listBox.appendChild(cards);
+  IDEAS_GENERADAS.forEach(({ idea }) => cards.appendChild(ideaCard(idea, snap.fmt, snap.caps, snap.inten)));
+}
 $("#btnLibrosDeIdeas").onclick = () => {
   if (!IDEAS_GENERADAS.length) { mostrarEnBarra("Primero pulsa «Dame ideas completas»."); return; }
   let creados = 0, repetidos = 0;
@@ -2405,6 +2466,8 @@ function switchPage(tabName) {
 }
 
 function renderIdeasPage() {
+  cargarIdeasGuardadas();
+  pintarIdeasGuardadas();
   $("#bookTitleInput").value = CUR_BOOK.titulo || "";
   $("#ideasFormatSelect").value = CUR_BOOK.bible.formato || "novela";
   $("#ideasCapsInput").value = CUR_BOOK.numCaps || 30;
@@ -4635,6 +4698,7 @@ $("#btnGen6Ideas").onclick = async () => {
     const raw = await runPrompt(buildIdeasPrompt(targets.slice(i, i + 3), { hints, lgbtList }), "default").catch(() => "");
     const arr = parseJsonArray(raw);
     arr.forEach(idea => { IDEAS_GENERADAS.push({ idea, snap: BASE_IDEAS_SNAP }); cards.appendChild(ideaCard(idea, fmt, caps, inten)); made++; });
+    guardarIdeas();
     if (!arr.length && !raw) break;
   }
   progress.textContent = made
