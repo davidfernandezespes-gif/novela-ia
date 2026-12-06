@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 42</span></div>
+  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 43</span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -1694,11 +1694,12 @@ function renderSidebar() {
     const bloque = document.createElement("div");
     bloque.style.cssText = "margin-top:6px;display:flex;flex-wrap:wrap;gap:4px";
     bloque.innerHTML = faltas.length
-      ? faltas.map(f => `<span class="falta-chip" data-btn="${f.btn}" title="Doble clic para hacerlo ya" style="font-size:.7rem;padding:2px 7px;border-radius:999px;border:1px dashed #b45309;color:#92400e;background:#fff7ed;cursor:pointer;user-select:none">⚠ ${esc(f.label)}</span>`).join("")
+      ? faltas.map(f => `<span class="falta-chip" data-btn="${f.btn}" data-det="${esc(f.det || f.label)}" style="font-size:.7rem;padding:2px 7px;border-radius:999px;border:1px dashed #b45309;color:#92400e;background:#fff7ed;cursor:pointer;user-select:none">⚠ ${esc(f.label)}</span>`).join("")
       : `<span style="font-size:.7rem;color:#047857;font-weight:600">✓ Libro completo</span>`;
     bloque.querySelectorAll(".falta-chip").forEach(ch => {
-      ch.onclick = e => e.stopPropagation();
-      ch.ondblclick = e => { e.stopPropagation(); ejecutarFalta(b, ch.dataset.btn); };
+      ch.onclick = e => { e.stopPropagation(); preguntarHacerFalta(b, ch.dataset.btn); };
+      ch.onmouseenter = () => mostrarAvisoFalta(ch, ch.dataset.det);
+      ch.onmouseleave = () => ocultarAvisoFalta();
     });
     btn.appendChild(bloque);
     btn.onclick = () => requestBookSwitch(b);
@@ -2040,16 +2041,16 @@ $("#btnTokens").onclick = abrirTokens;
 function faltasLibro(b) {
   const f = [];
   const bi = b.bible || {};
-  if ((bi.sinopsis || bi.braindump || "").trim().length < 20 || !(bi.personajes || []).length) f.push({ label: "Biblia", btn: "btnExtractBibleFull" });
+  if ((bi.sinopsis || bi.braindump || "").trim().length < 20 || !(bi.personajes || []).length) f.push({ label: "Biblia", btn: "btnExtractBibleFull", det: "Falta la Biblia del libro (sinopsis y personajes)." });
   const caps = b.capitulos || [];
   const total = +b.numCaps || caps.length || 30;
   const titulados = caps.filter(c => c && (c.titulo || "").trim()).length;
-  if (titulados < total) f.push({ label: "Escaleta", btn: "btnGenChaptersOutline" });
+  if (titulados < total) f.push({ label: "Escaleta", btn: "btnGenChaptersOutline", det: "Faltan " + (total - titulados) + " de " + total + " capítulos con título en la escaleta." });
   const umbral = umbralPalabras(b);
   const completos = caps.filter(c => c && c.texto && c.texto.trim() && cuenta(c.texto) >= umbral && /[.!?…»"”)]\s*$/.test(c.texto.trim())).length;
   const pend = Math.max(0, total - completos);
-  if (pend > 0) f.push({ label: "Redactar " + pend + " cap.", btn: "btnAutoWriteBook" });
-  else if (!(b.pipelineJob && b.pipelineJob.status === "completed")) f.push({ label: "Revisión final", btn: "btnRunAllThreeTotal" });
+  if (pend > 0) f.push({ label: "Redactar " + pend + " cap.", btn: "btnAutoWriteBook", det: "Faltan " + pend + " de " + total + " capítulos por redactar." });
+  else if (!(b.pipelineJob && b.pipelineJob.status === "completed")) f.push({ label: "Revisión final", btn: "btnRunAllThreeTotal", det: "Todos los capítulos están escritos. Falta la revisión final del libro." });
   return f;
 }
 function ejecutarFalta(b, btnId) {
@@ -2108,6 +2109,39 @@ $("#ideasFormatSelect").addEventListener("change", () => {
   if (r) { $("#ideasCapsInput").value = r[0]; if (CUR_BOOK) { CUR_BOOK.bible.formato = $("#ideasFormatSelect").value; fijarNumeroCapitulos(r[0]); } }
   pintarRecomendacionCaps();
 });
+
+// Aviso grande al pasar el ratón por una falta
+function mostrarAvisoFalta(el, texto) {
+  if (!texto) return;
+  let t = document.getElementById("faltaTip");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "faltaTip";
+    t.style.cssText = "position:fixed;z-index:400;max-width:300px;background:#7c2d12;color:#fff;font-size:0.95rem;font-weight:600;line-height:1.35;padding:10px 12px;border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,.3);pointer-events:none";
+    document.body.appendChild(t);
+  }
+  t.textContent = texto;
+  const r = el.getBoundingClientRect();
+  t.style.display = "block";
+  t.style.left = Math.max(8, Math.min(window.innerWidth - 320, r.left)) + "px";
+  t.style.top = (r.bottom + 8) + "px";
+}
+function ocultarAvisoFalta() { const t = document.getElementById("faltaTip"); if (t) t.style.display = "none"; }
+// Un clic: pregunta si quieres hacerlo ahora. Si dices que sí, se lanza (y puede quedarse en Pendientes)
+function preguntarHacerFalta(b, btnId) {
+  ocultarAvisoFalta();
+  const det = (faltasLibro(b).find(f => f.btn === btnId) || {}).det || "Falta un paso en este libro.";
+  const bg = document.createElement("div");
+  bg.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px";
+  bg.innerHTML = '<div style="background:#fff;color:#0f172a;border-radius:12px;max-width:420px;width:100%;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,.3)">'
+    + '<h3 style="margin:0 0 8px">«' + esc(b.titulo || "libro") + '»</h3>'
+    + '<p style="margin:0 0 14px;font-size:1rem">' + esc(det) + '</p>'
+    + '<p style="margin:0 0 14px;font-size:.9rem;color:#475569">¿Quieres hacerlo ahora? Si ya hay algo en marcha, se pondrá en Pendientes.</p>'
+    + '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="btn sm" id="fqNo">Ahora no</button><button type="button" class="btn primary sm" id="fqSi">Sí, hacerlo ahora</button></div></div>';
+  document.body.appendChild(bg);
+  bg.querySelector("#fqNo").onclick = () => bg.remove();
+  bg.querySelector("#fqSi").onclick = () => { bg.remove(); ejecutarFalta(b, btnId); };
+}
 
 // ===== Ideas → libros: crea un libro por cada idea generada =====
 let BASE_IDEAS_SNAP = null;
