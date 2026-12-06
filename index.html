@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V53</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V54</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -2209,6 +2209,7 @@ function pintarIdeasGuardadas() {
 $("#btnLibrosDeIdeas").onclick = () => {
   if (!IDEAS_GENERADAS.length) { mostrarEnBarra("Primero pulsa «Dame ideas completas»."); return; }
   let creados = 0, repetidos = 0;
+  const nuevosIds = [];
   IDEAS_GENERADAS.forEach(({ idea, snap }) => {
     const titulo = String(idea.titulo || "Nueva historia").trim();
     if (DB_BOOKS.libros.some(x => String(x.titulo || "").trim().toLowerCase() === titulo.toLowerCase())) { repetidos++; return; }
@@ -2223,11 +2224,27 @@ $("#btnLibrosDeIdeas").onclick = () => {
     nb.numCaps = snap.caps;
     sincronizarCapitulos(nb);
     DB_BOOKS.libros.push(nb);
+    nuevosIds.push(nb.id);
     creados++;
   });
   saveStore();
   renderSidebar();
-  mostrarEnBarra(`✓ ${creados} libro(s) creados desde las ideas${repetidos ? ", " + repetidos + " ya existían" : ""}.`);
+  // Trabajo automático en cola, por libro nuevo: Biblia → escaleta → carátula → manuscrito → exportar EPUB.
+  // El manuscrito va casi al final (la cola lo deja al final) y la exportación después de él.
+  const PASOS_LIBRO_NUEVO = [
+    ["btnExtractBibleFull", "Biblia"],
+    ["btnGenChaptersOutline", "Escaleta"],
+    ["btnGenCoverArt", "Carátula"],
+    ["btnAutoWriteBook", "Redactar capítulos (manuscrito)"],
+    ["btnExportEpub", "Exportar EPUB"]
+  ];
+  nuevosIds.forEach(bookId => {
+    PASOS_LIBRO_NUEVO.forEach(([btnId, label]) => {
+      const fn = JOB_HANDLERS[btnId] ? () => JOB_HANDLERS[btnId]() : () => { const el = document.getElementById(btnId); if (el) el.click(); };
+      enqueueJob(label + " · " + jobBookTitle(bookId), fn, btnId, bookId);
+    });
+  });
+  mostrarEnBarra(`✓ ${creados} libro(s) creados desde las ideas${repetidos ? ", " + repetidos + " ya existían" : ""}${nuevosIds.length ? ". Trabajo automático en cola (Trabajos)" : ""}.`);
 };
 // ===== Aviso antes de cambiar ideas o Biblia si ya hay escaleta o capítulos =====
 function hayEscaletaOTexto(b) {
@@ -6241,6 +6258,35 @@ $("#btnGuardarManual").onclick = () => {
   }
 };
 
+// ===== Botones de guardar dentro de cada pestaña (Ideas, Biblia, Capítulos, Manuscrito) =====
+function guardarSeccion(nombre) {
+  try {
+    if (nombre === "ideas") guardarIdeas();
+    if (CUR_BOOK) saveSpecificBook(CUR_BOOK);
+    saveStore();
+    saveQueue();
+    const h = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    mostrarEnBarra("✓ " + nombre.charAt(0).toUpperCase() + nombre.slice(1) + " guardado a las " + h);
+  } catch (e) {
+    mostrarEnBarra("No se pudo guardar " + nombre + ": " + String(e && e.message || e).slice(0, 120));
+  }
+}
+["ideas", "biblia", "capitulos", "manuscrito"].forEach(nombre => {
+  const sec = document.getElementById("tab-" + nombre);
+  if (!sec || sec.querySelector(".seccion-guardar")) return;
+  const bar = document.createElement("div");
+  bar.className = "seccion-guardar";
+  bar.style.cssText = "display:flex;justify-content:flex-end;margin:0 0 8px";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn sm";
+  btn.id = "btnGuardar_" + nombre;
+  btn.title = "Guarda " + nombre + " de este libro ahora mismo";
+  btn.textContent = "💾 Guardar";
+  btn.onclick = () => guardarSeccion(nombre);
+  bar.appendChild(btn);
+  sec.insertBefore(bar, sec.firstChild);
+});
 function updateDiskButton() {
   const b = $("#btnDiskFile");
   if (!FS_SUPPORTED) b.textContent = "💾 Carpeta (no disponible)";
