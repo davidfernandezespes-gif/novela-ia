@@ -546,7 +546,8 @@ textarea { resize: vertical; }
   <span id="schedInfo" style="opacity:.85"></span>
 </div>
 <style>@keyframes busyPulse{from{opacity:.3}to{opacity:1}}</style>
-<style>@media (max-width:1180px){ .topbar .brand-title{display:none} }</style>
+<style>@media (max-width:1180px){ .topbar .brand-title{display:none} }
+.estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="brand-title">Novela IA</div>
@@ -813,11 +814,19 @@ textarea { resize: vertical; }
             <label for="bibleBraindumpTa">Braindump, premisa o notas iniciales</label>
             <textarea id="bibleBraindumpTa" rows="5"></textarea>
           </div>
-          <div class="grid4" style="margin-top:12px">
+          <div class="estilo-grid" style="margin-top:12px">
             <div><label for="bibleFormatSel">Formato</label><select id="bibleFormatSel"><option value="novela">Novela</option><option value="micronovela">Micronovela</option><option value="microrrelatos">Microrrelatos</option><option value="relatos">Relatos cortos</option><option value="infantil">Cuentos infantiles</option><option value="poemario">Poemario</option></select></div>
             <div><label for="bibleIntensitySel">Intensidad</label><select id="bibleIntensitySel"><option value="sutil">Sutil: tensión y gestos</option><option value="moderada">Moderada: cercanía con elipsis</option><option value="apasionada">Apasionada: intensa con elipsis</option><option value="picante">Picante: sensual insinuado</option><option value="explicita">Explícita: sexo detallado (adultos)</option></select></div>
             <div><label for="biblePovSel">Punto de vista</label><select id="biblePovSel"><option value="tercera limitada">Tercera persona limitada</option><option value="primera">Primera persona</option><option value="tercera omnisciente">Tercera persona omnisciente</option></select></div>
             <div><label for="bibleTenseSel">Tiempo verbal</label><select id="bibleTenseSel"><option value="pasado">Pasado</option><option value="presente">Presente</option></select></div>
+            <div>
+              <label for="bibleLenguajeSel">Tipo de lenguaje</label>
+              <select id="bibleLenguajeSel" style="width:100%"><option value="sencillo">Sencillo</option><option value="natural">Natural y cotidiano (recomendado)</option><option value="profesional">Profesional y cuidado</option><option value="literario">Literario expresivo</option><option value="rebuscado">Rebuscado y culto</option></select>
+              <div class="row" style="margin-top:8px;gap:8px">
+                <button type="button" class="btn sm" id="btnAjustarLenguaje">✎ Ajustar lenguaje de los capítulos escritos</button>
+              </div>
+              <div style="font-size:0.8rem;color:var(--muted);margin-top:4px">Reescribe los capítulos completos con este tipo de lenguaje, sin cambiar los hechos.</div>
+            </div>
           </div>
           <div style="margin-top:14px"><label>Géneros y temática</label><div class="chip-row" id="bibleGenresChips"></div></div>
           <div id="bibleSubgenresWrap" style="margin-top:10px;display:none"><label>Subgéneros</label><div class="chip-row" id="bibleSubgenresChips"></div></div>
@@ -837,14 +846,6 @@ textarea { resize: vertical; }
             <div><label for="bibleSynopsisTa">Sinopsis</label><textarea id="bibleSynopsisTa" rows="4"></textarea></div>
             <div><label for="bibleWorldTa">Reglas del mundo y ambientación</label><textarea id="bibleWorldTa" rows="4"></textarea></div>
             <div><label for="bibleVoiceTa">Voz del autor (ADN estilístico)</label><textarea id="bibleVoiceTa" rows="3"></textarea></div>
-            <div>
-              <label for="bibleLenguajeSel">Tipo de lenguaje</label>
-              <select id="bibleLenguajeSel" style="width:100%"><option value="sencillo">Sencillo</option><option value="natural">Natural y cotidiano (recomendado)</option><option value="profesional">Profesional y cuidado</option><option value="literario">Literario expresivo</option><option value="rebuscado">Rebuscado y culto</option></select>
-              <div class="row" style="margin-top:8px;gap:8px">
-                <button type="button" class="btn sm" id="btnAjustarLenguaje">✎ Ajustar lenguaje de los capítulos escritos</button>
-              </div>
-              <div style="font-size:0.8rem;color:var(--muted);margin-top:4px">Reescribe los capítulos completos con este tipo de lenguaje, sin cambiar los hechos.</div>
-            </div>
             <div><label for="bibleSituationTa">Situación actual de la trama</label><textarea id="bibleSituationTa" rows="3"></textarea></div>
           </div>
           <div style="margin-top:14px"><label for="bibleCanonTa">Hoja de Canon (memoria permanente de continuidad)</label><p class="desc" style="margin-bottom:6px">Nombres exactos, rasgos físicos, cicatrices, objetos y hechos clave que la IA respetará de principio a fin.</p><textarea id="bibleCanonTa" rows="5" style="font-family:Georgia,serif"></textarea></div>
@@ -1688,7 +1689,6 @@ function orientationBlock(b, withChars = true) {
   if (personajes && withChars) parts.push("PERSONAJES (sus rasgos, género y orientación son fijos; no los cambies):\n" + personajes);
   return parts.join("\n");
 }
-function lgbtLine(b) { return orientationBlock(b); }
 
 // Guías de comedia: se activan solo cuando el libro es de Comedia. La romántica satírica si el subgénero es «Comedia romántica».
 const COMEDIA_GENERAL = `Actúa como un novelista de comedia con oído fino para el ritmo, la sátira y el humor de situación. Escribe una novela de comedia [SUBTIPO] con personajes de carne y hueso, conflictos reales y un humor que nazca de la lógica interna de los personajes y de sus contradicciones, nunca de chistes sueltos pegados con cinta aislante.
@@ -4495,11 +4495,6 @@ async function loopGate(opId) {
   try { while (LOOP_PAUSED && !isOpCancelled(opId)) await new Promise(r => setTimeout(r, 400)); }
   finally { JOB_CTX = ctx; }
   return !isOpCancelled(opId);
-}
-function toggleLoopPause() {
-  LOOP_PAUSED = !LOOP_PAUSED;
-  BUSY_DETAIL = LOOP_PAUSED ? "en pausa" : "";
-  renderBusyBar();
 }
 
 $("#btnAuditTotalLoop").onclick = async () => {
