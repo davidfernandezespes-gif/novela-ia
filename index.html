@@ -1204,6 +1204,7 @@ textarea { resize: vertical; }
           <div class="row" style="justify-content:space-between;margin-bottom:4px">
             <label style="margin:0">LM Studio / Bionic (puerto 1234)</label>
             <button type="button" class="btn sm" id="mDetectLMStudio" style="border:0;color:var(--primary);padding:2px 6px">↻ Detectar</button>
+            <button type="button" class="btn sm" id="mTestLMStudio" style="border:0;color:var(--primary);padding:2px 6px">▶ Probar IA</button>
           </div>
           <input type="text" id="cfgLocalUrlInp" placeholder="http://localhost:1234/v1/chat/completions" style="margin-bottom:6px;font-family:monospace;font-size:0.82rem">
           <input type="text" id="cfgLocalModelInp" placeholder="gemma-4-e2b" style="font-family:monospace;font-size:0.82rem">
@@ -2713,6 +2714,28 @@ function scoreForWriting(m) {
   if (m.ctx && m.ctx < 16384) sc -= 2;
   return sc;
 }
+$("#mTestLMStudio").onclick = async () => {
+  const btn = $("#mTestLMStudio"), reco = $("#cfgLocalReco");
+  const url = $("#cfgLocalUrlInp").value.trim() || "http://localhost:1234/v1/chat/completions";
+  const model = ($("#cfgLocalModelSel").value || $("#cfgLocalModelInp").value || "").trim();
+  if (!model) { reco.textContent = "Elige primero un modelo (pulsa ↻ Detectar)."; return; }
+  const orig = btn.textContent, ctrl = new AbortController();
+  const tiempo = setTimeout(() => ctrl.abort(), 180000);
+  btn.disabled = true; btn.textContent = "⏳ Probando...";
+  reco.textContent = "Probando " + model + " (la primera vez puede tardar, LM Studio carga el modelo)...";
+  const t0 = Date.now();
+  try {
+    const texto = await callOpenAICompatible({ label: "LM Studio", url, model, fallbackBase: "http://localhost:1234" }, "Responde solo con la palabra OK.", 0, ctrl.signal, "Eres un asistente de prueba. Responde brevemente.");
+    const seg = ((Date.now() - t0) / 1000).toFixed(1);
+    reco.innerHTML = `<strong style="color:#047857">✓ Funciona.</strong> Respondió en ${seg} s con ${esc(model)}: «${esc(String(texto || "").trim().slice(0, 80))}»`;
+  } catch (e) {
+    const msg = e && e.name === "AbortError" ? "no respondió en 3 minutos." : String(e && e.message || e).slice(0, 220);
+    reco.innerHTML = `<strong style="color:var(--danger)">✗ No funciona:</strong> ${esc(msg)}`;
+  } finally {
+    clearTimeout(tiempo);
+    btn.disabled = false; btn.textContent = orig;
+  }
+};
 $("#mDetectLMStudio").onclick = async () => {
   const sel = $("#cfgLocalModelSel"), reco = $("#cfgLocalReco");
   const inv = await lmStudioInventory($("#cfgLocalUrlInp").value);
