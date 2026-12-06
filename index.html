@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 35</span></div>
+  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 37</span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -2071,6 +2071,33 @@ function ejecutarFalta(b, btnId) {
     mostrarEnBarra(puesto ? "Añadido a Pendientes en «" + titulo + "» (" + puesto + " en cola). Ver en 📋 Pendientes." : "Lanzado en «" + titulo + "».");
   }, 300);
 }
+// ===== Número de capítulos sugerido según el formato (se puede cambiar a mano) =====
+const CAPS_RECOMENDADOS = {
+  novela: [30, "25 a 35"],
+  micronovela: [12, "10 a 15"],
+  microrrelatos: [25, "20 a 30"],
+  relatos: [10, "8 a 12"],
+  infantil: [8, "6 a 10"],
+  poemario: [40, "30 a 50"]
+};
+function pintarRecomendacionCaps() {
+  const f = $("#ideasFormatSelect").value || "novela";
+  const r = CAPS_RECOMENDADOS[f];
+  let hint = $("#ideasCapsHint");
+  if (!hint) {
+    hint = document.createElement("div");
+    hint.id = "ideasCapsHint";
+    hint.style.cssText = "font-size:0.8rem;color:var(--muted);margin-top:4px";
+    $("#ideasCapsInput").insertAdjacentElement("afterend", hint);
+  }
+  hint.textContent = r ? "Sugerido para este formato: " + r[0] + " capítulos (suele estar entre " + r[1] + ")." : "";
+}
+$("#ideasFormatSelect").addEventListener("change", () => {
+  const r = CAPS_RECOMENDADOS[$("#ideasFormatSelect").value];
+  if (r) $("#ideasCapsInput").value = r[0];
+  pintarRecomendacionCaps();
+});
+
 // ===== Ideas → libros: crea un libro por cada idea generada =====
 let BASE_IDEAS_SNAP = null;
 const IDEAS_GENERADAS = [];
@@ -2307,6 +2334,7 @@ function renderIdeasPage() {
   $("#bookTitleInput").value = CUR_BOOK.titulo || "";
   $("#ideasFormatSelect").value = CUR_BOOK.bible.formato || "novela";
   $("#ideasCapsInput").value = CUR_BOOK.numCaps || 30;
+  if (typeof pintarRecomendacionCaps === "function") pintarRecomendacionCaps();
   $("#ideasIntensitySelect").value = CUR_BOOK.bible.intensidad || "sutil";
   $("#refsTitleHeading").textContent = `03. Libros de referencia (${(CUR_BOOK.refs || []).length}/4)`;
 
@@ -2556,6 +2584,7 @@ function switchMsSubtab(name) {
   document.querySelectorAll(".msub-panel").forEach(p => p.style.display = (p.id === "msub-" + name) ? "" : "none");
 }
 function renderMsPage() {
+  pintarMsDraftStatus();
   if (!CUR_BOOK) return;
   if (CUR_BOOK.auditData !== undefined && MS_AUDIT_DATA === null && CUR_BOOK.auditData) {
     MS_AUDIT_DATA = CUR_BOOK.auditData;
@@ -3345,7 +3374,7 @@ $("#btnAjustarLenguaje").onclick = async () => {
     for (let k = 0; k < lista.length; k++) {
       if (CANCEL_REQUESTED) { cancelado = true; break; }
       const i = lista[k];
-      SERIE_ACTIVE = { cur: k + 1, total: lista.length };
+      SERIE_ACTIVE = { cur: k + 1, total: lista.length, bookId: dueñoEstado() };
       setMsDraftStatus("Ajustando lenguaje (" + ok + " hechos, " + fallos.length + " con error)", false);
       const antes = book.capitulos[i].texto;
       try { await draftChapterByIndex(i, true, book); } catch (e) { console.error("Ajustar lenguaje: cap " + (i + 1), e); }
@@ -3517,8 +3546,20 @@ function seguirCapitulo(book, idx) {
   try { renderMsPage(); } catch (e) {}
 }
 let SERIE_ACTIVE = null; // { cur, total } mientras corre «Redactar todos seguidos»
+// Estado de redacción por libro: cada libro muestra solo lo suyo
+const MS_STATUS_BY = {};
+function dueñoEstado() { return ((JOB_CTX && JOB_CTX.book) || VIEW_BOOK || {}).id || null; }
 function setMsDraftStatus(msg, isErr) {
-  if (SERIE_ACTIVE && msg) msg = "Serie: capítulo " + SERIE_ACTIVE.cur + " de " + SERIE_ACTIVE.total + " · " + msg;
+  const owner = dueñoEstado();
+  if (owner) {
+    let texto = msg || "";
+    if (texto && SERIE_ACTIVE && SERIE_ACTIVE.bookId === owner) texto = "Serie: capítulo " + SERIE_ACTIVE.cur + " de " + SERIE_ACTIVE.total + " · " + texto;
+    MS_STATUS_BY[owner] = texto ? { msg: texto, isErr: !!isErr } : null;
+  }
+  pintarMsDraftStatus();
+}
+function pintarMsDraftStatus() {
+  const st = VIEW_BOOK ? MS_STATUS_BY[VIEW_BOOK.id] : null;
   let box = $("#msDraftStatusBox");
   if (!box) {
     box = document.createElement("div");
@@ -3528,12 +3569,13 @@ function setMsDraftStatus(msg, isErr) {
     const anchor = $("#btnMsAllSeries") && $("#btnMsAllSeries").parentNode;
     if (anchor) anchor.insertAdjacentElement("afterend", box);
   }
+  const msg = st ? st.msg : "", isErr = !!(st && st.isErr);
   box.style.display = msg ? "" : "none";
   box.style.borderColor = isErr ? "var(--warn-line)" : "var(--line)";
   box.style.background = isErr ? "var(--warn-bg)" : "var(--surface-2)";
   box.style.color = isErr ? "var(--danger)" : "var(--primary)";
   box.style.fontWeight = "600";
-  box.textContent = msg || "";
+  box.textContent = msg;
 }
 
 async function draftChapterByIndex(idx, keepFacts, bookOverride = null) {
@@ -3630,7 +3672,7 @@ $("#btnMsAllSeries").onclick = async () => {
       if (CANCEL_REQUESTED) { cancelado = true; break; }
       const prev = book.capitulos[i];
       if (esCompleto(prev)) { yaTenian++; continue; }
-      SERIE_ACTIVE = { cur: i + 1, total };
+      SERIE_ACTIVE = { cur: i + 1, total, bookId: dueñoEstado() };
       setMsDraftStatus("Redactando… (" + hechos + " hechos, " + fallos.length + " con error)", false);
       try { await draftChapterByIndex(i, false, book); }
       catch (e) { console.error("Serie: error en capítulo " + (i + 1), e); }
