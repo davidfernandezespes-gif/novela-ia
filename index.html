@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 37</span></div>
+  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 40</span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -921,7 +921,8 @@ textarea { resize: vertical; }
             <button type="button" class="btn sm" id="btnMsRewriteSame">↻ Reescribir (mismos hechos)</button>
           </div>
           <div class="row" style="margin-top:8px;gap:8px">
-            <input type="number" id="msSeriesCount" min="1" max="300" value="30" style="width:74px;padding:5px 8px">
+            <label for="msSeriesCount" style="font-size:0.85rem;color:var(--muted)">Capítulos del libro:</label>
+            <input type="number" id="msSeriesCount" min="1" max="300" value="30" style="width:74px;padding:5px 8px" title="Número de capítulos del libro. Se puede cambiar en cualquier momento.">
             <button type="button" class="btn sm" id="btnMsAllSeries">▷ Redactar todos seguidos</button>
           </div>
           <div class="row" style="justify-content:space-between;margin-top:10px;font-size:0.82rem">
@@ -2072,25 +2073,34 @@ function ejecutarFalta(b, btnId) {
   }, 300);
 }
 // ===== Número de capítulos sugerido según el formato (se puede cambiar a mano) =====
+// [sugerido, rango habitual, etiqueta del campo, nota]
 const CAPS_RECOMENDADOS = {
-  novela: [30, "25 a 35"],
-  micronovela: [12, "10 a 15"],
-  microrrelatos: [25, "20 a 30"],
-  relatos: [10, "8 a 12"],
-  infantil: [8, "6 a 10"],
-  poemario: [40, "30 a 50"]
+  novela: [30, "25 a 35", "Capítulos",
+    "Punto de partida neutro, no una norma. Cada capítulo ronda las 2.500 palabras; una novela suele estar entre 50.000 y 100.000. Un thriller de ritmo rápido puede necesitar 60 o 70 capítulos cortos; una obra literaria densa puede resolverse en 10 o 12 secciones largas."],
+  micronovela: [12, "10 a 15", "Capítulos",
+    "Una micronovela o novela corta tiene unas 15.000 a 40.000 palabras; 12 entregas de unas 2.000 palabras encajan bien. Muchas novelas cortas no usan capítulos numerados: pueden dividirse con saltos de escena."],
+  microrrelatos: [75, "50 a 100", "Capítulos / piezas",
+    "Son piezas independientes, no capítulos. Un libro de microrrelatos suele tener entre 50 y 100 textos para tener cuerpo físico. El número de palabras manda sobre el número de divisiones."],
+  relatos: [10, "8 a 12", "Capítulos / piezas",
+    "Cada pieza es un cuento distinto. Una antología suele rondar las 40.000 a 60.000 palabras, con cuentos de 3.000 a 5.000 cada uno. El número de palabras manda sobre el número de divisiones."],
+  infantil: [8, "6 a 10", "Capítulos / piezas",
+    "Si es un álbum ilustrado para primeros lectores (32 o 40 páginas, una sola historia), usa 1 pieza: no lleva capítulos. Si es una recopilación de cuentos para antes de dormir, 6 a 10 relatos. El número de palabras manda sobre el número de divisiones."],
+  poemario: [55, "45 a 70", "Capítulos / piezas",
+    "Son poemas, no capítulos; a veces se agrupan en tres o cuatro partes temáticas. Una colección suele reunir entre 45 y 70 poemas. El número de palabras manda sobre el número de divisiones."]
 };
 function pintarRecomendacionCaps() {
   const f = $("#ideasFormatSelect").value || "novela";
   const r = CAPS_RECOMENDADOS[f];
+  const label = document.querySelector('label[for="ideasCapsInput"]');
+  if (label && r) label.textContent = r[2] === "Capítulos" ? "Número de capítulos" : "Número de capítulos / piezas";
   let hint = $("#ideasCapsHint");
   if (!hint) {
     hint = document.createElement("div");
     hint.id = "ideasCapsHint";
-    hint.style.cssText = "font-size:0.8rem;color:var(--muted);margin-top:4px";
+    hint.style.cssText = "font-size:0.8rem;color:var(--muted);margin-top:4px;line-height:1.4";
     $("#ideasCapsInput").insertAdjacentElement("afterend", hint);
   }
-  hint.textContent = r ? "Sugerido para este formato: " + r[0] + " capítulos (suele estar entre " + r[1] + ")." : "";
+  hint.textContent = r ? "Sugerido: " + r[0] + " (suele estar entre " + r[1] + "). " + r[3] : "";
 }
 $("#ideasFormatSelect").addEventListener("change", () => {
   const r = CAPS_RECOMENDADOS[$("#ideasFormatSelect").value];
@@ -2116,6 +2126,7 @@ $("#btnLibrosDeIdeas").onclick = () => {
       braindump: [idea.titulo, idea.resumen, idea.inicio, idea.desarrollo, idea.fin].filter(Boolean).join("\n")
     });
     nb.numCaps = snap.caps;
+    sincronizarCapitulos(nb);
     DB_BOOKS.libros.push(nb);
     creados++;
   });
@@ -2455,7 +2466,22 @@ function renderBiblePage() {
 }
 
 let CHAP_VIEW = "escenas"; // "escenas" = escaleta; "capitulos" = textos reescritos mostrándose al generarse
+// Única fuente de verdad: el número de capítulos del libro (numCaps) manda sobre la lista de capítulos.
+// Añade huecos vacíos si faltan; quita solo sobrantes vacíos. Nunca borra texto.
+function sincronizarCapitulos(book) {
+  if (!book) return;
+  const n = Math.max(1, Math.min(300, +book.numCaps || 30));
+  book.numCaps = n;
+  if (!Array.isArray(book.capitulos)) book.capitulos = [];
+  while (book.capitulos.length < n) book.capitulos.push({ titulo: "", texto: "", resumen: "", resumenLen: -1 });
+  while (book.capitulos.length > n) {
+    const last = book.capitulos[book.capitulos.length - 1];
+    if (last && ((last.texto || "").trim() || (last.titulo || "").trim())) break;
+    book.capitulos.pop();
+  }
+}
 function renderChaptersPage() {
+  sincronizarCapitulos(CUR_BOOK);
   const written = (CUR_BOOK.capitulos || []).filter(c => c.texto && c.texto.trim()).length;
   $("#chaptersSummaryText").textContent = `${written} escritos · ${(CUR_BOOK.escenas || []).length} escenas planificadas · objetivo ${CUR_BOOK.numCaps || 30} capítulos`;
   $("#btnRestoreChapters").style.display = CUR_BOOK.capitulosAnteriores ? "" : "none";
@@ -2585,6 +2611,7 @@ function switchMsSubtab(name) {
 }
 function renderMsPage() {
   pintarMsDraftStatus();
+  sincronizarCapitulos(CUR_BOOK);
   if (!CUR_BOOK) return;
   if (CUR_BOOK.auditData !== undefined && MS_AUDIT_DATA === null && CUR_BOOK.auditData) {
     MS_AUDIT_DATA = CUR_BOOK.auditData;
@@ -3470,12 +3497,8 @@ $("#btnAddBibleChar").onclick = () => { const n = $("#bibleNewCharName").value.t
 $("#btnModifyAllCharsAI").onclick = async () => { const instr = $("#bibleGlobalCharInstr").value.trim(); const pjs = CUR_BOOK.bible.personajes || []; if (!instr || !pjs.length) return; const raw = await runPrompt("Modifica todos estos personajes según " + JSON.stringify(instr) + ". Devuelve SOLO JSON array [{\"nombre\":\"...\",\"descripcion\":\"...\"}]:\n" + JSON.stringify(pjs), "default").catch(() => ""); if (raw) { try { const s = raw.indexOf("["), e = raw.lastIndexOf("]"); const arr = JSON.parse(raw.slice(s, e + 1)); if (Array.isArray(arr) && arr.length) { CUR_BOOK.bible.personajes = arr; $("#bibleGlobalCharInstr").value = ""; saveStore(); renderBiblePage(); } } catch (err) {} } };
 
 $("#btnGenChaptersOutline").onclick = async () => {
-  const totalCaps = Math.max(1, Math.min(300, +(CUR_BOOK.numCaps) || 30));
-  CUR_BOOK.numCaps = totalCaps;
-  if (!Array.isArray(CUR_BOOK.capitulos)) CUR_BOOK.capitulos = [];
-  while (CUR_BOOK.capitulos.length < totalCaps) {
-    CUR_BOOK.capitulos.push({ titulo: "", texto: "", resumen: "", resumenLen: -1 });
-  }
+  sincronizarCapitulos(CUR_BOOK);
+  const totalCaps = CUR_BOOK.numCaps;
 
   const listBox = $("#chaptersOutlineList");
   listBox.innerHTML = `<div class="info-box">Generando escaleta completa de ${totalCaps} capítulos por bloques...</div>`;
@@ -3537,6 +3560,16 @@ $("#msOpenEndChk").onchange = e => { CUR_BOOK.cierreAbierto = e.target.checked; 
 $("#msTitleInp").oninput = e => { const idx = (+$("#msChapterSel").value || 1) - 1; if (CUR_BOOK.capitulos[idx]) CUR_BOOK.capitulos[idx].titulo = e.target.value; saveStore(); };
 $("#msTextArea").oninput = e => { const idx = (+$("#msChapterSel").value || 1) - 1; if (CUR_BOOK.capitulos[idx]) { CUR_BOOK.capitulos[idx].texto = e.target.value; CUR_BOOK.capitulos[idx].resumenLen = -1; } saveStore(); };
 $("#msCanonActiveTa").oninput = e => { CUR_BOOK.canon = e.target.value; saveStore(); };
+// Número de capítulos del libro: se puede ajustar desde Manuscrito (añade huecos vacíos si se sube; no borra textos si se baja)
+$("#msSeriesCount").onchange = e => {
+  if (!CUR_BOOK) return;
+  const n = Math.max(1, Math.min(300, +e.target.value || 1));
+  e.target.value = String(n);
+  CUR_BOOK.numCaps = n;
+  sincronizarCapitulos(CUR_BOOK);
+  const ideas = $("#ideasCapsInput"); if (ideas) ideas.value = String(n);
+  saveStore(); renderMsPage();
+};
 // Hace que el selector de capítulos siga al capítulo que se está redactando o revisando (solo si ese libro es el que se ve)
 function seguirCapitulo(book, idx) {
   if (!book || !VIEW_BOOK || VIEW_BOOK.id !== book.id || typeof idx !== "number" || idx < 0) return;
@@ -4435,6 +4468,7 @@ function buildIdeasPrompt(batch, ctx) {
     focus + "\n" +
     (ctx.hints ? "Pistas del autor: " + ctx.hints + "\n" : "") +
     (ctx.lgbtList ? "Temática LGBTQ+ a integrar: " + ctx.lgbtList + "\n" : "") +
+    `Cada idea debe poder contarse en exactamente ${CUR_BOOK.numCaps || 30} capítulos (formato: ${FORMAT_RULES[CUR_BOOK.bible && CUR_BOOK.bible.formato] ? (CUR_BOOK.bible.formato) : "novela"}). Ajusta la cantidad de tramas y giros a ese número; no menciones el número de capítulos en el texto.\n` +
     `Cada idea incluye título, resumen de 2-3 frases, inicio, desarrollo y fin.\n` +
     `Devuelve SOLO un array JSON de ${total} elementos: [{"titulo":"...","genero":"...","resumen":"...","inicio":"...","desarrollo":"...","fin":"..."}]`;
 }
@@ -4460,7 +4494,7 @@ function ideaCard(id, fmt, caps, inten) {
     if (targetBook === CUR_BOOK) archiveBookDraft("Antes de cambiar de idea");
     targetBook.bible.sinopsis = id.resumen || "";
     targetBook.bible.braindump = [id.titulo, id.resumen, id.inicio, id.desarrollo, id.fin].filter(Boolean).join("\n");
-    targetBook.numCaps = caps; targetBook.bible.formato = fmt; targetBook.bible.intensidad = inten;
+    targetBook.numCaps = caps; sincronizarCapitulos(targetBook); targetBook.bible.formato = fmt; targetBook.bible.intensidad = inten;
     saveStore(); renderAll(); switchPage("biblia");
   };
   bCur.onclick = () => { if (confirmarModificarBiblia("la idea del libro")) applyIdea(CUR_BOOK); };
@@ -4475,7 +4509,7 @@ $("#btnGen6Ideas").onclick = async () => {
   const hints = $("#ideasHintsInput").value.trim();
   const lgbtExtra = $("#ideasLgbtExtraInput").value.trim();
   const lgbtList = [...UI_STATE.lgbt, lgbtExtra].filter(Boolean).join(", ");
-  CUR_BOOK.bible.formato = fmt; CUR_BOOK.numCaps = caps; CUR_BOOK.bible.intensidad = inten;
+  CUR_BOOK.bible.formato = fmt; CUR_BOOK.numCaps = caps; sincronizarCapitulos(CUR_BOOK); CUR_BOOK.bible.intensidad = inten;
   CUR_BOOK.bible.genero = [...UI_STATE.gen]; CUR_BOOK.bible.subgenero = [...UI_STATE.subgen];
   CUR_BOOK.bible.lgbtTipos = [...UI_STATE.lgbt]; CUR_BOOK.bible.lgbtOtro = lgbtExtra; CUR_BOOK.bible.lgbt = [...UI_STATE.lgbt, lgbtExtra].some(x => x && x !== "Heterosexual");
   saveStore();
