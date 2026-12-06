@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 40</span></div>
+  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 42</span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -874,6 +874,7 @@ textarea { resize: vertical; }
             <div>
               <h2>Escaleta y capítulos</h2>
               <p class="desc" style="margin-bottom:0" id="chaptersSummaryText">0 escritos · 0 escenas planificadas</p>
+              <div class="row" style="gap:8px;margin-top:8px;align-items:center"><label for="chapCountInp" style="font-size:0.9rem">Número de capítulos que quiero:</label><input type="number" id="chapCountInp" min="1" max="300" value="30" style="width:90px;padding:6px 8px"></div>
             </div>
             <div class="row" style="gap:8px">
               <button type="button" class="btn primary sm" id="btnGenChaptersOutline">✨ Generar escaleta con IA</button>
@@ -2104,7 +2105,7 @@ function pintarRecomendacionCaps() {
 }
 $("#ideasFormatSelect").addEventListener("change", () => {
   const r = CAPS_RECOMENDADOS[$("#ideasFormatSelect").value];
-  if (r) $("#ideasCapsInput").value = r[0];
+  if (r) { $("#ideasCapsInput").value = r[0]; if (CUR_BOOK) { CUR_BOOK.bible.formato = $("#ideasFormatSelect").value; fijarNumeroCapitulos(r[0]); } }
   pintarRecomendacionCaps();
 });
 
@@ -2466,6 +2467,18 @@ function renderBiblePage() {
 }
 
 let CHAP_VIEW = "escenas"; // "escenas" = escaleta; "capitulos" = textos reescritos mostrándose al generarse
+// Cambia el número de capítulos del libro desde cualquier pantalla (Ideas, Capítulos, Manuscrito)
+function fijarNumeroCapitulos(n) {
+  if (!CUR_BOOK) return;
+  n = Math.max(1, Math.min(300, +n || 1));
+  CUR_BOOK.numCaps = n;
+  sincronizarCapitulos(CUR_BOOK);
+  ["#ideasCapsInput", "#msSeriesCount", "#chapCountInp"].forEach(sel => { const el = $(sel); if (el && document.activeElement !== el) el.value = String(n); });
+  saveStore();
+  renderChaptersPage();
+}
+$("#chapCountInp").onchange = e => fijarNumeroCapitulos(e.target.value);
+$("#ideasCapsInput").addEventListener("change", e => fijarNumeroCapitulos(e.target.value));
 // Única fuente de verdad: el número de capítulos del libro (numCaps) manda sobre la lista de capítulos.
 // Añade huecos vacíos si faltan; quita solo sobrantes vacíos. Nunca borra texto.
 function sincronizarCapitulos(book) {
@@ -2482,6 +2495,7 @@ function sincronizarCapitulos(book) {
 }
 function renderChaptersPage() {
   sincronizarCapitulos(CUR_BOOK);
+  const ci = $("#chapCountInp"); if (ci && document.activeElement !== ci) ci.value = String(CUR_BOOK.numCaps || 30);
   const written = (CUR_BOOK.capitulos || []).filter(c => c.texto && c.texto.trim()).length;
   $("#chaptersSummaryText").textContent = `${written} escritos · ${(CUR_BOOK.escenas || []).length} escenas planificadas · objetivo ${CUR_BOOK.numCaps || 30} capítulos`;
   $("#btnRestoreChapters").style.display = CUR_BOOK.capitulosAnteriores ? "" : "none";
@@ -3561,15 +3575,7 @@ $("#msTitleInp").oninput = e => { const idx = (+$("#msChapterSel").value || 1) -
 $("#msTextArea").oninput = e => { const idx = (+$("#msChapterSel").value || 1) - 1; if (CUR_BOOK.capitulos[idx]) { CUR_BOOK.capitulos[idx].texto = e.target.value; CUR_BOOK.capitulos[idx].resumenLen = -1; } saveStore(); };
 $("#msCanonActiveTa").oninput = e => { CUR_BOOK.canon = e.target.value; saveStore(); };
 // Número de capítulos del libro: se puede ajustar desde Manuscrito (añade huecos vacíos si se sube; no borra textos si se baja)
-$("#msSeriesCount").onchange = e => {
-  if (!CUR_BOOK) return;
-  const n = Math.max(1, Math.min(300, +e.target.value || 1));
-  e.target.value = String(n);
-  CUR_BOOK.numCaps = n;
-  sincronizarCapitulos(CUR_BOOK);
-  const ideas = $("#ideasCapsInput"); if (ideas) ideas.value = String(n);
-  saveStore(); renderMsPage();
-};
+$("#msSeriesCount").onchange = e => { fijarNumeroCapitulos(e.target.value); renderMsPage(); };
 // Hace que el selector de capítulos siga al capítulo que se está redactando o revisando (solo si ese libro es el que se ve)
 function seguirCapitulo(book, idx) {
   if (!book || !VIEW_BOOK || VIEW_BOOK.id !== book.id || typeof idx !== "number" || idx < 0) return;
@@ -6285,8 +6291,58 @@ bootDisk();
   el.onclick = () => enqueueJob(label, () => orig(), id);
 });
 
+// ===== Revisión al arrancar: detecta datos que no cuadran y deja elegir qué corregir =====
+function diagnosticarLibros() {
+  const out = [];
+  DB_BOOKS.libros.forEach(b => {
+    const caps = Array.isArray(b.capitulos) ? b.capitulos : [];
+    const n = +b.numCaps || 0;
+    const fmt = (b.bible && b.bible.formato) || "novela";
+    const rec = CAPS_RECOMENDADOS[fmt];
+    const hayTexto = caps.some(c => c && (c.texto || "").trim());
+    const hayEsc = (b.escenas || []).length > 0;
+    if (caps.length !== n) out.push({ libro: b, texto: "Tiene " + caps.length + " capítulos en la lista, pero se han pedido " + n + ".", fix: () => sincronizarCapitulos(b) });
+    if (rec && fmt !== "novela" && n === 30 && !hayTexto && !hayEsc) out.push({ libro: b, texto: "Formato «" + fmt + "» con 30 capítulos. El sugerido es " + rec[0] + ". Aún no tiene escaleta ni texto.", fix: () => { b.numCaps = rec[0]; sincronizarCapitulos(b); } });
+    if (hayEsc && b.escenas.length !== n) out.push({ libro: b, texto: "La escaleta tiene " + b.escenas.length + " escenas y el libro pide " + n + " capítulos.", fix: null, aviso: "Regenera la escaleta desde Capítulos para que cuadre." });
+    if (b.pipelineJob && b.pipelineJob.status === "running") out.push({ libro: b, texto: "Quedó marcado como «en marcha» de una sesión anterior.", fix: () => { b.pipelineJob.status = "paused"; } });
+  });
+  return out;
+}
+function revisarCoherenciaInicio() {
+  if (JOB_QUEUE.length || JOB_RUNNING || document.getElementById("coherModalBg")) return;
+  const lista = diagnosticarLibros();
+  if (!lista.length) return;
+  const bg = document.createElement("div");
+  bg.id = "coherModalBg";
+  bg.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px";
+  bg.innerHTML = '<div style="background:#fff;color:#0f172a;border-radius:12px;max-width:560px;width:100%;max-height:80vh;overflow:auto;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,.3)">'
+    + '<h3 style="margin:0 0 6px">Revisión al arrancar</h3>'
+    + '<p style="margin:0 0 10px;font-size:.9rem">He encontrado ' + lista.length + ' cosa(s) que no cuadran. Marca las que quieres corregir automáticamente.</p>'
+    + '<div id="coherList"></div>'
+    + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button type="button" class="btn sm" id="coherNo">Ahora no</button><button type="button" class="btn primary sm" id="coherOk">Aplicar las marcadas</button></div></div>';
+  document.body.appendChild(bg);
+  const cont = bg.querySelector("#coherList");
+  lista.forEach((it, i) => {
+    const row = document.createElement("label");
+    row.style.cssText = "display:flex;gap:8px;align-items:flex-start;border:1px solid #cbd5e1;border-radius:8px;padding:8px;margin-bottom:6px;font-size:.88rem";
+    row.innerHTML = '<input type="checkbox" data-i="' + i + '" style="margin-top:3px"' + (it.fix ? ' checked' : ' disabled') + '>'
+      + '<span><strong>«' + esc(it.libro.titulo || "libro") + '»</strong><br>' + esc(it.texto) + (it.fix ? '' : '<br><em>' + esc(it.aviso || "Revísalo a mano.") + '</em>') + '</span>';
+    cont.appendChild(row);
+  });
+  bg.querySelector("#coherNo").onclick = () => bg.remove();
+  bg.querySelector("#coherOk").onclick = () => {
+    const marcados = [...bg.querySelectorAll("input[type=checkbox]:checked")].map(c => lista[+c.dataset.i]);
+    marcados.forEach(it => { try { it.fix(); } catch (e) {} });
+    [...new Set(marcados.map(m => m.libro))].forEach(b => saveSpecificBook(b, true));
+    bg.remove();
+    renderAll();
+    mostrarEnBarra("✓ " + marcados.length + " corrección(es) aplicada(s).");
+  };
+}
+
 // Reanudar lo que quedó pendiente al abrir la app (después de cargar los libros)
 setTimeout(resumeSavedQueue, 1200);
+setTimeout(revisarCoherenciaInicio, 2500);
 
 // Avisos de confirmación en los botones de Biblia e ideas
 [["btnExtractBibleFull", "extraer la Biblia de nuevo"], ["btnRegenBibleZero", "regenerar la Biblia desde cero"], ["btnModifyAllCharsAI", "modificar los personajes con IA"], ["btnAddBibleChar", "añadir un personaje"], ["btnGen6Ideas", "generar ideas nuevas"]].forEach(([id, que]) => {
