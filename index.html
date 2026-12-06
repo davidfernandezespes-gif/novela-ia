@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">V48</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">V49</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -2216,6 +2216,8 @@ async function callOpenAICompatibleRetry(engine, prompt, temp, signal, system) {
     }
   }
 }
+// Si está puesto, la IA local devuelve el texto a trozos y esta función recibe lo escrito hasta ahora
+let STREAM_HOOK = null;
 async function callOpenAICompatible(engine, prompt, temp, signal, system) {
   const base = normalizeLocalBase(engine.url, engine.fallbackBase);
   let models = [];
@@ -2247,7 +2249,7 @@ async function callOpenAICompatible(engine, prompt, temp, signal, system) {
         body: JSON.stringify({
           model,
           temperature: temp,
-          stream: false,
+          stream: !!STREAM_HOOK,
           messages: [
             { role: "system", content: system },
             { role: "user", content: prompt }
@@ -2266,11 +2268,38 @@ async function callOpenAICompatible(engine, prompt, temp, signal, system) {
       }
       throw new Error(`${engine.label} HTTP ${res.status}: ${txt.slice(0, 180)}`);
     }
-    const j = await res.json();
-    const text = cleanModelText(((j.choices || [])[0] || {}).message?.content || "");
+    let text = "", usage = null;
+    if (STREAM_HOOK && res.body && res.body.getReader) {
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "", acum = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (!line.startsWith("data:")) continue;
+          const data = line.slice(5).trim();
+          if (!data || data === "[DONE]") continue;
+          try {
+            const d = JSON.parse(data);
+            const piece = (d.choices && d.choices[0] && d.choices[0].delta && d.choices[0].delta.content) || "";
+            if (piece) { acum += piece; try { STREAM_HOOK(acum); } catch (e) {} }
+          } catch (e) {}
+        }
+      }
+      text = cleanModelText(acum);
+    } else {
+      const j = await res.json();
+      usage = j.usage || null;
+      text = cleanModelText(((j.choices || [])[0] || {}).message?.content || "");
+    }
     if (!text) throw new Error(`${engine.label} devolvió una respuesta vacía (¿se quedó sin contexto el modelo?).`);
     if (model !== engine.model && engine.onModel) { engine.onModel(model); setAutoStatus("Cambiado a " + model + " porque " + engine.model + " no respondió."); }
-    return { text, model, usage: j.usage || null, entradaEst: (String(prompt || "").length + String(system || "").length) / 3.8, salidaEst: text.length / 3.8 };
+    return { text, model, usage, entradaEst: (String(prompt || "").length + String(system || "").length) / 3.8, salidaEst: text.length / 3.8 };
   }
   throw new Error(`${engine.label}: ninguno de los modelos se pudo cargar o ejecutar (${runtimeErrors.join(", ")}). En LM Studio carga un modelo de texto grande (7B o más) y elígelo en Configuración, o pulsa ↻ Detectar.`);
 }
@@ -3679,7 +3708,15 @@ async function draftChapterByIndex(idx, keepFacts, bookOverride = null) {
 
   try {
     // Se pasa la Biblia del libro que se redacta, no la que esté en pantalla en ese momento
-    const txt = await runPrompt(basePrompt, "default", buildSystemPrompt(targetBook));
+    const vistaLibro = targetBook;
+    STREAM_HOOK = acum => {
+      if (!VIEW_BOOK || VIEW_BOOK.id !== vistaLibro.id) return;
+      const ta = $("#msTextArea");
+      if (ta && +$("#msChapterSel").value === idx + 1) { ta.value = acum; ta.scrollTop = ta.scrollHeight; }
+    };
+    let txt;
+    try { txt = await runPrompt(basePrompt, "default", buildSystemPrompt(targetBook)); }
+    finally { STREAM_HOOK = null; }
     if (txt && txt.trim()) {
       const ta = $("#msTextArea");
       const prevScroll = ta ? ta.scrollTop : 0;
