@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 20</span></div>
+  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 21</span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -1222,6 +1222,7 @@ textarea { resize: vertical; }
             <select id="cfgAutoMin" style="font-size:0.82rem;padding:2px"><option value="1">1 min</option><option value="2">2 min</option><option value="5">5 min</option><option value="10">10 min</option></select>
           </div>
           <div id="cfgAutoStatus" style="font-size:0.8rem;color:var(--muted);margin-top:4px"></div>
+          <div style="margin-top:12px"><label for="cfgEstiloTa" style="display:block;margin-bottom:4px">Forma de escribir (se aplica a todos los libros)</label><textarea id="cfgEstiloTa" rows="8" style="width:100%;font-size:0.82rem"></textarea></div>
         </div>
       </div>
     </div>
@@ -1300,10 +1301,18 @@ Object.defineProperty(window, "CUR_BOOK", {
   get() { return (JOB_CTX && JOB_CTX.book) || VIEW_BOOK; },
   set(v) { if (JOB_CTX) JOB_CTX.book = v; else VIEW_BOOK = v; }
 });
+const ESTILO_AUTOR_DEFAULT = `Escribe con voz propia y directa. Ojo clínico y terrestre: observa la realidad con precisión, como quien conoce las aulas, las residencias y los hogares por dentro. Va directo a donde aprieta el zapato; no maquilla la fragilidad humana.
+Ritmo: alterna frases cortas de impacto (3 a 6 palabras) con oraciones largas y envolventes. Rompe la monotonía en cada párrafo.
+Voz activa: el sujeto ejecuta la acción. Cero abstracciones vacías. Usa objetos cotidianos, datos concretos y analogías físicas; aterriza las ideas en algo que se pueda tocar, oler o medir.
+En ficción: contraste crudo e ironía como bisturí. Los personajes actúan con torpeza, deseo y contradicción; nunca dan clase ni sueltan tesis.
+Tipografía: usa solo guion corto (-) y comillas rectas ("). Nunca guion largo (—), comillas curvas ni emojis.
+Prohibido: conectores típicos de IA ("Además", "En conclusión", "En resumen", "Por otro lado", "Cabe mencionar", "Es importante destacar", "No solo... sino también"), jerga corporativa y adverbios en -mente innecesarios. Usa puntos y seguido o transiciones invisibles.`;
+
 let AI_CFG = {
   provider: "lmstudio",
   localUrl: "http://localhost:1234/v1/chat/completions",
   localModel: "gemma-4-e2b",
+  estilo: ESTILO_AUTOR_DEFAULT,
   velocidad: "equilibrada",
   autoBuscar: true,
   autoMin: 5,
@@ -1762,6 +1771,7 @@ function buildSystemPrompt(book) {
   parts.push("# NARRACIÓN\nPunto de vista: " + (b.pov || "tercera limitada") + ". Tiempo verbal: " + (b.tiempo || "pasado") + ".");
   if (b.voz && String(b.voz).trim()) parts.push("# VOZ DEL AUTOR\n" + String(b.voz).trim());
   parts.push("# LENGUAJE\n" + (LENGUAJE_RULES[b.lenguaje] || LENGUAJE_RULES.natural));
+  if (AI_CFG.estilo && String(AI_CFG.estilo).trim()) parts.push("# FORMA DE ESCRIBIR DEL AUTOR (obligatoria en toda la prosa)\n" + String(AI_CFG.estilo).trim());
   const refs = book && Array.isArray(book.refs) ? book.refs : [];
   if (refs.length) parts.push("# ADN ESTILÍSTICO DE REFERENCIA (imita la forma, nunca copies frases ni tramas)\n" + refs.map(r => "- " + r.nombre + " (" + r.tipo + "): " + (r.ficha || r.voz || "")).join("\n"));
   if (book && book.canon && String(book.canon).trim()) parts.push("# CANON (obligatorio, no contradecir)\n" + String(book.canon).trim());
@@ -2644,6 +2654,7 @@ function renderMotorModalUI() {
 
 $("#btnSideOpenMotor").onclick = () => {
   renderMotorModalUI();
+  if ($("#cfgEstiloTa")) $("#cfgEstiloTa").value = AI_CFG.estilo || "";
   $("#motorModalBg").classList.add("open");
 };
 $("#btnCloseMotorModal").onclick = () => $("#motorModalBg").classList.remove("open");
@@ -2940,6 +2951,7 @@ function saveMotorModalAndClose() {
   AI_CFG.localUrl = ($("#cfgLocalUrlInp").value || "http://localhost:1234/v1/chat/completions").trim();
   AI_CFG.localModel = ($("#cfgLocalModelInp").value || "gemma-4-e2b").trim();
   AI_CFG.localFallback = $("#mLocalFallbackChk").checked;
+  if ($("#cfgEstiloTa")) AI_CFG.estilo = $("#cfgEstiloTa").value;
   localStorage.setItem(LS_AI, JSON.stringify(AI_CFG));
   $("#motorModalBg").classList.remove("open");
   mostrarEnBarra("Configuración guardada · " + (AI_CFG.ultimo || AI_CFG.localModel || "Listo"));
