@@ -62,10 +62,11 @@ button, input, select, textarea {
 
 /* Top bar */
 .topbar {
-  height: 54px;
+  min-height: 54px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   padding: 0 20px;
@@ -5656,7 +5657,7 @@ bootDisk();
   if (!barra || !$("#sideVelSeg")) return;
   const caja = document.createElement("div");
   caja.id = "topMotorBox";
-  caja.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;margin-right:8px";
+  caja.style.cssText = "display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%;order:99;padding:6px 0 8px;border-top:1px solid var(--line)";
   const seg = $("#sideVelSeg");
   seg.style.cssText = "display:inline-flex;width:auto;margin:0";
   const lat = $("#sideLatencyVal").parentNode, ses = $("#sideSessionVal").parentNode, btns = $("#btnSideOpenMotor").parentNode;
@@ -5664,6 +5665,8 @@ bootDisk();
   btns.style.cssText = "display:flex;gap:6px;margin:0";
   caja.append(seg, lat, ses, btns);
   barra.appendChild(caja);
+  const tm = $("#topMotor");
+  if (tm) tm.textContent = "🧠 " + ($("#sideMotorBadge") ? $("#sideMotorBadge").textContent : "");
 })();
 // ===== Trabajos en cola: los botones largos se encolan en vez de pisarse =====
 [
