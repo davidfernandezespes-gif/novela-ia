@@ -756,8 +756,8 @@ textarea { resize: vertical; }
             </div>
             <div>
               <label>O subir libro directo</label>
-              <button type="button" class="btn" style="width:100%" id="btnPickDirectBook">⬆ Cargar libro (.txt o .md)</button>
-              <input type="file" id="inpDirectBook" accept=".txt,.md" style="display:none">
+              <button type="button" class="btn" style="width:100%" id="btnPickDirectBook">⬆ Cargar libro (.txt, .md, .docx o .epub)</button>
+              <input type="file" id="inpDirectBook" accept=".txt,.md,.docx,.epub" style="display:none">
             </div>
           </div>
           <div style="margin-top:12px">
@@ -3100,13 +3100,32 @@ $("#btnClearBibleGen").onclick = () => {
   st.style.display = ""; st.textContent = "Ideas generadas borradas. Tu braindump sigue ahí: pulsa «Extraer» para crearlas de nuevo.";
 };
 $("#btnRetoneBookFull").onclick = async () => {
-  const st = $("#bibleActionStatus"); st.style.display = "";
+  const st = $("#bibleActionStatus"); if (st) st.style.display = "";
   const gens = [...(CUR_BOOK.bible.genero || []), ...(CUR_BOOK.bible.subgenero || [])].join(" + ") || "ficción";
-  const lgbt = [...(CUR_BOOK.bible.lgbtTipos || []), (CUR_BOOK.bible.lgbtOtro || "").trim()].filter(Boolean).join(", ");
   const written = (CUR_BOOK.capitulos || []).filter(c => c && c.texto && c.texto.trim());
-  if (!written.length) { st.textContent = "No hay capítulos escritos aún para reentonar."; return; }
-  for (let i = 0; i < written.length; i++) { st.textContent = `Reentonando capítulo ${i + 1} de ${written.length} (${gens})...`; const rewrit = await runPrompt("Reescribe este capítulo conservando la misma trama y hechos:\n" + JSON.stringify(written[i].texto), "default").catch(() => ""); if (rewrit) { written[i].texto = rewrit; written[i].resumenLen = -1; saveStore(); } }
-  st.textContent = "Libro reentonado conservando la misma trama."; renderBiblePage();
+  if (!written.length) {
+    const m = "Reentonar: no hay capítulos escritos todavía.";
+    if (st) st.textContent = m; mostrarEnBarra(m); return;
+  }
+  let ok = 0, fallos = 0;
+  for (let i = 0; i < written.length; i++) {
+    const msg = `Reentonando capítulo ${i + 1} de ${written.length} (${gens})...`;
+    if (st) st.textContent = msg;
+    mostrarEnBarra(msg);
+    let rewrit = "";
+    try {
+      rewrit = await runPrompt("Reescribe este capítulo conservando la misma trama y hechos:\n" + JSON.stringify(written[i].texto), "default");
+    } catch (e) {
+      if (e && e.name === "AbortError") throw e;
+    }
+    const limpio = rewrit ? limpiarTextoPublicable(rewrit, i + 1, written[i].titulo) : "";
+    if (limpio.length > 80) { written[i].texto = limpio; written[i].resumenLen = -1; saveStore(); ok++; }
+    else fallos++;
+  }
+  const fin = `Reentonado: ${ok} capítulo(s) reescritos${fallos ? ", " + fallos + " sin cambios (revisa LM Studio)" : ""}. Trama conservada.`;
+  if (st) st.textContent = fin;
+  mostrarEnBarra(fin);
+  renderBiblePage();
 };
 $("#btnAddBibleChar").onclick = () => { const n = $("#bibleNewCharName").value.trim(); const desc = $("#bibleNewCharDesc").value.trim(); if (!n) return; CUR_BOOK.bible.personajes.push({ nombre: n, descripcion: desc }); $("#bibleNewCharName").value = ""; $("#bibleNewCharDesc").value = ""; saveStore(); renderBiblePage(); };
 $("#btnModifyAllCharsAI").onclick = async () => { const instr = $("#bibleGlobalCharInstr").value.trim(); const pjs = CUR_BOOK.bible.personajes || []; if (!instr || !pjs.length) return; const raw = await runPrompt("Modifica todos estos personajes según " + JSON.stringify(instr) + ". Devuelve SOLO JSON array [{\"nombre\":\"...\",\"descripcion\":\"...\"}]:\n" + JSON.stringify(pjs), "default").catch(() => ""); if (raw) { try { const s = raw.indexOf("["), e = raw.lastIndexOf("]"); const arr = JSON.parse(raw.slice(s, e + 1)); if (Array.isArray(arr) && arr.length) { CUR_BOOK.bible.personajes = arr; $("#bibleGlobalCharInstr").value = ""; saveStore(); renderBiblePage(); } } catch (err) {} } };
@@ -4187,11 +4206,59 @@ function renderAnalisisLibro() {
     arr.slice(0, 6).forEach(item => { const d = document.createElement("div"); d.className = "info-box"; d.style.background = "var(--surface-2)"; d.innerHTML = `<strong>${esc(item.titulo || "Idea")}</strong><div style="margin-top:4px">${esc(item.resumen || "")}</div>`; out.appendChild(d); });
   };
 }
+async function leerZipEntradas(buffer) {
+  const v = new DataView(buffer), u8 = new Uint8Array(buffer), dec = new TextDecoder("utf-8");
+  let eocd = -1;
+  for (let i = buffer.byteLength - 22; i >= Math.max(0, buffer.byteLength - 65557); i--) { if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
+  if (eocd < 0) throw new Error("el archivo no es válido");
+  const n = v.getUint16(eocd + 10, true), cdOff = v.getUint32(eocd + 16, true);
+  const out = {};
+  let p = cdOff;
+  for (let k = 0; k < n; k++) {
+    if (v.getUint32(p, true) !== 0x02014b50) break;
+    const method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true);
+    const nlen = v.getUint16(p + 28, true), elen = v.getUint16(p + 30, true), clen = v.getUint16(p + 32, true);
+    const loff = v.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+    p += 46 + nlen + elen + clen;
+    const start = loff + 30 + v.getUint16(loff + 26, true) + v.getUint16(loff + 28, true);
+    const raw = u8.subarray(start, start + csize);
+    if (method === 0) out[name] = dec.decode(raw);
+    else if (method === 8) {
+      if (typeof DecompressionStream === "undefined") throw new Error("este navegador no puede abrir archivos comprimidos");
+      out[name] = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+    }
+  }
+  return out;
+}
+function docxAParrafos(xml) {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  return Array.from(doc.getElementsByTagNameNS("*", "p")).map(par => Array.from(par.getElementsByTagNameNS("*", "t")).map(t => t.textContent).join(""))
+    .filter(x => x.trim()).join("\n");
+}
+function htmlAParrafos(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  return Array.from(doc.querySelectorAll("p,h1,h2,h3,h4,h5,h6,li")).map(e => e.textContent.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
+}
+async function leerTextoDeArchivo(f, ext) {
+  if (ext === "txt" || ext === "md") return f.text();
+  const z = await leerZipEntradas(await f.arrayBuffer());
+  if (ext === "docx") {
+    if (!z["word/document.xml"]) throw new Error("no encuentro el texto dentro del .docx");
+    return docxAParrafos(z["word/document.xml"]);
+  }
+  if (ext === "epub") {
+    const ficheros = Object.keys(z).filter(k => /\.(x?html?)$/i.test(k) && !/nav/i.test(k)).sort();
+    if (!ficheros.length) throw new Error("no encuentro capítulos dentro del .epub");
+    return ficheros.map(k => htmlAParrafos(z[k])).filter(Boolean).join("\n");
+  }
+  throw new Error("formato no admitido");
+}
 $("#inpDirectBook").onchange = async e => {
   const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
   const ext = (f.name.split(".").pop() || "").toLowerCase();
-  if (ext !== "txt" && ext !== "md") { showBannerError("De momento solo puedo leer .txt o .md. Guarda el libro como .txt y vuelve a subirlo."); return; }
-  const texto = await f.text().catch(() => "");
+  if (!["txt", "md", "docx", "epub"].includes(ext)) { showBannerError("Formato no admitido. Usa .txt, .md, .docx o .epub."); return; }
+  const texto = await leerTextoDeArchivo(f, ext).catch(e => { showBannerError("No pude leer el archivo: " + (e.message || e)); return ""; });
   if (!texto.trim()) { showBannerError("El archivo está vacío."); return; }
   UPLOADED_BOOK = { nombre: f.name, texto, analisis: null, raw: "" };
   renderAnalisisLibro();
@@ -5202,6 +5269,45 @@ function renderTimers() {
   partes.push(CALLS_DONE + " respuesta(s)");
   el.textContent = "⏱ " + partes.join(" · ");
 }
+// ===== Vigilante: cada 5 minutos revisa la cola y la reanuda si se ha quedado parada =====
+let VIGILA = { calls: 0, t: Date.now() };
+function forzarIA() {
+  try { cancelAllActiveOperations(); } catch (e) {}
+  JOB_RUNNING = null; LOOP_PAUSED = false; JOB_CTX = null;
+  CALL_STARTED_AT = 0; CANCEL_REQUESTED = false; BUSY_DETAIL = ""; ACTIVE_OP_LABEL = "";
+  renderBusyBar();
+  setTimeout(() => { processJobs(); }, 1500);
+}
+function vigilarCola() {
+  const ahora = Date.now();
+  const hora = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  const pend = JOB_QUEUE.length;
+  const hubo = CALLS_DONE !== VIGILA.calls;
+  let msg;
+  if (JOB_RUNNING) {
+    const llamadaColgada = CALL_STARTED_AT && (ahora - CALL_STARTED_AT) > 600000;
+    const sinLlamada = !CALL_STARTED_AT && !hubo;
+    if (!QUEUE_PAUSED && (llamadaColgada || sinLlamada)) {
+      msg = `⚠ ${hora}: «${JOB_RUNNING.label}» sin avance. Lo reinicio y la cola sigue.`;
+      forzarIA();
+    } else {
+      msg = `✓ ${hora}: trabajando en «${JOB_RUNNING.label}» (${pend} en cola).`;
+    }
+  } else if (QUEUE_PAUSED) {
+    msg = `⏸ ${hora}: cola en pausa (${pend} pendiente(s)).`;
+  } else if (QUEUE_START_AT && ahora < QUEUE_START_AT) {
+    msg = `⏰ ${hora}: programado para las ${new Date(QUEUE_START_AT).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}.`;
+  } else if (pend > 0) {
+    msg = `↻ ${hora}: había ${pend} trabajo(s) sin arrancar. Los pongo en marcha.`;
+    processJobs();
+  } else {
+    msg = `✓ ${hora}: sin errores y sin trabajos pendientes.`;
+  }
+  mostrarEnBarra(msg);
+  VIGILA = { calls: CALLS_DONE, t: ahora };
+  try { saveQueue(); } catch (e) {}
+}
+setInterval(vigilarCola, 300000);
 setInterval(renderTimers, 1000);
 function beginCancellableOp(label) {
   CANCEL_REQUESTED = false;
@@ -5773,7 +5879,8 @@ bootDisk();
   ["btnExtractBibleFull", "Biblia"],
   ["btnRegenBibleZero", "Regenerar Biblia desde cero"],
   ["btnMsAllSeries", "Redactar todos seguidos"],
-  ["btnAjustarLenguaje", "Ajustar lenguaje"]
+  ["btnAjustarLenguaje", "Ajustar lenguaje"],
+  ["btnRetoneBookFull", "Reentonar libro completo"]
 ].forEach(([id, label]) => {
   const el = document.getElementById(id);
   if (!el || !el.onclick) return;
