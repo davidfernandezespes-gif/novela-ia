@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 34</span></div>
+  <div class="brand-title">Novela IA <span style="font-size:0.7em;opacity:0.7;font-weight:500">versión 35</span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -2054,10 +2054,21 @@ function ejecutarFalta(b, btnId) {
   if (!b) return;
   if (CUR_BOOK && CUR_BOOK.id !== b.id && !requestBookSwitch(b)) return;
   if (!CUR_BOOK) switchToBook(b);
+  const titulo = b.titulo || "libro";
+  // Si ya hay un trabajo en marcha o en cola que cubre esta falta, no se duplica
+  const enMarcha = JOB_RUNNING && JOB_RUNNING.bookId === b.id ? JOB_RUNNING : null;
+  const enCola = JOB_QUEUE.find(j => j.bookId === b.id && j.btnId === btnId);
+  if (enMarcha && enMarcha.btnId === btnId) { mostrarEnBarra("«" + enMarcha.label + "» ya está en marcha en «" + titulo + "»."); return; }
+  if (enCola) { mostrarEnBarra("«" + enCola.label + "» ya está en la cola de «" + titulo + "» (puesto " + (JOB_QUEUE.indexOf(enCola) + 1) + ")."); return; }
+  if (btnId === "btnAutoWriteBook" && enMarcha && enMarcha.btnId === "btnMsAllSeries") {
+    mostrarEnBarra("«Redactar todos seguidos» ya está en marcha en «" + titulo + "» y redacta también los capítulos pendientes.");
+    return;
+  }
   setTimeout(() => {
     const el = document.getElementById(btnId);
     if (el) el.click();
-    mostrarEnBarra("Lanzado en «" + (b.titulo || "libro") + "»: revisa Pendientes o En marcha.");
+    const puesto = JOB_QUEUE.length;
+    mostrarEnBarra(puesto ? "Añadido a Pendientes en «" + titulo + "» (" + puesto + " en cola). Ver en 📋 Pendientes." : "Lanzado en «" + titulo + "».");
   }, 300);
 }
 // ===== Ideas → libros: crea un libro por cada idea generada =====
