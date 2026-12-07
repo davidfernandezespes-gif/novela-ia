@@ -565,7 +565,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V85</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V86</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -1749,6 +1749,38 @@ function tipoObraLabel(b) {
   const f = b && b.bible && b.bible.formato;
   return TIPO_OBRA_LABEL[f] || "Sin tipo";
 }
+// ===== Barra lateral: grupos desplegables y libros ordenables (arrastrar o ▲▼) =====
+const SIDEBAR_UI_KEY = "nIA_studio_v5:sidebar_ui";
+let SIDEBAR_UI = null;
+function sidebarUI() {
+  if (!SIDEBAR_UI) {
+    try { SIDEBAR_UI = JSON.parse(localStorage.getItem(SIDEBAR_UI_KEY) || "null"); } catch (e) {}
+    if (!SIDEBAR_UI || typeof SIDEBAR_UI !== "object") SIDEBAR_UI = {};
+    SIDEBAR_UI.colapsados = SIDEBAR_UI.colapsados || {};
+    SIDEBAR_UI.orden = SIDEBAR_UI.orden || {};
+  }
+  return SIDEBAR_UI;
+}
+function sidebarGuardarUI() { try { localStorage.setItem(SIDEBAR_UI_KEY, JSON.stringify(sidebarUI())); } catch (e) {} }
+function ordenarLibrosSidebar(f, libros) {
+  const ord = sidebarUI().orden[f] || [];
+  const pos = id => { const i = ord.indexOf(id); return i < 0 ? 1e9 : i; };
+  return libros.slice().sort((a, b) => pos(a.id) - pos(b.id));
+}
+function sidebarFijarOrden(f, ids) { sidebarUI().orden[f] = ids; sidebarGuardarUI(); renderSidebar(); }
+function sidebarMoverA(f, libros, idMover, idAntesDe) {
+  const ids = libros.map(b => b.id).filter(x => x !== idMover);
+  const i = idAntesDe ? ids.indexOf(idAntesDe) : -1;
+  ids.splice(i < 0 ? ids.length : i, 0, idMover);
+  sidebarFijarOrden(f, ids);
+}
+function sidebarMoverDelta(f, libros, id, delta) {
+  const ids = libros.map(b => b.id);
+  const i = ids.indexOf(id), j = i + delta;
+  if (i < 0 || j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  sidebarFijarOrden(f, ids);
+}
 function renderSidebar() {
   $("#sidebarBookTotal").textContent = String(DB_BOOKS.libros.length);
   const stack = $("#sidebarBookStack");
@@ -1796,17 +1828,48 @@ function renderSidebar() {
   const porFormato = {};
   DB_BOOKS.libros.forEach(b => { const f = (b.bible && b.bible.formato) || "novela"; (porFormato[f] = porFormato[f] || []).push(b); });
   const ordenFormatos = [...GRUPOS_SIDEBAR.map(g => g[0]), ...Object.keys(porFormato).filter(f => !GRUPOS_SIDEBAR.some(g => g[0] === f))];
+  const ui = sidebarUI();
   ordenFormatos.forEach(f => {
-    const libros = porFormato[f];
-    if (!libros || !libros.length) return;
+    const libros0 = porFormato[f];
+    if (!libros0 || !libros0.length) return;
+    const libros = ordenarLibrosSidebar(f, libros0);
     const nombre = (GRUPOS_SIDEBAR.find(g => g[0] === f) || [f, f])[1];
     const terminados = libros.filter(b => faltasLibro(b).length === 0).length;
-    const cab = document.createElement("div");
+    const abierto = !ui.colapsados[f];
+    const cab = document.createElement("button");
+    cab.type = "button";
     const col = COLOR_FIN_FORMATO[f] || COLOR_FIN_FORMATO.novela;
-    cab.style.cssText = `margin:10px 0 4px;padding:4px 8px;border-radius:8px;font-weight:700;font-size:.85rem;color:#fff;background:rgb(${col.join(",")})`;
-    cab.textContent = `${nombre} · ${terminados} terminado(s) de ${libros.length}`;
+    cab.style.cssText = `display:block;width:100%;text-align:left;cursor:pointer;border:none;margin:10px 0 4px;padding:4px 8px;border-radius:8px;font-weight:700;font-size:.85rem;color:#fff;background:rgb(${col.join(",")})`;
+    cab.textContent = `${abierto ? "▾" : "▸"} ${nombre} · ${terminados} terminado(s) de ${libros.length}`;
+    cab.title = abierto ? "Plegar" : "Desplegar";
+    cab.onclick = () => { ui.colapsados[f] = abierto; sidebarGuardarUI(); renderSidebar(); };
     stack.appendChild(cab);
-    libros.forEach(b => stack.appendChild(tarjeta(b)));
+    if (!abierto) return;
+    libros.forEach((b, idx) => {
+      const wrap = document.createElement("div");
+      wrap.draggable = true;
+      wrap.style.cssText = "margin-bottom:6px";
+      wrap.appendChild(tarjeta(b));
+      const barra = document.createElement("div");
+      barra.style.cssText = "display:flex;gap:4px;justify-content:flex-end;margin-top:2px";
+      [["▲", "Subir", -1, idx === 0], ["▼", "Bajar", 1, idx === libros.length - 1]].forEach(([txt, tip, delta, sinMas]) => {
+        const bt = document.createElement("button");
+        bt.type = "button"; bt.className = "btn sm"; bt.textContent = txt; bt.title = tip; bt.disabled = sinMas;
+        bt.style.cssText = "padding:0 8px;font-size:.75rem";
+        bt.onclick = e => { e.stopPropagation(); sidebarMoverDelta(f, libros, b.id, delta); };
+        barra.appendChild(bt);
+      });
+      wrap.appendChild(barra);
+      wrap.ondragstart = e => { e.dataTransfer.setData("text/plain", b.id); wrap.style.opacity = ".5"; };
+      wrap.ondragend = () => { wrap.style.opacity = ""; };
+      wrap.ondragover = e => e.preventDefault();
+      wrap.ondrop = e => {
+        e.preventDefault();
+        const desde = e.dataTransfer.getData("text/plain");
+        if (desde && desde !== b.id && libros.some(x => x.id === desde)) sidebarMoverA(f, libros, desde, b.id);
+      };
+      stack.appendChild(wrap);
+    });
   });
 
   const velMap = { rapida: "Rápido", equilibrada: "Ahorro", calidad: "Calidad" };
