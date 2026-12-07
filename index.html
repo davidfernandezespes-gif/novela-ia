@@ -571,7 +571,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V253</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V254</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -5065,6 +5065,11 @@ function parseJsonArray(raw) {
   } catch (e) { return []; }
 }
 
+// Ideas de análisis o de «Dame ideas de este libro»: cada una se puede elegir igual que las de «Dame ideas completas»
+function ideaSeleccionable(item, destino) {
+  const B = destino || CUR_BOOK || { bible: {}, numCaps: 30 };
+  return ideaCard({ titulo: item.titulo || "Idea", resumen: item.resumen || "" }, (B.bible && B.bible.formato) || "novela", B.numCaps || 30, (B.bible && B.bible.intensidad) || "sutil");
+}
 function ideaCard(id, fmt, caps, inten) {
   const card = document.createElement("div");
   card.className = "info-box";
@@ -5194,7 +5199,7 @@ function renderAnalisisLibro() {
     const s1 = raw2.indexOf("["), e1 = raw2.lastIndexOf("]");
     let arr = []; try { arr = JSON.parse(raw2.slice(s1, e1 + 1)); } catch (err) {}
     if (!Array.isArray(arr) || !arr.length) { out.innerHTML = `<div class="info-box">${esc(raw2.slice(0, 300) || "Sin respuesta del modelo.")}</div>`; return; }
-    arr.slice(0, 6).forEach(item => { const d = document.createElement("div"); d.className = "info-box"; d.style.background = "var(--surface-2)"; d.innerHTML = `<strong>${esc(item.titulo || "Idea")}</strong><div style="margin-top:4px">${esc(item.resumen || "")}</div>`; out.appendChild(d); });
+    arr.slice(0, 6).forEach(item => out.appendChild(ideaSeleccionable(item)));
   };
 }
 async function leerZipEntradas(buffer) {
@@ -5288,7 +5293,7 @@ $("#btnGenIdeasFromSrc").onclick = async () => {
     const clean = raw.replace(/```json\s*/gi, "").replace(/```/g, "").trim();
     const s = clean.indexOf("["), e = clean.lastIndexOf("]");
     const arr = JSON.parse(clean.slice(s, e + 1));
-    (Array.isArray(arr) ? arr : []).slice(0, 6).forEach(item => { const d = document.createElement("div"); d.className = "info-box"; d.style.background = "var(--surface)"; d.innerHTML = `<strong>${esc(item.titulo || "Idea")}</strong><div style="margin-top:4px">${esc(item.resumen || "")}</div>`; box.appendChild(d); });
+    (Array.isArray(arr) ? arr : []).slice(0, 6).forEach(item => box.appendChild(ideaSeleccionable(item)));
   } catch (err) { box.innerHTML = `<div class="info-box">${esc(raw.slice(0, 300))}</div>`; }
 };
 $("#btnAutoWriteBook").onclick = async () => {
