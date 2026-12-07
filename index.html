@@ -571,7 +571,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V252</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V253</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -7514,6 +7514,28 @@ async function comprobarVersionNueva() {
 }
 setTimeout(comprobarVersionNueva, 60000);
 setInterval(comprobarVersionNueva, 60000);
+// Barra fija abajo: muestra el siguiente paso del libro abierto y lleva a él con un clic
+(function () {
+  const main = document.querySelector(".main-content");
+  if (!main || document.getElementById("siguientePasoBar")) return;
+  const bar = document.createElement("div");
+  bar.id = "siguientePasoBar";
+  bar.style.cssText = "position:sticky;bottom:0;z-index:20;display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:16px;padding:10px 14px;border-top:2px solid #2563eb;background:#eff6ff;border-radius:10px;box-shadow:0 -2px 10px rgba(15,23,42,.08)";
+  main.appendChild(bar);
+  function pintar() {
+    if (!CUR_BOOK) { bar.style.display = "none"; return; }
+    const faltas = faltasLibro(CUR_BOOK);
+    const f = faltas[0];
+    bar.style.display = "flex";
+    bar.innerHTML = f
+      ? '<div><div style="font-size:12px;color:#475569">Siguiente paso en «' + esc(CUR_BOOK.titulo) + '»</div><div style="font-weight:700;color:#0f172a">' + esc(f.det || f.label) + '</div></div><button type="button" class="btn primary sm" id="btnSiguientePaso">Ir al paso ›</button>'
+      : '<div><div style="font-size:12px;color:#475569">«' + esc(CUR_BOOK.titulo) + '»</div><div style="font-weight:700;color:#166534">Todo está al día</div></div>';
+    const btn = document.getElementById("btnSiguientePaso");
+    if (btn && f) btn.onclick = () => ejecutarFalta(CUR_BOOK, f.btn);
+  }
+  pintar();
+  setInterval(pintar, 3000);
+})();
 // ===== Ideas desde una imagen: la foto se describe con Gemini (nube) y de ella salen ideas =====
 function leerComoDataURL(f) {
   return new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(f); });
