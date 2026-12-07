@@ -569,7 +569,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V246</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V247</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -2704,7 +2704,8 @@ async function runPrompt(prompt, tier = "default", system = null) {
   const ctx = JOB_CTX;
   JOB_CTX = null;               // mientras espera la respuesta, la pantalla no queda atada al trabajo
   try {
-    while (QUEUE_PAUSED && !CANCEL_REQUESTED) await new Promise(r => setTimeout(r, 400));
+    // Solo frena a los trabajos de la cola. Las acciones directas (botones, análisis de libro) no se quedan esperando.
+    while (QUEUE_PAUSED && JOB_RUNNING && !CANCEL_REQUESTED) await new Promise(r => setTimeout(r, 400));
     return await runPromptCore(prompt, tier, sys);
   }
   finally { JOB_CTX = ctx; }    // al volver, el trabajo recupera su libro
@@ -3216,6 +3217,9 @@ document.querySelectorAll("#topTabs button").forEach(b => b.onclick = () => swit
 $("#btnCloseErrorBanner").onclick = () => showBannerError("");
 $("#btnNewBookTop").onclick = () => {
   const nb = makeBook(`Libro ${DB_BOOKS.libros.length + 1}`, { numCaps: 30 });
+  // Un libro nuevo empieza en blanco: no arrastra las ideas generadas para otro libro
+  IDEAS_GENERADAS.length = 0; BASE_IDEAS_SNAP = null; guardarIdeas();
+  const listaIdeas = $("#ideasGeneratedList"); if (listaIdeas) listaIdeas.innerHTML = "";
   DB_BOOKS.libros.push(nb);
   CUR_BOOK = nb;
   saveStore();
@@ -5774,7 +5778,11 @@ function renderMasterPipelineUI() {
     stBox.style.borderColor = "var(--warn-line)";
     stBox.style.background = "var(--warn-bg)";
     stBox.style.color = "var(--danger)";
-    stBox.innerHTML = "<b>Tarea guardada a medias en «" + esc(b.titulo) + "»</b> (etapa: <code>" + esc(job.stage) + "</code>, ronda " + (job.auditRound || 1) + ", cap. " + ((job.capCursor || 0) + 1) + "). Motivo: " + esc(job.lastError || "Interrumpido / sin IA") + ". Se reanudará <b>sola</b> en cuanto vuelva a haber IA (compruebo cada 5 minutos, sin límite de intentos).";
+    const errJson = /JSON|Expected|Unexpected|position/i.test(job.lastError || "");
+    const aviso = errJson
+      ? "La IA sí respondió, pero el texto no salió como JSON válido, así que el ciclo se paró. No es falta de IA: esperar no lo arregla. Lo reintento cada 5 minutos con la misma petición, y puede volver a fallar hasta que la respuesta salga bien."
+      : "Se reanudará <b>sola</b> en cuanto vuelva a haber IA (compruebo cada 5 minutos, sin límite de intentos).";
+    stBox.innerHTML = "<b>Tarea guardada a medias en «" + esc(b.titulo) + "»</b> (etapa: <code>" + esc(job.stage) + "</code>, ronda " + (job.auditRound || 1) + ", cap. " + ((job.capCursor || 0) + 1) + "). Motivo: " + esc(job.lastError || "Interrumpido / sin IA") + ". " + aviso;
     resumeBtn.textContent = "▶ Continuar tarea guardada";
     resumeBtn.classList.add("primary");
   } else if (job.status === "completed") {
@@ -6246,8 +6254,21 @@ function renderPanelCola() {
   }
   h += '<div style="margin-bottom:6px"><strong>Pendientes (' + JOB_QUEUE.length + '):</strong></div>';
   if (!JOB_QUEUE.length) h += '<div style="color:#64748b">No hay trabajos esperando.</div>';
+  // Una cola por libro: cada libro tiene sus propios números. El orden de ejecución sigue siendo uno solo (el de la lista global).
+  const porLibro = {}; const ordenLibros = [];
   JOB_QUEUE.forEach((j, i) => {
-    h += '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px;margin-bottom:6px;flex-wrap:wrap"><span' + (j.hold ? ' style="opacity:.6"' : '') + '>' + (i + 1) + '. ' + esc(j.label) + ' · «' + esc(jobBookTitle(j.bookId)) + '»' + (j.hold ? ' <em>(en pausa)</em>' : '') + '</span><span style="display:flex;gap:4px;flex-wrap:wrap">' + ((i > 0 || JOB_RUNNING || Object.keys(RUNNING_JOBS_BY_BOOK).length) ? '<button type="button" class="btn sm" data-up="' + i + '">⬆ Ahora (pausa lo actual)</button>' : '') + '<button type="button" class="btn sm" data-hold="' + i + '">' + (j.hold ? '▶ Reanudar' : '⏸ Pausar') + '</button><button type="button" class="btn sm" data-q="' + i + '">✕ Quitar</button></span></div>';
+    const k = j.bookId || "_sin_libro";
+    if (!porLibro[k]) { porLibro[k] = []; ordenLibros.push(k); }
+    porLibro[k].push({ j, i });
+  });
+  ordenLibros.forEach(k => {
+    const grupo = porLibro[k];
+    const todaPausada = grupo.every(x => x.j.hold);
+    h += '<div style="margin:8px 0 4px;font-weight:600;color:#1e3a8a;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>«' + esc(jobBookTitle(k)) + '» · ' + grupo.length + ' tarea(s) en cola</span><button type="button" class="btn sm" data-bookhold="' + esc(k) + '">' + (todaPausada ? '▶ Reanudar esta cola' : '⏸ Pausar esta cola') + '</button></div>';
+    grupo.forEach((x, pos) => {
+      const j = x.j, i = x.i;
+      h += '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px;margin-bottom:6px;flex-wrap:wrap"><span' + (j.hold ? ' style="opacity:.6"' : '') + '>' + (pos + 1) + '. ' + esc(j.label) + (j.hold ? ' <em>(en pausa)</em>' : '') + ' <span style="color:#64748b">· puesto ' + (i + 1) + ' de ' + JOB_QUEUE.length + ' en total</span></span><span style="display:flex;gap:4px;flex-wrap:wrap">' + ((i > 0 || JOB_RUNNING || Object.keys(RUNNING_JOBS_BY_BOOK).length) ? '<button type="button" class="btn sm" data-up="' + i + '">⬆ La siguiente ya (pausa lo actual)</button>' : '') + '<button type="button" class="btn sm" data-hold="' + i + '">' + (j.hold ? '▶ Reanudar' : '⏸ Pausar') + '</button><button type="button" class="btn sm" data-q="' + i + '">✕ Quitar</button></span></div>';
+    });
   });
   h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">';
   if (JOB_QUEUE.length) h += '<button type="button" class="btn sm" id="panelQuitarTodos">Quitar todos los pendientes</button>';
@@ -6259,6 +6280,14 @@ function renderPanelCola() {
   const pa = box.querySelector("#panelPausarActual"); if (pa) pa.onclick = () => pausarTrabajoActual();
   box.querySelectorAll("[data-q]").forEach(b => b.onclick = () => quitarPendiente(+b.dataset.q));
   box.querySelectorAll("[data-up]").forEach(b => b.onclick = () => priorizarPendiente(+b.dataset.up));
+  box.querySelectorAll("[data-bookhold]").forEach(b => b.onclick = () => {
+    const k = b.dataset.bookhold;
+    const grupo = JOB_QUEUE.filter(j => (j.bookId || "_sin_libro") === k);
+    const pausar = !grupo.every(j => j.hold);
+    grupo.forEach(j => { j.hold = pausar; });
+    saveQueue(); renderBusyBar(); renderPanelCola();
+    if (!pausar) processJobs();
+  });
   box.querySelectorAll("[data-hold]").forEach(b => b.onclick = () => { const j = JOB_QUEUE[+b.dataset.hold]; if (!j) return; j.hold = !j.hold; if (!j.hold) { JOB_QUEUE.splice(+b.dataset.hold, 1); JOB_QUEUE.unshift(j); } saveQueue(); renderBusyBar(); renderPanelCola(); if (!j.hold) processJobs(); });
   const qt = box.querySelector("#panelQuitarTodos");
   if (qt) qt.onclick = () => { while (JOB_QUEUE.length) quitarPendiente(0); };
