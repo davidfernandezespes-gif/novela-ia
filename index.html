@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V64</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V65</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -1440,8 +1440,8 @@ function bookProgressPct(b) {
   return Math.max(0, Math.min(100, Math.round(pct)));
 }
 
-function progressScaleStyle(pct, isActive) {
-  // 0% -> rojo (#dc3545), 50% -> ámbar (#eab308), 100% -> verde (#19a34a)
+function progressScaleStyle(pct, isActive, esCuento = false) {
+  // 0% -> rojo (#dc3545), 50% -> ámbar (#eab308), 100% -> verde (#19a34a); en cuentos, 100% -> azul (#2563eb)
   const t = Math.max(0, Math.min(100, Number(pct) || 0)) / 100;
   let r, g, bl;
   if (t <= 0.5) {
@@ -1451,9 +1451,10 @@ function progressScaleStyle(pct, isActive) {
     bl = Math.round(69 + (8 - 69) * k);
   } else {
     const k = (t - 0.5) / 0.5;
-    r = Math.round(234 + (25 - 234) * k);
-    g = Math.round(179 + (163 - 179) * k);
-    bl = Math.round(8 + (74 - 8) * k);
+    const fin = esCuento ? [37, 99, 235] : [25, 163, 74];
+    r = Math.round(234 + (fin[0] - 234) * k);
+    g = Math.round(179 + (fin[1] - 179) * k);
+    bl = Math.round(8 + (fin[2] - 8) * k);
   }
   const color = `rgb(${r}, ${g}, ${bl})`;
   const bg = isActive ? `rgba(${r}, ${g}, ${bl}, 0.18)` : `rgba(${r}, ${g}, ${bl}, 0.08)`;
@@ -1695,7 +1696,8 @@ function renderSidebar() {
     const words = caps.reduce((acc, c) => acc + cuenta(c.texto), 0);
     const pct = bookProgressPct(b);
     const isActive = !!(CUR_BOOK && b.id === CUR_BOOK.id);
-    const st = progressScaleStyle(pct, isActive);
+    const esCuento = ["infantil", "relatos"].includes((b.bible && b.bible.formato) || "");
+  const st = progressScaleStyle(pct, isActive, esCuento);
 
     const btn = document.createElement("button");
     btn.type = "button";
