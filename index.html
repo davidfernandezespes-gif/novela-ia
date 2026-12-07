@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V74</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V75</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -1992,6 +1992,8 @@ function pintarPublicoInfantil() {
   const infantil = (b.formato || "novela") === "infantil";
   ["ideasPublicoBox", "biblePublicoBox"].forEach(id => { const box = document.getElementById(id); if (box) box.style.display = infantil ? "" : "none"; });
   CTRL_PUBLICO.forEach(([id, campo]) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = b[campo] || ""; });
+  // El número de capítulos de cada libro: los campos de Ideas, Manuscrito y Capítulos siempre muestran el del libro activo
+  ["#ideasCapsInput", "#msSeriesCount", "#chapCountInp"].forEach(sel => { const el = $(sel); if (el && document.activeElement !== el) el.value = String(CUR_BOOK.numCaps || 30); });
 }
 CTRL_PUBLICO.forEach(([id, campo]) => {
   const el = document.getElementById(id);
@@ -4004,7 +4006,8 @@ $("#btnMsAllSeries").onclick = async () => {
   const op = typeof beginCancellableOp === "function" ? beginCancellableOp("Redactar serie de capítulos") : 0;
   const book = CUR_BOOK;
   if (!book) { if (typeof endCancellableOp === "function") endCancellableOp(op); return; }
-  const total = Math.max(1, +$("#msSeriesCount").value || book.numCaps || 12);
+  // El número de capítulos del libro manda; el campo de la pantalla solo sirve si el libro no lo tiene
+  const total = Math.max(1, +book.numCaps || +$("#msSeriesCount").value || 12);
   book.numCaps = total;
   let hechos = 0, yaTenian = 0, fallos = [], cancelado = false;
   // Un capítulo cuenta como completo solo si tiene al menos 200 palabras y termina en un cierre de frase.
