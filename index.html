@@ -565,7 +565,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V79</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V80</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -2373,7 +2373,7 @@ $("#btnLibrosDeIdeas").onclick = () => {
     nb.bible = Object.assign(nb.bible || {}, copia, {
       formato: snap.fmt, intensidad: snap.inten,
       sinopsis: idea.resumen || "",
-      braindump: [idea.titulo, idea.resumen, idea.inicio, idea.desarrollo, idea.fin].filter(Boolean).join("\n")
+      braindump: idea.braindump || [idea.titulo, idea.resumen, idea.inicio, idea.desarrollo, idea.fin].filter(Boolean).join("\n")
     });
     nb.numCaps = snap.caps;
     sincronizarCapitulos(nb);
@@ -4883,7 +4883,8 @@ function ideaCard(id, fmt, caps, inten) {
     targetBook.titulo = id.titulo || targetBook.titulo;
     if (targetBook === CUR_BOOK) archiveBookDraft("Antes de cambiar de idea");
     targetBook.bible.sinopsis = id.resumen || "";
-    targetBook.bible.braindump = [id.titulo, id.resumen, id.inicio, id.desarrollo, id.fin].filter(Boolean).join("\n");
+    if (id.bible) Object.assign(targetBook.bible, JSON.parse(JSON.stringify(id.bible)));
+    targetBook.bible.braindump = id.braindump || [id.titulo, id.resumen, id.inicio, id.desarrollo, id.fin].filter(Boolean).join("\n");
     targetBook.numCaps = caps; sincronizarCapitulos(targetBook); targetBook.bible.formato = fmt; targetBook.bible.intensidad = inten;
     saveStore(); renderAll(); switchPage("biblia");
   };
@@ -6989,40 +6990,108 @@ $("#btnPiloto").onclick = () => {
 pintarBotonPiloto();
 setInterval(pilotoAutomatico, 10 * 60000);
 setTimeout(pilotoAutomatico, 90000);
-// ===== Muñeco asistente: pregunta la idea (voz o texto), el formato y el título, y la guarda en Ideas =====
-const MUNECO = { paso: 0, idea: "", fmt: "", titulo: "" };
+// ===== Muñeco asistente: pregunta la idea, género, formato, intensidad, punto de vista, lengua… y la guarda en Ideas =====
+const MUNECO = {};
 const MUNECO_FORMATOS = [["novela","Novela"],["micronovela","Micronovela"],["microrrelatos","Microrrelatos"],["relatos","Relatos"],["infantil","Cuento infantil"],["poemario","Poemario"]];
-const MUNECO_PREGUNTAS = [
-  "¡Hola! ¿Qué quieres escribir? Dímelo con el micrófono o escríbelo.",
-  "Perfecto. ¿Qué formato quieres? Elige uno de los botones.",
-  "¿Cómo lo llamamos? Puedes decirme el título o pulsar Siguiente y lo pongo yo."
-];
+const MUNECO_INTEN = [["sutil","Sutil"],["moderada","Moderada"],["apasionada","Apasionada"],["picante","Picante"],["explicita","Explícita (adultos)"]];
+const MUNECO_POV = [["tercera limitada","Tercera persona limitada"],["primera","Primera persona"],["tercera omnisciente","Tercera omnisciente"]];
+const MUNECO_LEN = [["sencillo","Sencillo"],["natural","Natural y cotidiano"],["profesional","Profesional"],["literario","Literario expresivo"],["rebuscado","Rebuscado y culto"]];
+const MUNECO_PASOS = ["idea","fmt","gen","sub","inten","pov","len","lgbt","edad","obj","titulo"];
 let RECO = null;
+function munecoReset() {
+  Object.assign(MUNECO, { idea: "", fmt: "novela", gen: [], sub: [], inten: "sutil", pov: "tercera limitada", len: "natural", lgbt: false, edad: "", obj: "", titulo: "", i: 0 });
+}
+munecoReset();
+function munecoPaso() { return MUNECO_PASOS[MUNECO.i]; }
+function munecoTipo(p) { return p === "idea" || p === "titulo" ? "texto" : (p === "gen" || p === "sub") ? "multi" : "eleccion"; }
+function munecoPregunta(p) {
+  return {
+    idea: "¡Hola! ¿Qué quieres escribir? Dímelo con el micrófono o escríbelo.",
+    fmt: "¿Qué formato quieres?",
+    gen: "¿Qué género quieres? Puedes elegir varios y luego pulsa Siguiente.",
+    sub: "¿Quieres algún subgénero dentro de esos géneros? Elige o pulsa Siguiente.",
+    inten: "¿Qué intensidad romántica o erótica quieres?",
+    pov: "¿Desde qué punto de vista se cuenta?",
+    len: "¿Qué tipo de lengua quieres para el texto?",
+    lgbt: "¿Quieres temática LGBTQ+ en la historia?",
+    edad: "¿Para qué edad es el cuento?",
+    obj: "¿Qué objetivo educativo tiene?",
+    titulo: "¿Cómo lo llamamos? Dime el título o pulsa Siguiente y lo pongo yo."
+  }[p] || "";
+}
+function munecoOpciones(p) {
+  if (p === "fmt") return MUNECO_FORMATOS;
+  if (p === "gen") return Object.keys(GENEROS_MAP).map(g => [g, g]);
+  if (p === "sub") return [...new Set(MUNECO.gen.flatMap(g => GENEROS_MAP[g] || []))].map(x => [x, x]);
+  if (p === "inten") return MUNECO_INTEN;
+  if (p === "pov") return MUNECO_POV;
+  if (p === "len") return MUNECO_LEN;
+  if (p === "lgbt") return [["si", "Sí"], ["no", "No"]];
+  if (p === "edad") return [["3", "3-4 años"], ["5", "5-6 años"], ["7", "7-9 años"]];
+  if (p === "obj") return Array.from($("#ideasObjSel").options).filter(o => o.value).map(o => [o.value, o.textContent]);
+  return [];
+}
 function munecoHabla(t) {
   $("#munecoGlobo").textContent = t;
-  try { if ("speechSynthesis" in window) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "es-ES"; speechSynthesis.speak(u); } } catch (e) {}
+  try { if ("speechSynthesis" in window && t) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "es-ES"; speechSynthesis.speak(u); } } catch (e) {}
 }
-function munecoPintarPaso() {
-  const fmtBox = $("#munecoFmt");
-  fmtBox.innerHTML = "";
-  const esFmt = MUNECO.paso === 1;
-  $("#munecoMic").style.display = esFmt ? "none" : "";
-  $("#munecoTxt").style.display = esFmt ? "none" : "";
-  $("#munecoOk").style.display = esFmt ? "none" : "";
-  if (esFmt) {
-    MUNECO_FORMATOS.forEach(([v, t]) => {
+function munecoSaltarVacios() {
+  while (MUNECO.i < MUNECO_PASOS.length) {
+    const p = munecoPaso();
+    if (p === "sub" && !munecoOpciones("sub").length) { MUNECO.i++; continue; }
+    if ((p === "edad" || p === "obj") && MUNECO.fmt !== "infantil") { MUNECO.i++; continue; }
+    break;
+  }
+}
+function munecoPintarPaso(hablar = true) {
+  munecoSaltarVacios();
+  const p = munecoPaso();
+  const tipo = munecoTipo(p);
+  const box = $("#munecoFmt");
+  box.innerHTML = "";
+  const esTexto = tipo === "texto", esMulti = tipo === "multi";
+  $("#munecoMic").style.display = esTexto ? "" : "none";
+  $("#munecoTxt").style.display = esTexto ? "" : "none";
+  $("#munecoOk").style.display = (esTexto || esMulti) ? "" : "none";
+  if (!esTexto) {
+    munecoOpciones(p).forEach(([v, t]) => {
       const b = document.createElement("button");
-      b.type = "button"; b.className = "btn sm"; b.textContent = t;
-      b.onclick = () => { MUNECO.fmt = v; MUNECO.paso = 2; munecoPintarPaso(); };
-      fmtBox.appendChild(b);
+      b.type = "button";
+      b.className = "btn sm" + (esMulti && MUNECO[p].includes(v) ? " primary" : "");
+      b.textContent = t;
+      b.onclick = () => {
+        if (esMulti) {
+          const arr = MUNECO[p]; const i = arr.indexOf(v);
+          if (i >= 0) arr.splice(i, 1); else arr.push(v);
+          munecoPintarPaso(false);
+        } else {
+          munecoAsigna(p, v);
+          munecoAvanzar();
+        }
+      };
+      box.appendChild(b);
     });
   }
-  munecoHabla(MUNECO_PREGUNTAS[MUNECO.paso]);
+  if (hablar) munecoHabla(munecoPregunta(p));
   $("#munecoTxt").value = "";
-  $("#munecoTxt").placeholder = MUNECO.paso === 2 ? "Título (o vacío para que lo ponga yo)" : "…o escríbela aquí";
+  $("#munecoTxt").placeholder = p === "titulo" ? "Título (o vacío para que lo ponga yo)" : "…o escríbela aquí";
+}
+function munecoAsigna(p, v) {
+  if (p === "fmt") MUNECO.fmt = v;
+  else if (p === "inten") MUNECO.inten = v;
+  else if (p === "pov") MUNECO.pov = v;
+  else if (p === "len") MUNECO.len = v;
+  else if (p === "lgbt") MUNECO.lgbt = v === "si";
+  else if (p === "edad") MUNECO.edad = v;
+  else if (p === "obj") MUNECO.obj = v;
+}
+function munecoAvanzar() {
+  MUNECO.i++;
+  if (MUNECO.i >= MUNECO_PASOS.length) { munecoGuardarIdea(); return; }
+  munecoPintarPaso();
 }
 function munecoAbrir() {
-  Object.assign(MUNECO, { paso: 0, idea: "", fmt: "", titulo: "" });
+  munecoReset();
   $("#muneco").hidden = false;
   munecoPintarPaso();
 }
@@ -7030,32 +7099,41 @@ function munecoCerrarBox() {
   try { if (RECO) RECO.abort(); } catch (e) {}
   try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (e) {}
   $("#muneco").hidden = true;
-  $("#muneco").classList.remove("hablando","escuchando");
+  $("#muneco").classList.remove("hablando", "escuchando");
 }
 function munecoGuardarIdea() {
+  const texto = MUNECO.idea.trim();
   const fmt = MUNECO.fmt || "novela";
   const caps = +$("#ideasCapsInput").value || 30;
-  const inten = $("#ideasIntensitySelect").value || "sutil";
-  const texto = MUNECO.idea.trim();
+  const sub = MUNECO.sub.filter(x => MUNECO.gen.some(g => (GENEROS_MAP[g] || []).includes(x)));
   const titulo = (MUNECO.titulo || texto.split(/\s+/).slice(0, 6).join(" ")).trim() || "Nueva historia";
-  const idea = { titulo, resumen: texto, genero: "", inicio: "", desarrollo: "", fin: "" };
-  const snap = { bible: JSON.parse(JSON.stringify(CUR_BOOK.bible)), caps, fmt, inten };
+  const patch = {
+    formato: fmt, intensidad: MUNECO.inten, pov: MUNECO.pov, lenguaje: MUNECO.len,
+    genero: [...MUNECO.gen], subgenero: sub, lgbt: MUNECO.lgbt, lgbtTipos: [],
+    sinopsis: texto, braindump: texto,
+    edad: fmt === "infantil" ? MUNECO.edad : "", objetivo: fmt === "infantil" ? MUNECO.obj : "", objetivoTxt: ""
+  };
+  const idea = { titulo, resumen: texto, braindump: texto, genero: MUNECO.gen.join(" · "), inicio: "", desarrollo: "", fin: "", bible: patch };
+  const snap = { bible: patch, caps, fmt, inten: MUNECO.inten };
   if (!BASE_IDEAS_SNAP) BASE_IDEAS_SNAP = snap;
   IDEAS_GENERADAS.push({ idea, snap });
   guardarIdeas();
   switchPage("ideas");
   const lb = $("#ideasGeneratedList");
-  if (lb) lb.appendChild(ideaCard(idea, fmt, caps, inten));
+  if (lb) lb.appendChild(ideaCard(idea, fmt, caps, MUNECO.inten));
   mostrarEnBarra("🧸 Idea guardada: " + titulo);
   munecoCerrarBox();
 }
 function munecoSiguiente() {
+  const p = munecoPaso();
   const txt = $("#munecoTxt").value.trim();
-  if (MUNECO.paso === 0) {
+  if (p === "idea") {
     if (!txt) { munecoHabla("No te he oído nada. Dímelo otra vez, por favor."); return; }
-    MUNECO.idea = txt; MUNECO.paso = 1; munecoPintarPaso();
-  } else if (MUNECO.paso === 2) {
+    MUNECO.idea = txt; munecoAvanzar();
+  } else if (p === "titulo") {
     MUNECO.titulo = txt; munecoGuardarIdea();
+  } else {
+    munecoAvanzar();
   }
 }
 function munecoEscuchar() {
