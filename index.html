@@ -566,7 +566,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V97</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V98</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -3315,7 +3315,11 @@ async function probarClave(item, out) {
     let msg = "";
     try { const j = await res.json(); msg = (j.error && (j.error.message || j.error)) || j.message || ""; } catch (e) {}
     out.style.color = "#b91c1c";
-    out.textContent = "✗ No funciona (error " + res.status + ")" + (msg ? ": " + String(msg).slice(0, 160) : ".");
+    const explica = res.status === 401 || res.status === 403 ? " · clave no válida"
+      : res.status === 429 ? " · ha llegado a su límite de uso"
+      : res.status === 404 ? " · modelo o dirección no encontrados"
+      : res.status >= 500 ? " · el proveedor tiene un problema ahora mismo" : "";
+    out.textContent = "✗ No funciona (error " + res.status + ")" + explica + (msg ? ". Mensaje: " + String(msg).slice(0, 160) : ".");
   } catch (e) {
     clearTimeout(timer);
     out.style.color = "#b91c1c";
