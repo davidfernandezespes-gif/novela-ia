@@ -565,7 +565,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V81</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V82</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -4167,7 +4167,12 @@ function parseLooseJsonObject(raw) {
   const s = clean.indexOf("{");
   const e = clean.lastIndexOf("}");
   if (s >= 0 && e > s) {
-    return JSON.parse(clean.slice(s, e + 1));
+    const trozo = clean.slice(s, e + 1);
+    try { return JSON.parse(trozo); }
+    catch (err) {
+      // Reparación habitual de modelos locales: comas sobrantes antes de } o ]
+      return JSON.parse(trozo.replace(/,\s*([}\]])/g, "$1"));
+    }
   }
   return null;
 }
@@ -5345,8 +5350,13 @@ async function executeSingleAuditPass(targetBook) {
     ? "\nFALLOS YA REPARADOS PREVIAMENTE (NO los vuelvas a reportar si ya están corregidos en el texto):\n" + [...new Set(alreadyResolved)].map(r => "- " + r).join("\n") + "\n"
     : "";
   const promptAudit = editorialPreamble(1) + "\n\nAudita toda la obra usando estas fichas y revisa solo inconsistencias reales de nombres, heridas, objetos, saltos temporales o enlaces entre capítulos. No inventes fallos ni repitas fallos ya corregidos. Devuelve SOLO JSON válido {\"resumen\":\"...\",\"fallos\":[{\"capitulo\":1,\"tipo\":\"Continuidad|Personaje|Objeto|Tiempo|Enlace\",\"problema\":\"...\",\"gravedad\":\"Crítico|Menor|Duda\",\"evidencia\":\"cita literal del texto\",\"correccion\":\"...\",\"hecho_o_hipotesis\":\"HECHO|HIPÓTESIS\"}],\"verificado\":[\"elementos concretos revisados y confirmados\"],\"no_verificable\":[\"datos no verificables en este tramo\"],\"estado\":{\"hechos\":[\"...\"],\"pendientes\":[\"...\"],\"criterios_autor\":[\"...\"]}}:\nCanon: " + (b.canon || "") + "\n" + (notesTxt ? "Notas:\n" + notesTxt + "\n" : "") + resolvedBlock + "\nFICHAS:\n" + fichas.join("\n");
-  const raw = await runPrompt(promptAudit, "strict");
-  const obj = parseLooseJsonObject(raw);
+  let raw = "", obj = null, ultimoErr = null;
+  for (let intento = 1; intento <= 3; intento++) {
+    raw = await runPrompt(promptAudit, "strict");
+    try { obj = parseLooseJsonObject(raw); ultimoErr = null; break; }
+    catch (err) { ultimoErr = err; obj = null; }
+  }
+  if (ultimoErr) throw ultimoErr;
   saveEditorialMemory(obj);
   const nextAudit = obj
     ? {
@@ -5588,7 +5598,7 @@ function renderMasterPipelineUI() {
     stBox.style.borderColor = "var(--warn-line)";
     stBox.style.background = "var(--warn-bg)";
     stBox.style.color = "var(--danger)";
-    stBox.innerHTML = "<b>Tarea guardada a medias en «" + esc(b.titulo) + "»</b> (etapa: <code>" + esc(job.stage) + "</code>, ronda " + (job.auditRound || 1) + ", cap. " + ((job.capCursor || 0) + 1) + "). Motivo: " + esc(job.lastError || "Interrumpido / sin IA") + ". Pulsa <b>Continuar tarea</b> cuando vuelva a haber IA.";
+    stBox.innerHTML = "<b>Tarea guardada a medias en «" + esc(b.titulo) + "»</b> (etapa: <code>" + esc(job.stage) + "</code>, ronda " + (job.auditRound || 1) + ", cap. " + ((job.capCursor || 0) + 1) + "). Motivo: " + esc(job.lastError || "Interrumpido / sin IA") + ". Se reanudará <b>sola</b> en cuanto vuelva a haber IA (compruebo cada 5 minutos).";
     resumeBtn.textContent = "▶ Continuar tarea guardada";
     resumeBtn.classList.add("primary");
   } else if (job.status === "completed") {
@@ -5664,7 +5674,7 @@ async function runUnifiedTotalPipeline(isResuming, targetBook) {
         setPipeMsg("[" + book.titulo + " · 1/3 Continuidad · Ronda " + job.auditRound + "/" + maxAuditRounds + "] Auditando toda la obra...", false);
         const rAud = await executeSingleAuditPass(book);
         if (!rAud.ok) {
-          job.status = "completed";
+          job.status = "completed"; job.intentos = 0;
           job.stage = "rae";
           saveSpecificBook(book);
           break;
@@ -5790,7 +5800,7 @@ async function runUnifiedTotalPipeline(isResuming, targetBook) {
       }
       job.capCursor = 0;
       if (!r0Changed || job.r0Round >= maxR0Rounds) {
-        job.status = "completed";
+        job.status = "completed"; job.intentos = 0;
         saveSpecificBook(book);
         break;
       }
@@ -5810,6 +5820,7 @@ async function runUnifiedTotalPipeline(isResuming, targetBook) {
   } catch (err) {
     delete RUNNING_JOBS_BY_BOOK[book.id];
     job.status = "paused";
+    job.intentos = (job.intentos || 0) + 1;
     job.lastError = String((err && err.message) || err || "Error o sin IA disponible");
     job.updatedAt = Date.now();
     book.auditData = MS_AUDIT_DATA || book.auditData || null;
@@ -6128,7 +6139,7 @@ function vigilarCola() {
 function libroConCicloPausadoPorFallo() {
   return DB_BOOKS.libros.find(b => {
     const j = b.pipelineJob;
-    return j && j.status === "paused" && !/Cancelado por el usuario/i.test(j.lastError || "") && !RUNNING_JOBS_BY_BOOK[b.id];
+    return j && j.status === "paused" && !/Cancelado por el usuario/i.test(j.lastError || "") && !RUNNING_JOBS_BY_BOOK[b.id] && (j.intentos || 0) < 6;
   }) || null;
 }
 async function reintentoAutomaticoCiclo() {
@@ -6137,7 +6148,11 @@ async function reintentoAutomaticoCiclo() {
     purgarTrabajosDeLibrosBorrados();
     const enEspera = JOB_QUEUE.filter(j => j.autoHold);
     const b = libroConCicloPausadoPorFallo();
-    if (!enEspera.length && !b) return;
+    if (!enEspera.length && !b) {
+      const agotado = DB_BOOKS.libros.find(x => x.pipelineJob && x.pipelineJob.status === "paused" && (x.pipelineJob.intentos || 0) >= 6);
+      if (agotado && !agotado._avisoAgotado) { agotado._avisoAgotado = true; showBannerError("⚠ «" + agotado.titulo + "» ha fallado 6 veces seguidas. Lo dejo parado: revisa la respuesta de la IA y pulsa «Continuar tarea»."); }
+      return;
+    }
     const hora = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
     if ((AI_CFG.provider || "lmstudio") === "lmstudio") {
       const info = await detectLoadedLocalModel(AI_CFG.localUrl);
@@ -6148,7 +6163,8 @@ async function reintentoAutomaticoCiclo() {
     }
     enEspera.forEach(j => { j.hold = false; j.autoHold = false; });
     if (b && !JOB_QUEUE.some(j => j.btnId === "reanudarCicloAuto" && j.bookId === b.id)) {
-      mostrarEnBarra(`↻ ${hora}: vuelve a haber IA. Reanudo el ciclo de «${b.titulo}».`);
+      mostrarEnBarra(`↻ ${hora}: vuelve a haber IA. Reanudo el ciclo de «${b.titulo}» solo.`);
+      b._avisoAgotado = false;
       enqueueJob("Reanudar ciclo · " + b.titulo, () => runUnifiedTotalPipeline(true, b), "reanudarCicloAuto", b.id);
     } else {
       mostrarEnBarra(`↻ ${hora}: vuelve a haber IA. Reanudo ${enEspera.length} tarea(s) en espera.`);
