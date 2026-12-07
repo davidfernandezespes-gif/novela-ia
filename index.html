@@ -571,7 +571,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V256</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V257</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -7552,6 +7552,37 @@ setInterval(comprobarVersionNueva, 60000);
   }
   mostrar(0);
 })();
+// Resto de pestañas: cada bloque (tarjeta) se ve por separado, con botones arriba para cambiar
+["tab-biblia", "tab-capitulos", "tab-manuscrito", "tab-publicar"].forEach(id => {
+  const tab = document.getElementById(id);
+  if (!tab) return;
+  const cards = [...tab.querySelectorAll(":scope > .card")];
+  if (cards.length < 2) return;
+  const etiqueta = c => {
+    const h = c.querySelector("h2");
+    const t = (h ? h.textContent : c.textContent || "").replace(/\s+/g, " ").trim();
+    return t.length > 24 ? t.slice(0, 22) + "…" : (t || "Bloque");
+  };
+  const nav = document.createElement("div");
+  nav.className = "tab-sec-nav";
+  nav.style.cssText = "position:sticky;top:0;z-index:15;display:flex;gap:6px;flex-wrap:wrap;background:var(--surface-2);padding:8px;border-radius:10px;margin-bottom:10px;border:1px solid var(--line)";
+  const botones = cards.map((c, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn sm";
+    b.textContent = (i + 1) + " · " + etiqueta(c);
+    b.onclick = () => mostrar(i);
+    nav.appendChild(b);
+    return b;
+  });
+  cards[0].parentNode.insertBefore(nav, cards[0]);
+  function mostrar(i) {
+    cards.forEach((c, j) => { c.style.display = j === i ? "" : "none"; });
+    botones.forEach((b, j) => { b.className = "btn sm" + (j === i ? " primary" : ""); });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  mostrar(0);
+});
 // Barra fija abajo: muestra el siguiente paso del libro abierto y lleva a él con un clic
 (function () {
   const main = document.querySelector(".main-content");
