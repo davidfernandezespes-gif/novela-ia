@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V67</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V68</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -6209,7 +6209,7 @@ $("#btnGenChaptersOutline").onclick = async () => {
 const RANGO_FORMATO = { novela: [1600, 2200], micronovela: [800, 1200], microrrelatos: [140, 320], relatos: [700, 1200], infantil: [350, 650], poemario: [80, 220] };
 function umbralPalabras(book) {
   const r = RANGO_FORMATO[book && book.bible && book.bible.formato];
-  if (r) return r[0]; // un capítulo es completo si llega al mínimo de su formato
+  if (r) return Math.round(r[0] * 0.85); // un capítulo es completo si llega al 85 % del mínimo de su formato (tolera pocas palabras menos)
   const ws = ((book && book.capitulos) || []).map(c => cuenta(c && c.texto)).filter(n => n > 0).sort((a, b) => a - b);
   if (!ws.length) return 400;
   return Math.max(100, Math.round(ws[Math.floor(ws.length / 2)] * 0.6));
