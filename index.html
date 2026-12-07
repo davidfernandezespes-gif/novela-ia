@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V76</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V77</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -6897,7 +6897,10 @@ const PESO_TAREA = { btnAuditTotalLoop: 0, btnRaeTotalLoop: 0, btnReader0TotalLo
 function pesoTarea(j) { return PESO_TAREA[j.btnId] || 4; }
 function ejecutarPendientesOrdenadas() {
   purgarTrabajosDeLibrosBorrados();
-  if (!JOB_QUEUE.length) { mostrarEnBarra("No hay tareas pendientes."); return; }
+  // Primero añade a la cola todo lo que marcan los avisos de cada libro (Biblia, escaleta, redactar, revisión)
+  let añadidos = 0;
+  DB_BOOKS.libros.forEach(b => { if (faltasLibro(b).length) añadidos += encolarFaltasDeLibro(b); });
+  if (!JOB_QUEUE.length) { mostrarEnBarra("No hay tareas pendientes ni avisos por hacer."); return; }
   QUEUE_PAUSED = false;
   QUEUE_START_AT = 0;
   JOB_QUEUE.forEach(j => { j.hold = false; j.autoHold = false; });
@@ -6905,7 +6908,7 @@ function ejecutarPendientesOrdenadas() {
   saveQueue();
   renderBusyBar();
   processJobs();
-  mostrarEnBarra("⚡ " + JOB_QUEUE.length + " tarea(s) pendientes puestas a trabajar, de la más ligera a la más compleja.");
+  mostrarEnBarra("⚡ " + JOB_QUEUE.length + " tarea(s) en cola (" + añadidos + " nuevas desde los avisos), de la más ligera a la más compleja.");
 }
 $("#btnEjecutarPendientes").onclick = ejecutarPendientesOrdenadas;
 </script>
