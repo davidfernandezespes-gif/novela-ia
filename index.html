@@ -565,7 +565,8 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V94</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V96</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -575,6 +576,7 @@ textarea { resize: vertical; }
     <button data-tab="lector">Lector</button>
     <button data-tab="manual">Manual</button>
   </nav>
+  </div>
   <div class="row" style="gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:62%">
     <button type="button" class="btn" id="btnCancelActiveOp" style="display:none;border-color:var(--danger);color:var(--danger)">⏹ Cancelar</button>
     <span id="topStatus" style="font-size:0.8rem;color:var(--muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
@@ -6936,7 +6938,8 @@ bootDisk();
   if (titulo) { titulo.style.cssText = "display:flex;gap:6px;font-size:0.78rem;white-space:nowrap"; caja.append(titulo); }
   caja.append(seg, lat, ses, btns);
   const tabs = $("#topTabs");
-  barra.insertBefore(caja, tabs || null);
+  const ref = tabs ? (tabs.closest(".top-centro") || tabs) : null;
+  barra.insertBefore(caja, ref && ref.parentNode === barra ? ref : null);
   const tm = $("#topMotor");
   if (tm) tm.textContent = "🧠 " + ($("#sideMotorBadge") ? $("#sideMotorBadge").textContent : "");
 })();
