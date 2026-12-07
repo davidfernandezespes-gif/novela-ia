@@ -565,7 +565,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V91</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V92</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -2271,7 +2271,9 @@ function faltasLibro(b) {
   if ((bi.sinopsis || bi.braindump || "").trim().length < 20 || !(bi.personajes || []).length) f.push({ label: "Biblia", btn: "btnExtractBibleFull", det: "Falta la Biblia del libro (sinopsis y personajes)." });
   const caps = b.capitulos || [];
   const total = +b.numCaps || caps.length || 30;
-  const titulados = caps.filter(c => c && (c.titulo || "").trim()).length;
+  // La escaleta guarda los títulos en las escenas: cuenta las escenas ya planificadas (no las que dicen «Pendiente de definir»)
+  const escenasOk = (b.escenas || []).filter(e => e && (e.titulo || "").trim() && !/^Capítulo \d+$/.test((e.titulo || "").trim()) && (e.que || "").trim() && e.que !== "Pendiente de definir.").length;
+  const titulados = Math.max(caps.filter(c => c && (c.titulo || "").trim()).length, escenasOk);
   if (titulados < total) f.push({ label: "Escaleta", btn: "btnGenChaptersOutline", det: "Faltan " + (total - titulados) + " de " + total + " capítulos con título en la escaleta." });
   const umbral = umbralPalabras(b);
   const completos = caps.filter(c => c && c.texto && c.texto.trim() && cuenta(c.texto) >= umbral && /[.!?…»"”)]\s*$/.test(c.texto.trim())).length;
