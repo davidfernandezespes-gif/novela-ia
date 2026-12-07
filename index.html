@@ -566,7 +566,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V96</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V97</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -3248,7 +3248,7 @@ function getCatalogKeyVal(id) {
 
 function setCatalogKeyVal(id, raw) {
   if (!AI_CFG.claves) AI_CFG.claves = {};
-  const val = String(raw || "").trim();
+  const val = String(raw || "").replace(/["'`]/g, " ").trim();
   if (id === "gemini") {
     AI_CFG.geminiKeys = val.split(/[\s,;\n\r]+/).map(x => x.trim()).filter(Boolean);
     AI_CFG.claves.gemini = AI_CFG.geminiKeys;
@@ -3294,12 +3294,47 @@ function nubeConfig(id) {
   if (!url || !key) return null;
   return { label: item.name, url, key: String(key).trim(), model: (AI_CFG.models && AI_CFG.models[id]) || item.defaultModel };
 }
+// Comprueba una clave con una petición mínima al proveedor y dice si funciona
+async function probarClave(item, out) {
+  out.style.color = "var(--muted)";
+  out.textContent = "Probando…";
+  if (item.id === "lmstudio") { out.textContent = "LM Studio se comprueba desde su propia pestaña (está en tu PC)."; return; }
+  const cfg = nubeConfig(item.id);
+  if (!cfg) { out.style.color = "#b91c1c"; out.textContent = "✗ Falta la clave o la URL."; return; }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 20000);
+  try {
+    const res = await fetch(cfg.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cfg.key },
+      body: JSON.stringify({ model: cfg.model, messages: [{ role: "user", content: "Responde solo: ok" }], max_tokens: 5 }),
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    if (res.ok) { out.style.color = "#15803d"; out.textContent = "✓ Funciona (modelo " + cfg.model + ")."; return; }
+    let msg = "";
+    try { const j = await res.json(); msg = (j.error && (j.error.message || j.error)) || j.message || ""; } catch (e) {}
+    out.style.color = "#b91c1c";
+    out.textContent = "✗ No funciona (error " + res.status + ")" + (msg ? ": " + String(msg).slice(0, 160) : ".");
+  } catch (e) {
+    clearTimeout(timer);
+    out.style.color = "#b91c1c";
+    out.textContent = e.name === "AbortError" ? "✗ Sin respuesta en 20 segundos." : "✗ No se pudo conectar con el proveedor (" + e.message + ").";
+  }
+}
 // Importa la plantilla rellena (.json o .env). Ignora huecos y nombres que no reconoce.
 function aplicarPlantillaClaves(texto) {
   let obj = null;
   try { obj = JSON.parse(texto); } catch (e) {
     obj = {};
-    texto.split(/\r?\n/).forEach(l => { const m = l.match(/^\s*([A-Za-z0-9_]+)\s*=\s*"?(.*?)"?\s*$/); if (m) obj[m[1]] = m[2]; });
+    // Plantilla con errores (coma que falta, comillas partidas): saca cada clave a mano
+    const reJ = /"([A-Za-z0-9_]+)"\s*:\s*(\[[\s\S]*?\]|"[\s\S]*?")/g;
+    let mm;
+    while ((mm = reJ.exec(texto))) {
+      if (mm[2].startsWith("[")) obj[mm[1]] = [...mm[2].matchAll(/"([^"]*)"/g)].map(x => x[1].replace(/\s+/g, "")).filter(Boolean);
+      else obj[mm[1]] = mm[2].slice(1, -1).replace(/\s+/g, "");
+    }
+    texto.split(/\r?\n/).forEach(l => { const m = l.match(/^\s*([A-Za-z0-9_]+)\s*=\s*"?(.*?)"?\s*$/); if (m && !obj[m[1]]) obj[m[1]] = m[2]; });
   }
   if (obj && obj.claves && typeof obj.claves === "object") obj = obj.claves;
   const norm = k => String(k).toLowerCase().replace(/_api_key|_api|_key|_token|_access|[^a-z0-9]/g, "");
@@ -3307,7 +3342,7 @@ function aplicarPlantillaClaves(texto) {
   const porId = {}, ignoradas = [];
   let cfAcc = "", cfTok = "";
   Object.entries(obj || {}).forEach(([k, v]) => {
-    const val = Array.isArray(v) ? v.join(",") : String(v == null ? "" : v).trim();
+    const val = (Array.isArray(v) ? v.join(",") : String(v == null ? "" : v)).replace(/["'`]/g, "").trim();
     if (!val || /PEGA_AQUI|PEGA_TU/i.test(val)) { ignoradas.push(k); return; }
     const id = norm(k);
     if (id === "cloudflareaccountid") cfAcc = val;
@@ -3436,7 +3471,9 @@ function renderMotorModalUI() {
       <div class="row" style="margin-left:34px;margin-top:6px;gap:10px">
         <span style="font-size:0.8rem;color:var(--muted)">Clave / URL:</span>
         <input type="${item.id === "gemini" || item.id === "lmstudio" ? "text" : "password"}" data-role="key" value="${esc(keyVal)}" placeholder="Pega clave API o URL..." style="flex:1;font-family:monospace;font-size:0.82rem;padding:6px 10px">
+        <button type="button" class="btn sm" data-role="probar" style="white-space:nowrap">🔌 Comprobar</button>
       </div>
+      <div data-role="probarOut" style="margin-left:34px;margin-top:4px;font-size:0.82rem"></div>
     `;
 
     row.querySelector('input[type="checkbox"]').onchange = e => {
@@ -3452,6 +3489,7 @@ function renderMotorModalUI() {
       setCatalogKeyVal(item.id, e.target.value);
       if (item.id === "lmstudio") $("#cfgLocalUrlInp").value = AI_CFG.localUrl;
     };
+    row.querySelector('[data-role="probar"]').onclick = () => probarClave(item, row.querySelector('[data-role="probarOut"]'));
     const copyBtn = row.querySelector('[data-role="copysec"]');
     if (copyBtn) {
       copyBtn.onclick = () => navigator.clipboard?.writeText(item.secretEnv).catch(() => {});
