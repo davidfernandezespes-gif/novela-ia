@@ -571,7 +571,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V250</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V251</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -5157,8 +5157,11 @@ function renderAnalisisLibro() {
   if (!UPLOADED_BOOK) { box.style.display = "none"; box.innerHTML = ""; return; }
   box.style.display = "";
   const a = UPLOADED_BOOK.analisis;
-  const izq = !a
-    ? `<em>Analizando «${esc(UPLOADED_BOOK.nombre)}»… (puede tardar un poco)</em>`
+  const estado = UPLOADED_BOOK.estado || (a ? "listo" : "analizando");
+  const izq = !a && estado === "error"
+    ? `<span style="color:#b91c1c">No se pudo analizar «${esc(UPLOADED_BOOK.nombre)}».</span> <button type="button" class="btn sm" id="btnRelanzarAnalisis" style="margin-top:6px">↻ Relanzar análisis</button>`
+    : !a
+    ? `<em>Analizando «${esc(UPLOADED_BOOK.nombre)}»… (si tarda más de 2 minutos se corta y podrás relanzarlo)</em>`
     : `<div><strong>Género:</strong> ${esc(listaTxt(a.genero))}</div>
        <div><strong>Subgénero:</strong> ${esc(listaTxt(a.subgenero))}</div>
        <div><strong>Temática:</strong> ${esc(listaTxt(a.tematica))}</div>
@@ -5181,6 +5184,8 @@ function renderAnalisisLibro() {
         <div id="ideasAnalisisBox" style="margin-top:8px"></div>
       </div>
     </div>`;
+  const rl = $("#btnRelanzarAnalisis");
+  if (rl) rl.onclick = () => analizarSubido();
   const b = $("#btnIdeasDesdeAnalisis");
   if (b) b.onclick = async () => {
     const out = $("#ideasAnalisisBox"); out.innerHTML = `<div class="info-box">Generando ideas…</div>`;
@@ -5246,13 +5251,32 @@ $("#inpDirectBook").onchange = async e => {
   if (!["txt", "md", "docx", "epub"].includes(ext)) { showBannerError("Formato no admitido. Usa .txt, .md, .docx o .epub."); return; }
   const texto = await leerTextoDeArchivo(f, ext).catch(e => { showBannerError("No pude leer el archivo: " + (e.message || e)); return ""; });
   if (!texto.trim()) { showBannerError("El archivo está vacío."); return; }
-  UPLOADED_BOOK = { nombre: f.name, texto, analisis: null, raw: "" };
-  renderAnalisisLibro();
-  const raw = await runPrompt("Analiza este libro a partir de estas muestras (inicio, medio y final). Devuelve SOLO un objeto JSON con las claves: genero (array), subgenero (array), tematica (array), tono, lgbt (orientación e identidad LGTBQ+ de los protagonistas, o 'ninguna'), intensidad, pov, epoca y resumen (3 a 4 frases). Si algo no se puede saber, escribe 'no se aprecia' y no lo inventes.\n\"\"\"" + muestraLibroParaAnalisis(texto) + "\"\"\"", "default", buildSystemPrompt(CUR_BOOK)).catch(() => "");
-  UPLOADED_BOOK.analisis = parseAnalisisLibro(raw || "");
-  if (!UPLOADED_BOOK.analisis) UPLOADED_BOOK.raw = raw ? "No pude separar el análisis en campos. Respuesta del modelo:\n" + raw : "El modelo no respondió. Revisa LM Studio y vuelve a subir el libro.";
-  renderAnalisisLibro();
+  UPLOADED_BOOK = { nombre: f.name, texto, analisis: null, raw: "", estado: "idle" };
+  await analizarSubido();
 };
+// Analiza el libro subido. Si tarda demasiado o falla, deja la opción de relanzarlo.
+const ANALISIS_TIMEOUT_MS = 120000;
+async function analizarSubido() {
+  if (!UPLOADED_BOOK) return;
+  const libro = UPLOADED_BOOK;
+  libro.estado = "analizando"; libro.analisis = null; libro.raw = "";
+  renderAnalisisLibro();
+  const prompt = "Analiza este libro a partir de estas muestras (inicio, medio y final). Devuelve SOLO un objeto JSON con las claves: genero (array), subgenero (array), tematica (array), tono, lgbt (orientación e identidad LGTBQ+ de los protagonistas, o 'ninguna'), intensidad, pov, epoca y resumen (3 a 4 frases). Si algo no se puede saber, escribe 'no se aprecia' y no lo inventes.\n\"\"\"" + muestraLibroParaAnalisis(libro.texto) + "\"\"\"";
+  const limite = new Promise((_, rej) => setTimeout(() => rej(new Error("tardó más de 2 minutos")), ANALISIS_TIMEOUT_MS));
+  let raw = "", fallo = "";
+  try {
+    raw = await Promise.race([runPrompt(prompt, "default", buildSystemPrompt(CUR_BOOK)), limite]);
+  } catch (e) { fallo = e && e.message ? e.message : "la IA no respondió"; }
+  if (UPLOADED_BOOK !== libro) return; // se subió otro libro mientras tanto
+  libro.analisis = raw ? parseAnalisisLibro(raw) : null;
+  if (libro.analisis) { libro.estado = "listo"; }
+  else {
+    libro.estado = "error";
+    libro.raw = fallo ? "No se pudo analizar: " + fallo + ". Revisa que la IA esté disponible y pulsa «Relanzar análisis»."
+      : (raw ? "No pude separar el análisis en campos. Respuesta del modelo:\n" + raw.slice(0, 600) : "El modelo no respondió. Pulsa «Relanzar análisis».");
+  }
+  renderAnalisisLibro();
+}
 $("#btnGenIdeasFromSrc").onclick = async () => {
   const srcId = $("#srcBookSelect").value; const mode = $("#srcBookModeSelect").value || "tematica"; const extra = $("#srcBookExtraInput").value.trim();
   const refBook = DB_BOOKS.libros.find(x => x.id === srcId) || CUR_BOOK;
