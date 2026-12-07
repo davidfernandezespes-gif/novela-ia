@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V73</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V74</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -2574,6 +2574,12 @@ async function runPromptCoreInner(prompt, tier = "default", system = null) {
   // las pesadas (redactar capítulos) van primero a LM Studio. Si el primero falla, se prueba el otro.
   const ligera = tier === "quick" || prompt.length < 1200;
   if (prov === "auto" && ligera) attempts.sort((a, b) => (a.tag === "Bionic") - (b.tag === "Bionic"));
+  // La revisión (auditoría, RAE, lector) nunca usa la nube: solo LM Studio, sin coste por token
+  const enRevision = !!(JOB_RUNNING && (REVISION_JOB_IDS.has(JOB_RUNNING.btnId) || JOB_RUNNING.btnId === "reanudarCicloAuto"));
+  if (enRevision) {
+    const locales = attempts.filter(a => a.tag === "Bionic");
+    if (locales.length) attempts.splice(0, attempts.length, ...locales);
+  }
 
   // (sin mensaje en el pie: el resultado se muestra junto al botón de prueba)
   try {
