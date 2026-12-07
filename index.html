@@ -569,7 +569,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V243</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V244</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -740,6 +740,8 @@ textarea { resize: vertical; }
 
           <div class="row" style="margin-top:14px">
             <button type="button" class="btn primary" id="btnGen6Ideas">✨ Dame ideas completas</button>
+            <button type="button" class="btn" id="btnIdeasDeImagen" title="Sube una foto: la app la mira (con Gemini en la nube) y crea ideas">📷 Ideas desde una imagen</button>
+            <input type="file" id="inpIdeasImg" accept="image/*" hidden>
             <button type="button" class="btn" id="btnLibrosDeIdeas" style="margin-left:8px">📚 Crear un libro por cada idea</button>
           </div>
           <div id="ideasGeneratedList" style="margin-top:12px"></div>
@@ -7452,6 +7454,68 @@ async function comprobarVersionNueva() {
 }
 setTimeout(comprobarVersionNueva, 60000);
 setInterval(comprobarVersionNueva, 5 * 60000);
+// ===== Ideas desde una imagen: la foto se describe con Gemini (nube) y de ella salen ideas =====
+function leerComoDataURL(f) {
+  return new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(f); });
+}
+async function ideasDesdeImagen(dataUrl, nombre) {
+  const cfg = nubeConfig("gemini");
+  if (!cfg) { showBannerError("Para mirar la imagen necesito una clave de Gemini. Ponla en Motores."); return; }
+  const fmt = $("#ideasFormatSelect").value || "novela";
+  const caps = +$("#ideasCapsInput").value || 30;
+  const inten = $("#ideasIntensitySelect").value || "sutil";
+  const prompt = 'Mira la imagen y crea 3 ideas originales en español para un libro de formato «' + fmt + '». Devuelve SOLO JSON con esta forma: {"descripcion":"qué se ve en la imagen, en 2 o 3 frases","ideas":[{"titulo":"...","genero":"...","resumen":"...","inicio":"...","desarrollo":"...","fin":"..."}]}';
+  const progreso = $("#ideasGeneratedList");
+  mostrarEnBarra("📷 Mirando la imagen «" + nombre + "»…");
+  let raw = "";
+  try {
+    const res = await fetch(cfg.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cfg.key },
+      body: JSON.stringify({ model: cfg.model, temperature: 0.9, messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: dataUrl } }] }] })
+    });
+    if (!res.ok) throw new Error("error " + res.status);
+    const j = await res.json();
+    raw = (((j.choices || [])[0] || {}).message || {}).content || "";
+  } catch (err) {
+    showBannerError("No pude mirar la imagen (" + err.message + "). Revisa la clave de Gemini con 🔌 Comprobar.");
+    return;
+  }
+  let obj = null;
+  try { obj = parseLooseJsonObject(raw); } catch (e) {}
+  const ideas = obj && Array.isArray(obj.ideas) ? obj.ideas : [];
+  if (!ideas.length) { showBannerError("La IA no devolvió ideas válidas para esa imagen. Prueba con otra foto."); return; }
+  const descripcion = String(obj.descripcion || "").trim();
+  const patch = (titulo) => ({ formato: fmt, intensidad: inten, genero: [], subgenero: [], lgbt: false, lgbtTipos: [], sinopsis: "", braindump: "" });
+  const snap = { bible: patch(), caps, fmt, inten };
+  if (!BASE_IDEAS_SNAP) BASE_IDEAS_SNAP = snap;
+  let lb = $("#ideasGeneratedList");
+  if (lb) lb.appendChild(Object.assign(document.createElement("div"), { className: "info-box", textContent: "📷 Ideas de la imagen «" + nombre + "». " + descripcion }));
+  ideas.forEach(x => {
+    const idea = {
+      titulo: String(x.titulo || "Nueva historia").trim(),
+      resumen: String(x.resumen || "").trim(),
+      genero: String(x.genero || "").trim(),
+      inicio: String(x.inicio || "").trim(), desarrollo: String(x.desarrollo || "").trim(), fin: String(x.fin || "").trim()
+    };
+    // Lo que se ve en la foto va a braindump y premisa, para que el libro lo tenga
+    idea.braindump = ["Imagen: " + descripcion, idea.titulo, idea.resumen, idea.inicio, idea.desarrollo, idea.fin].filter(Boolean).join("\n");
+    idea.bible = { formato: fmt, intensidad: inten, sinopsis: idea.resumen, braindump: idea.braindump };
+    IDEAS_GENERADAS.push({ idea, snap });
+    if (lb) lb.appendChild(ideaCard(idea, fmt, caps, inten));
+  });
+  guardarIdeas();
+  mostrarEnBarra("📷 " + ideas.length + " idea(s) creadas desde la imagen.");
+}
+$("#btnIdeasDeImagen").onclick = () => $("#inpIdeasImg").click();
+$("#inpIdeasImg").onchange = async e => {
+  const f = (e.target.files || [])[0];
+  e.target.value = "";
+  if (!f) return;
+  if (f.size > 6 * 1024 * 1024) { showBannerError("La imagen pesa más de 6 MB. Usa una más pequeña."); return; }
+  try { const url = await leerComoDataURL(f); await ideasDesdeImagen(url, f.name); }
+  catch (err) { showBannerError("No pude leer la imagen: " + err.message); }
+};
 </script>
 <script>
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
