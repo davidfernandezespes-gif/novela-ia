@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V71</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V72</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -566,6 +566,7 @@ textarea { resize: vertical; }
     <button type="button" class="btn" id="btnCancelActiveOp" style="display:none;border-color:var(--danger);color:var(--danger)">⏹ Cancelar</button>
     <span id="topStatus" style="font-size:0.8rem;color:var(--muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
     <button type="button" class="btn" id="btnTokens" title="Tokens usados por día">🔢 Tokens</button>
+    <button type="button" class="btn" id="btnEjecutarPendientes" title="Pone todas las tareas pendientes a trabajar, de la más ligera a la más compleja">⚡ Ejecutar pendientes (ligeras primero)</button>
     <button type="button" class="btn" id="btnRegistroIA" title="Registro de cada llamada a la IA: duración, modelo, tokens y errores">📜 Registro IA</button>
     <button type="button" class="btn" id="btnRevisarLibros" title="Revisa todos los libros: te dice cuáles están completos y qué les falta">🔎 Revisar libros</button>
     <button type="button" class="btn" id="btnGuardarManual" title="Guarda el libro, la cola y la configuración ahora mismo">💾 Guardar</button>
@@ -6865,6 +6866,22 @@ setInterval(() => {
   const b = document.getElementById("btnCancelarRedaccion");
   if (b) b.style.display = (CALL_STARTED_AT || JOB_RUNNING) ? "" : "none";
 }, 1000);
+// ===== Ejecutar todas las pendientes, de la más ligera a la más compleja =====
+const PESO_TAREA = { btnGen6Ideas: 1, btnGenHook4: 1, btnExtractBibleFull: 2, btnGenChaptersOutline: 3, btnGenCoverArt: 4, btnAutoWriteBook: 5, btnMsAllSeries: 5, btnRunAllThreeTotal: 6, reanudarCicloAuto: 6, btnExportEpub: 7 };
+function pesoTarea(j) { return PESO_TAREA[j.btnId] || 4; }
+function ejecutarPendientesOrdenadas() {
+  purgarTrabajosDeLibrosBorrados();
+  if (!JOB_QUEUE.length) { mostrarEnBarra("No hay tareas pendientes."); return; }
+  QUEUE_PAUSED = false;
+  QUEUE_START_AT = 0;
+  JOB_QUEUE.forEach(j => { j.hold = false; j.autoHold = false; });
+  JOB_QUEUE.sort((a, b) => pesoTarea(a) - pesoTarea(b));   // sort es estable: a igual peso, se mantiene el orden original
+  saveQueue();
+  renderBusyBar();
+  processJobs();
+  mostrarEnBarra("⚡ " + JOB_QUEUE.length + " tarea(s) pendientes puestas a trabajar, de la más ligera a la más compleja.");
+}
+$("#btnEjecutarPendientes").onclick = ejecutarPendientesOrdenadas;
 </script>
 <script>
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
