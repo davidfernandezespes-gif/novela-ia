@@ -569,7 +569,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V241</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V242</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -2703,7 +2703,7 @@ let REGISTRO_IA = [];
 try { REGISTRO_IA = JSON.parse(localStorage.getItem(REGISTRO_IA_KEY) || "[]") || []; } catch (e) { REGISTRO_IA = []; }
 function registrarLlamada(e) {
   REGISTRO_IA.unshift(Object.assign({ hora: Date.now() }, e));
-  REGISTRO_IA = REGISTRO_IA.slice(0, 300);
+  REGISTRO_IA = REGISTRO_IA.slice(0, 3000);
   try { localStorage.setItem(REGISTRO_IA_KEY, JSON.stringify(REGISTRO_IA)); } catch (err) {}
 }
 async function runPromptCore(prompt, tier = "default", system = null) {
@@ -7105,6 +7105,34 @@ setTimeout(revisarCoherenciaInicio, 2500);
     window[n] = function(...args) { const c = JOB_CTX; JOB_CTX = null; try { return f.apply(this, args); } finally { JOB_CTX = c; } }; });
 })();
 // ===== Ventana del registro de llamadas a la IA =====
+// Exporta las llamadas de hoy (hora de tu ordenador) para revisarlas fuera de la app
+function exportarRegistroHoy(formato) {
+  const hoy = new Date();
+  const dia = hoy.toDateString();
+  const lista = REGISTRO_IA.filter(e => new Date(e.hora).toDateString() === dia).slice().reverse();
+  if (!lista.length) { mostrarEnBarra("No hay llamadas registradas hoy."); return; }
+  const fecha = hoy.toLocaleDateString("sv-SE");
+  const okN = lista.filter(e => e.ok).length;
+  let texto, tipo;
+  if (formato === "json") {
+    tipo = "application/json";
+    texto = JSON.stringify({ fecha, total: lista.length, correctas: okN, con_error: lista.length - okN,
+      llamadas: lista.map(e => ({ hora: new Date(e.hora).toISOString(), ok: !!e.ok, motor: e.prov || "", modelo: e.modelo || "", duracion_ms: e.ms || 0, entrada_tokens: e.entrada ?? null, salida_tokens: e.salida ?? null, tokens_aprox: !!e.estimado, error: e.ok ? null : (e.msg || "") })) }, null, 2);
+  } else {
+    tipo = "text/plain";
+    const cab = "REGISTRO DE LLAMADAS A LA IA · " + fecha + "\nTotal: " + lista.length + " · correctas: " + okN + " · con error: " + (lista.length - okN) + "\n" + "-".repeat(80) + "\n";
+    texto = cab + lista.map(e => {
+      const h = new Date(e.hora).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      const res = e.ok ? "OK · tokens " + (e.entrada ?? "?") + " → " + (e.salida ?? "?") + (e.estimado ? " (aprox.)" : "") : "ERROR · " + (e.msg || "sin detalle");
+      return h + " | " + (e.prov || "-") + " | " + (e.modelo || "-") + " | " + (e.ms || 0) + " ms | " + res;
+    }).join("\n") + "\n";
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([texto], { type: tipo + ";charset=utf-8" }));
+  a.download = "registro-ia-" + fecha + "." + (formato === "json" ? "json" : "txt");
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 function mostrarRegistroIA() {
   const ok = REGISTRO_IA.filter(e => e.ok).length, mal = REGISTRO_IA.length - ok;
   const media = ok ? Math.round(REGISTRO_IA.filter(e => e.ok).reduce((a, e) => a + (e.ms || 0), 0) / ok) : 0;
@@ -7122,9 +7150,11 @@ function mostrarRegistroIA() {
     + (REGISTRO_IA.length
       ? '<table style="width:100%;border-collapse:collapse;font-size:.82rem"><thead><tr style="text-align:left;border-bottom:1px solid #e2e8f0"><th>Hora</th><th>Motor</th><th>Modelo</th><th style="text-align:right">Duración</th><th>Tokens</th><th>Resultado</th></tr></thead><tbody>' + filas + '</tbody></table>'
       : '<p>Todavía no hay llamadas registradas.</p>')
-    + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" class="btn sm" id="regVaciar">Vaciar registro</button><button type="button" class="btn primary sm" id="regCerrar">Cerrar</button></div></div>';
+    + '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn sm" id="regTxt">⬇ Exportar hoy (TXT)</button><button type="button" class="btn sm" id="regJson">⬇ Exportar hoy (JSON)</button><button type="button" class="btn sm" id="regVaciar">Vaciar registro</button><button type="button" class="btn primary sm" id="regCerrar">Cerrar</button></div></div>';
   document.body.appendChild(bg);
   bg.querySelector("#regCerrar").onclick = () => bg.remove();
+  bg.querySelector("#regTxt").onclick = () => exportarRegistroHoy("txt");
+  bg.querySelector("#regJson").onclick = () => exportarRegistroHoy("json");
   bg.querySelector("#regVaciar").onclick = () => { if (!confirm("¿Vaciar el registro de llamadas?")) return; REGISTRO_IA = []; try { localStorage.removeItem(REGISTRO_IA_KEY); } catch (e) {} bg.remove(); mostrarRegistroIA(); };
 }
 $("#btnRegistroIA").onclick = mostrarRegistroIA;
