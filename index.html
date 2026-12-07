@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V70</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V71</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -927,6 +927,7 @@ textarea { resize: vertical; }
             <label for="msSeriesCount" style="font-size:0.85rem;color:var(--muted)">Capítulos del libro:</label>
             <input type="number" id="msSeriesCount" min="1" max="300" value="30" style="width:74px;padding:5px 8px" title="Número de capítulos del libro. Se puede cambiar en cualquier momento.">
             <button type="button" class="btn sm" id="btnMsAllSeries">▷ Redactar todos seguidos</button>
+<button type="button" class="btn" id="btnCancelarRedaccion" style="display:none;color:#b91c1c;border-color:#fca5a5" title="Cancela la redacción que está en marcha. La cola sigue con el resto.">■ Cancelar</button>
           </div>
           <div class="row" style="justify-content:space-between;margin-top:10px;font-size:0.82rem">
             <label style="margin:0;display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink)"><input type="checkbox" id="msOpenEndChk"> Dejar último capítulo con final abierto (Libro 2)</label>
@@ -6858,6 +6859,12 @@ function mostrarRegistroIA() {
   bg.querySelector("#regVaciar").onclick = () => { if (!confirm("¿Vaciar el registro de llamadas?")) return; REGISTRO_IA = []; try { localStorage.removeItem(REGISTRO_IA_KEY); } catch (e) {} bg.remove(); mostrarRegistroIA(); };
 }
 $("#btnRegistroIA").onclick = mostrarRegistroIA;
+// Botón de cancelar en Manuscrito: visible solo mientras la IA está trabajando
+$("#btnCancelarRedaccion").onclick = () => { try { cancelAllActiveOperations(); } catch (e) {} mostrarEnBarra("Cancelado. La cola sigue con los trabajos pendientes."); };
+setInterval(() => {
+  const b = document.getElementById("btnCancelarRedaccion");
+  if (b) b.style.display = (CALL_STARTED_AT || JOB_RUNNING) ? "" : "none";
+}, 1000);
 </script>
 <script>
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
