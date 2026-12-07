@@ -569,7 +569,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V244</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V245</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -7458,28 +7458,40 @@ setInterval(comprobarVersionNueva, 5 * 60000);
 function leerComoDataURL(f) {
   return new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(f); });
 }
+// Manda la imagen a un modelo con visión (Gemini en la nube o LM Studio en tu PC)
+async function pedirVision(url, headers, model, prompt, dataUrl) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: Object.assign({ "Content-Type": "application/json" }, headers || {}),
+    body: JSON.stringify({ model, temperature: 0.9, messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: dataUrl } }] }] })
+  });
+  if (!res.ok) throw new Error("error " + res.status);
+  const j = await res.json();
+  return (((j.choices || [])[0] || {}).message || {}).content || "";
+}
 async function ideasDesdeImagen(dataUrl, nombre) {
-  const cfg = nubeConfig("gemini");
-  if (!cfg) { showBannerError("Para mirar la imagen necesito una clave de Gemini. Ponla en Motores."); return; }
   const fmt = $("#ideasFormatSelect").value || "novela";
   const caps = +$("#ideasCapsInput").value || 30;
   const inten = $("#ideasIntensitySelect").value || "sutil";
   const prompt = 'Mira la imagen y crea 3 ideas originales en español para un libro de formato «' + fmt + '». Devuelve SOLO JSON con esta forma: {"descripcion":"qué se ve en la imagen, en 2 o 3 frases","ideas":[{"titulo":"...","genero":"...","resumen":"...","inicio":"...","desarrollo":"...","fin":"..."}]}';
   const progreso = $("#ideasGeneratedList");
   mostrarEnBarra("📷 Mirando la imagen «" + nombre + "»…");
-  let raw = "";
-  try {
-    const res = await fetch(cfg.url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cfg.key },
-      body: JSON.stringify({ model: cfg.model, temperature: 0.9, messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: dataUrl } }] }] })
-    });
-    if (!res.ok) throw new Error("error " + res.status);
-    const j = await res.json();
-    raw = (((j.choices || [])[0] || {}).message || {}).content || "";
-  } catch (err) {
-    showBannerError("No pude mirar la imagen (" + err.message + "). Revisa la clave de Gemini con 🔌 Comprobar.");
-    return;
+  let raw = "", motor = "";
+  const cfg = nubeConfig("gemini");
+  if (cfg) {
+    try { raw = await pedirVision(cfg.url, { "Authorization": "Bearer " + cfg.key }, cfg.model, prompt, dataUrl); motor = "Gemini"; }
+    catch (err) { mostrarEnBarra("Gemini no pudo mirar la imagen (" + err.message + "). Pruebo con LM Studio…"); }
+  }
+  if (!raw) {
+    // Plan B: el modelo local (si tiene visión). La foto no sale del PC.
+    try {
+      const modeloLocal = AI_CFG.localModel || (AI_CFG.models && AI_CFG.models.lmstudio) || "";
+      raw = await enTurnoLocal(() => pedirVision(AI_CFG.localUrl, {}, modeloLocal, prompt, dataUrl), null);
+      motor = "LM Studio";
+    } catch (err) {
+      showBannerError("Ni Gemini ni LM Studio pudieron mirar la imagen (" + err.message + "). Comprueba la clave de Gemini con 🔌 Comprobar, o que tu modelo de LM Studio tenga visión (icono de ojo).");
+      return;
+    }
   }
   let obj = null;
   try { obj = parseLooseJsonObject(raw); } catch (e) {}
@@ -7505,7 +7517,7 @@ async function ideasDesdeImagen(dataUrl, nombre) {
     if (lb) lb.appendChild(ideaCard(idea, fmt, caps, inten));
   });
   guardarIdeas();
-  mostrarEnBarra("📷 " + ideas.length + " idea(s) creadas desde la imagen.");
+  mostrarEnBarra("📷 " + ideas.length + " idea(s) creadas desde la imagen (" + motor + ").");
 }
 $("#btnIdeasDeImagen").onclick = () => $("#inpIdeasImg").click();
 $("#inpIdeasImg").onchange = async e => {
