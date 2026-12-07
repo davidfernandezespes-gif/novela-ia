@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V66</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V67</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -1621,8 +1621,19 @@ function renderSchedule() {
 function setScheduleStart(ts) {
   QUEUE_START_AT = ts || 0; saveSchedule(); renderSchedule(); renderBusyBar(); processJobs();
 }
+// Quita de la cola los trabajos de libros que ya no existen (borrados a mitad)
+function purgarTrabajosDeLibrosBorrados() {
+  const existe = id => DB_BOOKS.libros.some(x => x.id === id);
+  let quitados = 0;
+  for (let i = JOB_QUEUE.length - 1; i >= 0; i--) {
+    if (JOB_QUEUE[i].bookId && !existe(JOB_QUEUE[i].bookId)) { const [j] = JOB_QUEUE.splice(i, 1); try { j.resolve(); } catch (e) {} quitados++; }
+  }
+  if (quitados) saveQueue();
+  return quitados;
+}
 async function processJobs() {
   if (JOB_RUNNING || QUEUE_PAUSED) return;
+  purgarTrabajosDeLibrosBorrados();
   if (QUEUE_START_AT && Date.now() < QUEUE_START_AT) { renderBusyBar(); return; }
   const idxLibre = JOB_QUEUE.findIndex(j => !j.hold);
   if (idxLibre < 0) { saveQueue(); renderBusyBar(); return; }   // todos los pendientes están en pausa
@@ -1648,6 +1659,8 @@ async function processJobs() {
       job.pausedByUser = false; job.hold = true;
       JOB_QUEUE.unshift(job);      // queda en pausa, primero de la lista, sin perder su libro
       CANCEL_REQUESTED = false;     // para que el siguiente trabajo no herede la cancelación
+    } else if (job.bookId && !DB_BOOKS.libros.some(x => x.id === job.bookId)) {
+      job.resolve();   // el libro se ha borrado: el trabajo no se reintenta
     } else if (fallo && !CANCEL_REQUESTED && (job.reintentosAuto || 0) < 100) {
       // Fallo (sin IA, respuesta rota...): queda en espera y el reintento de 5 minutos lo relanza
       job.reintentosAuto = (job.reintentosAuto || 0) + 1;
@@ -2204,6 +2217,7 @@ function borrarLibroActual() {
   if (JOB_RUNNING && JOB_RUNNING.bookId === b.id) { try { cancelAllActiveOperations(); } catch (e) {} }
   for (let i = JOB_QUEUE.length - 1; i >= 0; i--) { if (JOB_QUEUE[i].bookId === b.id) { const [j] = JOB_QUEUE.splice(i, 1); try { j.resolve(); } catch (e) {} } }
   DB_BOOKS.libros = DB_BOOKS.libros.filter(x => x.id !== b.id);
+  purgarTrabajosDeLibrosBorrados();
   try { localStorage.removeItem("nIA_studio_v5:b:" + b.id); } catch (e) {}
   if (!DB_BOOKS.libros.length) DB_BOOKS.libros.push(makeBook("Nueva novela", { numCaps: 30 }));
   VIEW_BOOK = null;
@@ -6030,6 +6044,7 @@ function libroConCicloPausadoPorFallo() {
 async function reintentoAutomaticoCiclo() {
   try {
     if (QUEUE_PAUSED || JOB_RUNNING) return;
+    purgarTrabajosDeLibrosBorrados();
     const enEspera = JOB_QUEUE.filter(j => j.autoHold);
     const b = libroConCicloPausadoPorFallo();
     if (!enEspera.length && !b) return;
