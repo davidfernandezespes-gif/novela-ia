@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V69</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V70</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -566,6 +566,7 @@ textarea { resize: vertical; }
     <button type="button" class="btn" id="btnCancelActiveOp" style="display:none;border-color:var(--danger);color:var(--danger)">⏹ Cancelar</button>
     <span id="topStatus" style="font-size:0.8rem;color:var(--muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
     <button type="button" class="btn" id="btnTokens" title="Tokens usados por día">🔢 Tokens</button>
+    <button type="button" class="btn" id="btnRegistroIA" title="Registro de cada llamada a la IA: duración, modelo, tokens y errores">📜 Registro IA</button>
     <button type="button" class="btn" id="btnRevisarLibros" title="Revisa todos los libros: te dice cuáles están completos y qué les falta">🔎 Revisar libros</button>
     <button type="button" class="btn" id="btnGuardarManual" title="Guarda el libro, la cola y la configuración ahora mismo">💾 Guardar</button>
     <button type="button" class="btn" id="btnForzarIA" title="Desbloquea la cola si se ha quedado parada" style="border-color:#b45309;color:#b45309">⚡ Forzar trabajo en IA</button>
@@ -2524,9 +2525,23 @@ async function runPrompt(prompt, tier = "default", system = null) {
   }
   finally { JOB_CTX = ctx; }    // al volver, el trabajo recupera su libro
 }
+// ===== Registro de llamadas a la IA (guardado en el navegador, últimas 300) =====
+const REGISTRO_IA_KEY = "nIA_studio_v5:registro_ia";
+let REGISTRO_IA = [];
+try { REGISTRO_IA = JSON.parse(localStorage.getItem(REGISTRO_IA_KEY) || "[]") || []; } catch (e) { REGISTRO_IA = []; }
+function registrarLlamada(e) {
+  REGISTRO_IA.unshift(Object.assign({ hora: Date.now() }, e));
+  REGISTRO_IA = REGISTRO_IA.slice(0, 300);
+  try { localStorage.setItem(REGISTRO_IA_KEY, JSON.stringify(REGISTRO_IA)); } catch (err) {}
+}
 async function runPromptCore(prompt, tier = "default", system = null) {
   CALL_STARTED_AT = Date.now();
+  const inicio = Date.now();
   try { return await runPromptCoreInner(prompt, tier, system); }
+  catch (e) {
+    if (!(e && e.name === "AbortError")) registrarLlamada({ ok: false, prov: AI_CFG.provider, modelo: "", ms: Date.now() - inicio, msg: String((e && e.message) || e).slice(0, 300) });
+    throw e;
+  }
   finally { CALL_STARTED_AT = 0; CALLS_DONE++; }
 }
 async function runPromptCoreInner(prompt, tier = "default", system = null) {
@@ -2571,6 +2586,8 @@ async function runPromptCoreInner(prompt, tier = "default", system = null) {
     const ms = Math.round(performance.now() - t0);
     $("#sideLatencyVal").textContent = `${ms} ms`;
     SESSION_TOK += Math.max(1, Math.round((prompt.length + out.text.length) / 3.8));
+    { const exacto0 = !!(out.usage && out.usage.prompt_tokens != null);
+      registrarLlamada({ ok: true, prov: AI_CFG.provider, modelo: out.model || "", ms, entrada: exacto0 ? out.usage.prompt_tokens : Math.round(out.entradaEst), salida: (out.usage && out.usage.completion_tokens != null) ? out.usage.completion_tokens : Math.round(out.salidaEst), estimado: !exacto0, msg: "" }); }
     { const exacto = !!(out.usage && out.usage.prompt_tokens != null);
       registrarTokens({ prov: AI_CFG.provider, modelo: out.model, entrada: exacto ? out.usage.prompt_tokens : out.entradaEst, salida: (out.usage && out.usage.completion_tokens != null) ? out.usage.completion_tokens : out.salidaEst, estimado: !exacto }); }
     // (sin mensaje de éxito en el pie)
@@ -6817,6 +6834,30 @@ setTimeout(revisarCoherenciaInicio, 2500);
   names.forEach(n => { const f = window[n]; if (typeof f !== 'function') return;
     window[n] = function(...args) { const c = JOB_CTX; JOB_CTX = null; try { return f.apply(this, args); } finally { JOB_CTX = c; } }; });
 })();
+// ===== Ventana del registro de llamadas a la IA =====
+function mostrarRegistroIA() {
+  const ok = REGISTRO_IA.filter(e => e.ok).length, mal = REGISTRO_IA.length - ok;
+  const media = ok ? Math.round(REGISTRO_IA.filter(e => e.ok).reduce((a, e) => a + (e.ms || 0), 0) / ok) : 0;
+  const filas = REGISTRO_IA.map(e => {
+    const h = new Date(e.hora).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const estado = e.ok ? '<span style="color:#15803d">✓ correcto</span>' : '<span style="color:#b91c1c">✗ ' + esc(e.msg || "error") + '</span>';
+    const tok = e.ok ? (e.entrada + " → " + e.salida + (e.estimado ? " (aprox.)" : "")) : "—";
+    return '<tr><td>' + h + '</td><td>' + esc(e.prov || "") + '</td><td>' + esc(e.modelo || "") + '</td><td style="text-align:right">' + (e.ms || 0) + ' ms</td><td>' + tok + '</td><td>' + estado + '</td></tr>';
+  }).join("");
+  const bg = document.createElement("div");
+  bg.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px";
+  bg.innerHTML = '<div style="background:#fff;color:#0f172a;border-radius:12px;max-width:900px;width:100%;max-height:85vh;overflow:auto;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,.3)">'
+    + '<h3 style="margin:0 0 6px">Registro de llamadas a la IA</h3>'
+    + '<p style="margin:0 0 10px;font-size:.9rem">' + REGISTRO_IA.length + ' llamadas guardadas · ' + ok + ' correctas · ' + mal + ' con error · media de ' + media + ' ms en las correctas.</p>'
+    + (REGISTRO_IA.length
+      ? '<table style="width:100%;border-collapse:collapse;font-size:.82rem"><thead><tr style="text-align:left;border-bottom:1px solid #e2e8f0"><th>Hora</th><th>Motor</th><th>Modelo</th><th style="text-align:right">Duración</th><th>Tokens</th><th>Resultado</th></tr></thead><tbody>' + filas + '</tbody></table>'
+      : '<p>Todavía no hay llamadas registradas.</p>')
+    + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" class="btn sm" id="regVaciar">Vaciar registro</button><button type="button" class="btn primary sm" id="regCerrar">Cerrar</button></div></div>';
+  document.body.appendChild(bg);
+  bg.querySelector("#regCerrar").onclick = () => bg.remove();
+  bg.querySelector("#regVaciar").onclick = () => { if (!confirm("¿Vaciar el registro de llamadas?")) return; REGISTRO_IA = []; try { localStorage.removeItem(REGISTRO_IA_KEY); } catch (e) {} bg.remove(); mostrarRegistroIA(); };
+}
+$("#btnRegistroIA").onclick = mostrarRegistroIA;
 </script>
 <script>
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
