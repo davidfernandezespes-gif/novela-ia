@@ -573,7 +573,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V258</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V259</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -5078,9 +5078,9 @@ function ideaCard(id, fmt, caps, inten) {
   card.style.background = "var(--surface)";
   card.innerHTML = `<strong>${esc(id.titulo || "Sin título")}</strong>${id.genero ? ` <span style="font-size:0.75rem;color:var(--primary)">${esc(id.genero)}</span>` : ""}<div style="margin-top:4px">${esc(id.resumen || "")}</div><div style="font-size:0.78rem;color:var(--muted);margin-top:4px"><b>Inicio:</b> ${esc(id.inicio || "")} · <b>Fin:</b> ${esc(id.fin || "")}</div><div class="row" style="margin-top:8px;gap:6px"><button type="button" class="btn primary sm">Usar en libro actual</button><button type="button" class="btn sm">Crear libro nuevo</button></div>`;
   const [bCur, bNew] = card.querySelectorAll("button");
-  const applyIdea = targetBook => {
+  const applyIdea = (targetBook, esLibroNuevo = false) => {
     targetBook.titulo = id.titulo || targetBook.titulo;
-    if (targetBook === CUR_BOOK) archiveBookDraft("Antes de cambiar de idea");
+    if (!esLibroNuevo && targetBook === CUR_BOOK) archiveBookDraft("Antes de cambiar de idea");
     targetBook.bible.sinopsis = id.resumen || "";
     if (id.bible) Object.assign(targetBook.bible, JSON.parse(JSON.stringify(id.bible)));
     targetBook.bible.braindump = id.braindump || [id.titulo, id.resumen, id.inicio, id.desarrollo, id.fin].filter(Boolean).join("\n");
@@ -5088,7 +5088,7 @@ function ideaCard(id, fmt, caps, inten) {
     saveStore(); renderAll(); switchPage("biblia");
   };
   bCur.onclick = () => { if (confirmarModificarBiblia("la idea del libro")) applyIdea(CUR_BOOK); };
-  bNew.onclick = () => { const nb = makeBook(id.titulo || "Nueva historia", { numCaps: caps, formato: fmt, intensidad: inten }); DB_BOOKS.libros.push(nb); CUR_BOOK = nb; applyIdea(nb); };
+  bNew.onclick = () => { const nb = makeBook(id.titulo || "Nueva historia", { numCaps: caps, formato: fmt, intensidad: inten }); DB_BOOKS.libros.push(nb); CUR_BOOK = nb; applyIdea(nb, true); };
   return card;
 }
 
