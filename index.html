@@ -569,7 +569,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V245</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V246</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -7458,6 +7458,36 @@ setInterval(comprobarVersionNueva, 5 * 60000);
 function leerComoDataURL(f) {
   return new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(f); });
 }
+function promptIdeasImagen(fmt) {
+  return 'Mira la imagen y crea 3 ideas originales en español para un libro de formato «' + fmt + '». Devuelve SOLO JSON con esta forma: {"descripcion":"qué se ve en la imagen, en 2 o 3 frases","ideas":[{"titulo":"...","genero":"...","resumen":"...","inicio":"...","desarrollo":"...","fin":"..."}]}';
+}
+// Si ningún modelo puede mirar la foto: prompt para copiar a Gemini o ChatGPT y pegar la respuesta aquí
+function mostrarPlanManual(prompt, nombre) {
+  const bg = document.createElement("div");
+  bg.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px";
+  bg.innerHTML = '<div style="background:#fff;color:#0f172a;border-radius:12px;max-width:760px;width:100%;max-height:88vh;overflow:auto;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,.3)">'
+    + '<h3 style="margin:0 0 6px">Analizar la imagen a mano</h3>'
+    + '<p style="margin:0 0 10px;font-size:.9rem">1) Copia el prompt. 2) Pégalo en Gemini o ChatGPT (gratis) <b>y adjunta tu imagen</b>. 3) Copia su respuesta y pégala abajo.</p>'
+    + '<textarea id="planManualPrompt" readonly rows="6" style="width:100%;font-size:.85rem"></textarea>'
+    + '<div style="margin:8px 0"><button type="button" class="btn sm" id="planManualCopiar">📋 Copiar prompt</button></div>'
+    + '<label style="font-size:.9rem">Respuesta de la IA (pégala aquí)</label>'
+    + '<textarea id="planManualRespuesta" rows="8" placeholder="Pega aquí la respuesta" style="width:100%;font-size:.85rem"></textarea>'
+    + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" class="btn sm" id="planManualNo">Cancelar</button><button type="button" class="btn primary sm" id="planManualCrear">Crear ideas con esta respuesta</button></div></div>';
+  document.body.appendChild(bg);
+  bg.querySelector("#planManualPrompt").value = prompt;
+  bg.querySelector("#planManualCopiar").onclick = () => {
+    const t = bg.querySelector("#planManualPrompt");
+    t.select();
+    (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(() => mostrarEnBarra("Prompt copiado.")).catch(() => { document.execCommand("copy"); mostrarEnBarra("Prompt copiado."); });
+  };
+  bg.querySelector("#planManualNo").onclick = () => bg.remove();
+  bg.querySelector("#planManualCrear").onclick = () => {
+    const txt = bg.querySelector("#planManualRespuesta").value.trim();
+    if (!txt) { mostrarEnBarra("Pega primero la respuesta de la IA."); return; }
+    const ok = procesarRespuestaImagen(txt, nombre, "manual");
+    if (ok) bg.remove();
+  };
+}
 // Manda la imagen a un modelo con visión (Gemini en la nube o LM Studio en tu PC)
 async function pedirVision(url, headers, model, prompt, dataUrl) {
   const res = await fetch(url, {
@@ -7473,7 +7503,7 @@ async function ideasDesdeImagen(dataUrl, nombre) {
   const fmt = $("#ideasFormatSelect").value || "novela";
   const caps = +$("#ideasCapsInput").value || 30;
   const inten = $("#ideasIntensitySelect").value || "sutil";
-  const prompt = 'Mira la imagen y crea 3 ideas originales en español para un libro de formato «' + fmt + '». Devuelve SOLO JSON con esta forma: {"descripcion":"qué se ve en la imagen, en 2 o 3 frases","ideas":[{"titulo":"...","genero":"...","resumen":"...","inicio":"...","desarrollo":"...","fin":"..."}]}';
+  const prompt = promptIdeasImagen(fmt);
   const progreso = $("#ideasGeneratedList");
   mostrarEnBarra("📷 Mirando la imagen «" + nombre + "»…");
   let raw = "", motor = "";
@@ -7489,10 +7519,19 @@ async function ideasDesdeImagen(dataUrl, nombre) {
       raw = await enTurnoLocal(() => pedirVision(AI_CFG.localUrl, {}, modeloLocal, prompt, dataUrl), null);
       motor = "LM Studio";
     } catch (err) {
-      showBannerError("Ni Gemini ni LM Studio pudieron mirar la imagen (" + err.message + "). Comprueba la clave de Gemini con 🔌 Comprobar, o que tu modelo de LM Studio tenga visión (icono de ojo).");
+      mostrarEnBarra("Ni Gemini ni LM Studio pudieron mirar la imagen. Te dejo el prompt para hacerlo a mano.");
+      mostrarPlanManual(prompt, nombre);
       return;
     }
   }
+  return procesarRespuestaImagen(raw, nombre, motor);
+}
+
+// Convierte la respuesta de la IA (JSON) en ideas de la pestaña Ideas
+function procesarRespuestaImagen(raw, nombre, motor) {
+  const fmt = $("#ideasFormatSelect").value || "novela";
+  const caps = +$("#ideasCapsInput").value || 30;
+  const inten = $("#ideasIntensitySelect").value || "sutil";
   let obj = null;
   try { obj = parseLooseJsonObject(raw); } catch (e) {}
   const ideas = obj && Array.isArray(obj.ideas) ? obj.ideas : [];
@@ -7518,7 +7557,9 @@ async function ideasDesdeImagen(dataUrl, nombre) {
   });
   guardarIdeas();
   mostrarEnBarra("📷 " + ideas.length + " idea(s) creadas desde la imagen (" + motor + ").");
+  return true;
 }
+
 $("#btnIdeasDeImagen").onclick = () => $("#inpIdeasImg").click();
 $("#inpIdeasImg").onchange = async e => {
   const f = (e.target.files || [])[0];
