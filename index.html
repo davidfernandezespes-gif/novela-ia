@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V59</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V61</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -681,7 +681,7 @@ textarea { resize: vertical; }
                 <option value="infantil">Cuentos infantiles (350–650 pal.)</option>
                 <option value="poemario">Poemario (80–220 pal.)</option>
               </select>
-            </div>
+            </div><div id="ideasPublicoBox" style="display:none;grid-column:1/-1"><div class="estilo-grid"><div><label for="ideasEdadSel">Edad del público</label><select id="ideasEdadSel"><option value="">Sin indicar</option><option value="3">3-4 años</option><option value="5">5-6 años</option><option value="7">7-9 años</option></select></div><div><label for="ideasObjSel">Objetivo educativo</label><select id="ideasObjSel"><option value="">Sin indicar</option><option value="empatia">Empatía: ponerse en el lugar del otro</option><option value="carino">Cariño y afecto cotidiano</option><option value="conducta">Cambiar una conducta concreta</option><option value="socioemocional">Emociones: reconocerlas, nombrarlas y regularlas</option><option value="comunicativo">Lenguaje: vocabulario, escucha y expresión oral</option><option value="valores">Convivencia: compartir, esperar turno y reparar</option><option value="cognitivo">Pensamiento: causa y efecto, y buscar otra salida</option><option value="vinculo">Seguridad y confianza en los adultos</option></select></div><div><label for="ideasObjTxt">Conducta o valor concreto (opcional)</label><input id="ideasObjTxt" placeholder="Ej.: compartir, pedir perdón, esperar el turno"></div></div></div>
             <div>
               <label for="ideasCapsInput">Número de capítulos</label>
               <input type="number" id="ideasCapsInput" min="1" max="300" value="30">
@@ -823,7 +823,7 @@ textarea { resize: vertical; }
             <textarea id="bibleBraindumpTa" rows="5"></textarea>
           </div>
           <div class="estilo-grid" style="margin-top:12px">
-            <div><label for="bibleFormatSel">Formato</label><select id="bibleFormatSel"><option value="novela">Novela</option><option value="micronovela">Micronovela</option><option value="microrrelatos">Microrrelatos</option><option value="relatos">Relatos cortos</option><option value="infantil">Cuentos infantiles</option><option value="poemario">Poemario</option></select></div>
+            <div><label for="bibleFormatSel">Formato</label><select id="bibleFormatSel"><option value="novela">Novela</option><option value="micronovela">Micronovela</option><option value="microrrelatos">Microrrelatos</option><option value="relatos">Relatos cortos</option><option value="infantil">Cuentos infantiles</option><option value="poemario">Poemario</option></select></div><div id="biblePublicoBox" style="display:none;grid-column:1/-1"><div class="estilo-grid"><div><label for="bibleEdadSel">Edad del público</label><select id="bibleEdadSel"><option value="">Sin indicar</option><option value="3">3-4 años</option><option value="5">5-6 años</option><option value="7">7-9 años</option></select></div><div><label for="bibleObjSel">Objetivo educativo</label><select id="bibleObjSel"><option value="">Sin indicar</option><option value="empatia">Empatía: ponerse en el lugar del otro</option><option value="carino">Cariño y afecto cotidiano</option><option value="conducta">Cambiar una conducta concreta</option><option value="socioemocional">Emociones: reconocerlas, nombrarlas y regularlas</option><option value="comunicativo">Lenguaje: vocabulario, escucha y expresión oral</option><option value="valores">Convivencia: compartir, esperar turno y reparar</option><option value="cognitivo">Pensamiento: causa y efecto, y buscar otra salida</option><option value="vinculo">Seguridad y confianza en los adultos</option></select></div><div><label for="bibleObjTxt">Conducta o valor concreto (opcional)</label><input id="bibleObjTxt" placeholder="Ej.: compartir, pedir perdón, esperar el turno"></div></div></div>
             <div><label for="bibleIntensitySel">Intensidad</label><select id="bibleIntensitySel"><option value="sutil">Sutil: tensión y gestos</option><option value="moderada">Moderada: cercanía con elipsis</option><option value="apasionada">Apasionada: intensa con elipsis</option><option value="picante">Picante: sensual insinuado</option><option value="explicita">Explícita: sexo detallado (adultos)</option></select></div>
             <div><label for="biblePovSel">Punto de vista</label><select id="biblePovSel"><option value="tercera limitada">Tercera persona limitada</option><option value="primera">Primera persona</option><option value="tercera omnisciente">Tercera persona omnisciente</option></select></div>
             <div><label for="bibleTenseSel">Tiempo verbal</label><select id="bibleTenseSel"><option value="pasado">Pasado</option><option value="presente">Presente</option></select></div>
@@ -1915,6 +1915,47 @@ function guiaComedia(subs) {
   return COMEDIA_GENERAL.replace("[SUBTIPO]", subtipo);
 }
 
+// ===== Cuentos infantiles: edad y objetivo educativo del público =====
+const EDAD_REGLAS = {
+  "3": "Público de 3-4 años. Frases de 4 a 8 palabras. Vocabulario cotidiano y concreto. Repeticiones y ritmo sencillo. 4 a 6 escenas muy breves. Protagonistas niños de su edad.",
+  "5": "Público de 5-6 años. Frases de 6 a 12 palabras. Vocabulario sencillo; si aparece una palabra nueva, el contexto la explica. Diálogos cortos. Un solo conflicto claro. Protagonistas niños.",
+  "7": "Público de 7-9 años. Frases de hasta 15 palabras. Vocabulario variado. Causa y consecuencia visibles. Puede haber un pequeño reto, sin dramatismo. Protagonistas niños."
+};
+const OBJ_REGLAS = {
+  socioemocional: "Objetivo EMOCIONES: el personaje reconoce miedo, tristeza, alegría o frustración, y un adulto valida ese sentimiento. Normaliza el llanto y el error: nadie es malo por romper algo sin querer.",
+  comunicativo: "Objetivo LENGUAJE: vocabulario cotidiano y emocional, frases repetibles y diálogos que se pueden releer. Matices visibles: hablar bajito, preguntar con duda, responder con calma.",
+  valores: "Objetivo CONVIVENCIA: compartir, esperar turno, colaborar y reparar lo roto. La empatía se ve cuando un personaje comparte algo con quien lo pasó mal. Sin sermones.",
+  cognitivo: "Objetivo PENSAMIENTO: una causa y un efecto claros (apretar fuerte y partir; esperar y revisar con calma). Cuando el plan falla, el personaje busca otra alternativa viable.",
+  vinculo: "Objetivo SEGURIDAD Y VÍNCULO: los adultos están cerca, actúan con calma y firmeza amable. Si aparece un riesgo (un elemento eléctrico, algo que se cae), el niño para y avisa a un adulto, que interviene con calma.",
+  empatia: "Objetivo EMPATÍA: un personaje nota cómo se siente otro y actúa para ayudarle. Muestra el sentimiento con gestos y palabras, nunca con explicaciones.",
+  carino: "Objetivo CARIÑO: escenas de afecto cotidiano (abrazos, cuidar, compartir un momento). El cariño se ve en actos, no en declaraciones.",
+  conducta: "Objetivo CAMBIAR UNA CONDUCTA: el protagonista repite un error habitual, siente sus consecuencias de forma suave y en el final elige otra manera de actuar, que se ve en la escena. Sin sermón."
+};
+const SEGURIDAD_INFANTIL = "SEGURIDAD Y TONO (obligatorio, prevalece sobre cualquier regla anterior de prosa densa o de tono adulto): nada de violencia, gritos de adultos, peligro físico (fuego, alturas, objetos que hieren), enfermedades graves, muerte ni separaciones dolorosas. Los adultos son cariñosos y tranquilos. Si hay un elemento eléctrico o un riesgo, el personaje no lo manipula: para y avisa a un adulto. Los conflictos son entre niños y se arreglan con un gesto de reparación. Ningún personaje sufre mucho tiempo. Cada escena tiene una acción principal. Sin ironía ni doble sentido. Escribe solo lo que un niño de esa edad puede imaginar y entender.";
+function reglasPublicoInfantil(b) {
+  if (!b || b.formato !== "infantil") return "";
+  const lineas = ["# PÚBLICO INFANTIL (OBLIGATORIO)"];
+  if (EDAD_REGLAS[b.edad]) lineas.push(EDAD_REGLAS[b.edad]);
+  if (OBJ_REGLAS[b.objetivo]) lineas.push(OBJ_REGLAS[b.objetivo]);
+  if (b.objetivoTxt && String(b.objetivoTxt).trim()) lineas.push("Conducta o valor concreto a trabajar: " + String(b.objetivoTxt).trim() + ". Muéstralo en la acción; nunca lo nombres como lección.");
+  lineas.push(SEGURIDAD_INFANTIL);
+  lineas.push("Cada escena: qué pasa, qué siente el protagonista, qué hace y cómo se arregla o se calma.");
+  return lineas.join("\n");
+}
+const CTRL_PUBLICO = [["ideasEdadSel","edad"],["ideasObjSel","objetivo"],["ideasObjTxt","objetivoTxt"],["bibleEdadSel","edad"],["bibleObjSel","objetivo"],["bibleObjTxt","objetivoTxt"]];
+function pintarPublicoInfantil() {
+  if (!CUR_BOOK) return;
+  const b = CUR_BOOK.bible || (CUR_BOOK.bible = {});
+  const infantil = (b.formato || "novela") === "infantil";
+  ["ideasPublicoBox", "biblePublicoBox"].forEach(id => { const box = document.getElementById(id); if (box) box.style.display = infantil ? "" : "none"; });
+  CTRL_PUBLICO.forEach(([id, campo]) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = b[campo] || ""; });
+}
+CTRL_PUBLICO.forEach(([id, campo]) => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener("change", () => { if (!CUR_BOOK) return; CUR_BOOK.bible[campo] = el.value.trim(); saveStore(); pintarPublicoInfantil(); });
+});
+["ideasFormatSelect", "bibleFormatSel"].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener("change", pintarPublicoInfantil); });
 function buildSystemPrompt(book) {
   const b = (book && book.bible) || {};
   const gens = Array.isArray(b.genero) ? b.genero : [];
@@ -1925,6 +1966,8 @@ function buildSystemPrompt(book) {
   parts.push("# CAOS HUMANO\n" + CAOS_HUMANO);
   if ([...gens, ...subs].some(x => /^comedia/i.test(x))) parts.push("# GUÍA DE COMEDIA\n" + guiaComedia(subs));
   parts.push("# FORMATO\n" + (FORMAT_RULES[b.formato] || FORMAT_RULES.novela));
+  const publico = reglasPublicoInfantil(b);
+  if (publico) parts.push(publico);
   if (gens.length) parts.push("# GÉNERO\n" + gens.map(g => "- " + g + ": " + (GENRE_FAMILY_RULES[g] || "")).join("\n"));
   if (subs.length) parts.push("# SUBGÉNEROS (aplica todos a la vez; si se combinan, que interactúen en la misma escena)\n" + subs.map(x => "- " + x + ": " + (GENRE_RULES[x] || "")).join("\n"));
   parts.push("# INTENSIDAD ROMÁNTICA / ERÓTICA\n" + (INTENSITY_RULES[b.intensidad] || INTENSITY_RULES.sutil));
@@ -2233,7 +2276,7 @@ $("#btnLibrosDeIdeas").onclick = () => {
     if (previo) { repetidos++; existentesIds.push(previo.id); return; }
     const nb = makeBook(titulo, { numCaps: snap.caps });
     const b = snap.bible || {};
-    const copia = JSON.parse(JSON.stringify({ genero: b.genero || [], subgenero: b.subgenero || [], lgbt: b.lgbt, lgbtTipos: b.lgbtTipos || [], lgbtOtro: b.lgbtOtro || "", pov: b.pov, tiempo: b.tiempo, lenguaje: b.lenguaje }));
+    const copia = JSON.parse(JSON.stringify({ genero: b.genero || [], subgenero: b.subgenero || [], lgbt: b.lgbt, lgbtTipos: b.lgbtTipos || [], lgbtOtro: b.lgbtOtro || "", pov: b.pov, tiempo: b.tiempo, lenguaje: b.lenguaje, edad: b.edad || "", objetivo: b.objetivo || "", objetivoTxt: b.objetivoTxt || "" }));
     nb.bible = Object.assign(nb.bible || {}, copia, {
       formato: snap.fmt, intensidad: snap.inten,
       sinopsis: idea.resumen || "",
@@ -2319,7 +2362,9 @@ async function callOpenAICompatibleRetry(engine, prompt, temp, signal, system) {
       return await callOpenAICompatible(engine, prompt, temp, signal, system);
     } catch (e) {
       if (e && e.name === "AbortError") throw e;
-      const esServidor = /HTTP 5\d\d/.test(String((e && e.message) || ""));
+      const msg = String((e && e.message) || "");
+      // 5xx y cortes transitorios de LM Studio ("terminated", típico al reabrir la app) se reintentan
+      const esServidor = /HTTP 5\d\d/.test(msg) || /terminated/i.test(msg);
       if (!esServidor || intento >= esperas.length) throw e;
       setMsDraftStatus("LM Studio dio error del servidor (" + String(e.message).slice(0, 60) + "…). Reintento automático en " + (esperas[intento] / 1000) + " s.", true);
       await new Promise(r => setTimeout(r, esperas[intento]));
@@ -2506,6 +2551,7 @@ function switchPage(tabName) {
   if (!JOB_CTX && VIEW_BOOK && tabName) VIEW_BOOK._ultimaPestana = tabName;
   document.querySelectorAll("#topTabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
   document.querySelectorAll(".page-tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + tabName));
+  pintarPublicoInfantil();
   if (tabName === "ideas") renderIdeasPage();
   if (tabName === "biblia") renderBiblePage();
   if (tabName === "capitulos") renderChaptersPage();
