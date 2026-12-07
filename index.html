@@ -538,6 +538,8 @@ textarea { resize: vertical; }
 .muneco.hablando svg .boca{animation:boca .4s infinite alternate}
 .muneco.escuchando svg .oreja{fill:#ef4444}
 @keyframes boca{from{transform:scaleY(1)}to{transform:scaleY(.2)}}
+#busyBar[data-min="1"] #busyDetail,#busyBar[data-min="1"] #busySave{display:none !important}
+#busyBar[data-min="1"]{padding-top:4px;padding-bottom:4px}
 </style>
 </head>
 <body>
@@ -548,6 +550,7 @@ textarea { resize: vertical; }
   <span style="flex:1"></span>
   <span id="busyTimer" style="font-family:monospace;font-size:0.82rem;opacity:.95"></span>
   <span id="busySave" style="opacity:.85;font-size:0.8rem"></span>
+  <button type="button" id="btnMinBusy" class="btn sm" title="Minimizar o desplegar la barra" style="background:#fff;color:#1e3a8a;padding:2px 10px">▴</button>
   <button type="button" id="btnPauseLoop" class="btn sm" style="display:none;background:#fff;color:#1e3a8a">⏸ Pausar</button>
   <button type="button" id="btnVerCola" class="btn sm" style="display:none;background:#fff;color:#1e3a8a">📋 Pendientes</button>
 </div>
@@ -566,7 +569,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V240</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V241</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -7371,6 +7374,16 @@ function munecoEscuchar() {
   r.start();
 }
 $("#btnMuneco").onclick = () => munecoAbrir();
+// Minimizar la barra de trabajo: se queda una línea con el estado y los botones
+(function () {
+  const bar = document.getElementById("busyBar"), btn = document.getElementById("btnMinBusy");
+  if (!bar || !btn) return;
+  const aplicar = min => { bar.dataset.min = min ? "1" : "0"; btn.textContent = min ? "▾" : "▴"; btn.title = min ? "Desplegar la barra" : "Minimizar la barra"; };
+  let guardado = "0";
+  try { guardado = localStorage.getItem("nIA_studio_v5:barra_min") || "0"; } catch (e) {}
+  aplicar(guardado === "1");
+  btn.onclick = () => { const min = bar.dataset.min !== "1"; aplicar(min); try { localStorage.setItem("nIA_studio_v5:barra_min", min ? "1" : "0"); } catch (e) {} };
+})();
 $("#munecoCerrar").onclick = munecoCerrarBox;
 $("#munecoOk").onclick = munecoSiguiente;
 $("#munecoTxt").onkeydown = e => { if (e.key === "Enter") munecoSiguiente(); };
