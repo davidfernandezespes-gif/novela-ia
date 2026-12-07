@@ -526,6 +526,19 @@ textarea { resize: vertical; }
 }
 
 </style>
+<style>
+.muneco{position:fixed;left:12px;bottom:70px;width:min(340px,calc(100vw - 24px));z-index:60;background:var(--surface);border:2px solid var(--primary);border-radius:16px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.muneco[hidden]{display:none}
+.muneco-top{display:flex;gap:10px;align-items:flex-start}
+.muneco-top svg{flex:0 0 64px;width:64px;height:64px}
+.muneco-globo{flex:1;font-size:0.95rem;line-height:1.35;background:var(--bg,#f5f7fb);border-radius:12px;padding:8px 10px}
+.muneco-acc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.muneco-acc input{flex:1 1 140px;min-width:0}
+.muneco-fmt{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.muneco.hablando svg .boca{animation:boca .4s infinite alternate}
+.muneco.escuchando svg .oreja{fill:#ef4444}
+@keyframes boca{from{transform:scaleY(1)}to{transform:scaleY(.2)}}
+</style>
 </head>
 <body>
 <div id="busyBar" style="display:none;position:sticky;top:0;z-index:50;background:#1e3a8a;color:#fff;padding:8px 14px;font-size:0.9rem;align-items:center;flex-wrap:wrap;gap:10px">
@@ -552,7 +565,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V78</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V79</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -1330,6 +1343,27 @@ textarea { resize: vertical; }
   </div>
 </div>
 
+<button type="button" class="btn primary" id="btnMuneco" style="position:fixed;left:12px;bottom:12px;z-index:59">🧸 Cuéntame tu idea</button>
+<div class="muneco" id="muneco" hidden>
+  <div class="muneco-top">
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="34" r="26" fill="#fde68a" stroke="#b45309" stroke-width="2"/>
+      <circle class="oreja" cx="8" cy="30" r="6" fill="#fcd34d" stroke="#b45309"/>
+      <circle class="oreja" cx="56" cy="30" r="6" fill="#fcd34d" stroke="#b45309"/>
+      <circle cx="23" cy="30" r="3.5" fill="#1f2937"/><circle cx="41" cy="30" r="3.5" fill="#1f2937"/>
+      <circle cx="18" cy="40" r="4" fill="#fca5a5" opacity=".7"/><circle cx="46" cy="40" r="4" fill="#fca5a5" opacity=".7"/>
+      <ellipse class="boca" cx="32" cy="43" rx="5" ry="3.5" fill="#7c2d12"/>
+    </svg>
+    <div class="muneco-globo" id="munecoGlobo"></div>
+  </div>
+  <div id="munecoFmt" class="muneco-fmt"></div>
+  <div class="muneco-acc">
+    <button type="button" class="btn" id="munecoMic">🎤 Hablar</button>
+    <input id="munecoTxt" placeholder="…o escríbela aquí">
+    <button type="button" class="btn primary" id="munecoOk">Siguiente</button>
+    <button type="button" class="btn sm" id="munecoCerrar">Cerrar</button>
+  </div>
+</div>
 <script>
 const PRELOADED_KEYS = {}; // Sin claves en el código: la app trabaja con IA local (LM Studio)
 const LS_IDX = "nIA_studio_v5:idx";
@@ -6955,6 +6989,100 @@ $("#btnPiloto").onclick = () => {
 pintarBotonPiloto();
 setInterval(pilotoAutomatico, 10 * 60000);
 setTimeout(pilotoAutomatico, 90000);
+// ===== Muñeco asistente: pregunta la idea (voz o texto), el formato y el título, y la guarda en Ideas =====
+const MUNECO = { paso: 0, idea: "", fmt: "", titulo: "" };
+const MUNECO_FORMATOS = [["novela","Novela"],["micronovela","Micronovela"],["microrrelatos","Microrrelatos"],["relatos","Relatos"],["infantil","Cuento infantil"],["poemario","Poemario"]];
+const MUNECO_PREGUNTAS = [
+  "¡Hola! ¿Qué quieres escribir? Dímelo con el micrófono o escríbelo.",
+  "Perfecto. ¿Qué formato quieres? Elige uno de los botones.",
+  "¿Cómo lo llamamos? Puedes decirme el título o pulsar Siguiente y lo pongo yo."
+];
+let RECO = null;
+function munecoHabla(t) {
+  $("#munecoGlobo").textContent = t;
+  try { if ("speechSynthesis" in window) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "es-ES"; speechSynthesis.speak(u); } } catch (e) {}
+}
+function munecoPintarPaso() {
+  const fmtBox = $("#munecoFmt");
+  fmtBox.innerHTML = "";
+  const esFmt = MUNECO.paso === 1;
+  $("#munecoMic").style.display = esFmt ? "none" : "";
+  $("#munecoTxt").style.display = esFmt ? "none" : "";
+  $("#munecoOk").style.display = esFmt ? "none" : "";
+  if (esFmt) {
+    MUNECO_FORMATOS.forEach(([v, t]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn sm"; b.textContent = t;
+      b.onclick = () => { MUNECO.fmt = v; MUNECO.paso = 2; munecoPintarPaso(); };
+      fmtBox.appendChild(b);
+    });
+  }
+  munecoHabla(MUNECO_PREGUNTAS[MUNECO.paso]);
+  $("#munecoTxt").value = "";
+  $("#munecoTxt").placeholder = MUNECO.paso === 2 ? "Título (o vacío para que lo ponga yo)" : "…o escríbela aquí";
+}
+function munecoAbrir() {
+  Object.assign(MUNECO, { paso: 0, idea: "", fmt: "", titulo: "" });
+  $("#muneco").hidden = false;
+  munecoPintarPaso();
+}
+function munecoCerrarBox() {
+  try { if (RECO) RECO.abort(); } catch (e) {}
+  try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (e) {}
+  $("#muneco").hidden = true;
+  $("#muneco").classList.remove("hablando","escuchando");
+}
+function munecoGuardarIdea() {
+  const fmt = MUNECO.fmt || "novela";
+  const caps = +$("#ideasCapsInput").value || 30;
+  const inten = $("#ideasIntensitySelect").value || "sutil";
+  const texto = MUNECO.idea.trim();
+  const titulo = (MUNECO.titulo || texto.split(/\s+/).slice(0, 6).join(" ")).trim() || "Nueva historia";
+  const idea = { titulo, resumen: texto, genero: "", inicio: "", desarrollo: "", fin: "" };
+  const snap = { bible: JSON.parse(JSON.stringify(CUR_BOOK.bible)), caps, fmt, inten };
+  if (!BASE_IDEAS_SNAP) BASE_IDEAS_SNAP = snap;
+  IDEAS_GENERADAS.push({ idea, snap });
+  guardarIdeas();
+  switchPage("ideas");
+  const lb = $("#ideasGeneratedList");
+  if (lb) lb.appendChild(ideaCard(idea, fmt, caps, inten));
+  mostrarEnBarra("🧸 Idea guardada: " + titulo);
+  munecoCerrarBox();
+}
+function munecoSiguiente() {
+  const txt = $("#munecoTxt").value.trim();
+  if (MUNECO.paso === 0) {
+    if (!txt) { munecoHabla("No te he oído nada. Dímelo otra vez, por favor."); return; }
+    MUNECO.idea = txt; MUNECO.paso = 1; munecoPintarPaso();
+  } else if (MUNECO.paso === 2) {
+    MUNECO.titulo = txt; munecoGuardarIdea();
+  }
+}
+function munecoEscuchar() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { munecoHabla("Este navegador no sabe escuchar. Usa Chrome o Edge, o escríbelo aquí."); return; }
+  try { if (RECO) RECO.abort(); } catch (e) {}
+  const r = new SR();
+  RECO = r;
+  r.lang = "es-ES"; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+  r.onstart = () => { $("#muneco").classList.add("escuchando"); $("#munecoMic").textContent = "⏹ Parar"; };
+  r.onresult = e => {
+    let t = ""; for (const res of e.results) t += res[0].transcript;
+    $("#munecoTxt").value = t.trim();
+  };
+  const fin = () => { $("#muneco").classList.remove("escuchando"); $("#munecoMic").textContent = "🎤 Hablar"; RECO = null; };
+  r.onerror = () => { fin(); munecoHabla("No he podido escucharte. Revisa el permiso del micrófono o escríbelo."); };
+  r.onend = fin;
+  r.start();
+}
+$("#btnMuneco").onclick = () => munecoAbrir();
+$("#munecoCerrar").onclick = munecoCerrarBox;
+$("#munecoOk").onclick = munecoSiguiente;
+$("#munecoTxt").onkeydown = e => { if (e.key === "Enter") munecoSiguiente(); };
+$("#munecoMic").onclick = () => {
+  if (RECO) { try { RECO.stop(); } catch (e) {} return; }
+  munecoEscuchar();
+};
 </script>
 <script>
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
