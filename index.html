@@ -565,7 +565,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V90</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V91</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -1859,14 +1859,22 @@ function renderSidebar() {
       wrap.style.cssText = "margin-bottom:6px";
       wrap.appendChild(tarjeta(b));
       const barra = document.createElement("div");
-      barra.style.cssText = "display:flex;gap:4px;justify-content:flex-end;margin-top:2px";
+      barra.style.cssText = "display:flex;gap:4px;justify-content:space-between;align-items:center;margin-top:2px";
+      const flechas = document.createElement("div");
+      flechas.style.cssText = "display:flex;gap:4px";
       [["▲", "Subir", -1, idx === 0], ["▼", "Bajar", 1, idx === libros.length - 1]].forEach(([txt, tip, delta, sinMas]) => {
         const bt = document.createElement("button");
         bt.type = "button"; bt.className = "btn sm"; bt.textContent = txt; bt.title = tip; bt.disabled = sinMas;
         bt.style.cssText = "padding:0 8px;font-size:.75rem";
         bt.onclick = e => { e.stopPropagation(); sidebarMoverDelta(f, libros, b.id, delta); };
-        barra.appendChild(bt);
+        flechas.appendChild(bt);
       });
+      barra.appendChild(flechas);
+      const equis = document.createElement("button");
+      equis.type = "button"; equis.className = "btn sm"; equis.textContent = "✕"; equis.title = "Eliminar este libro";
+      equis.style.cssText = "padding:0 8px;font-size:.75rem;color:#b91c1c";
+      equis.onclick = e => { e.stopPropagation(); borrarLibroSidebar(b); };
+      barra.appendChild(equis);
       wrap.appendChild(barra);
       wrap.ondragstart = e => { e.dataTransfer.setData("text/plain", b.id); wrap.style.opacity = ".5"; };
       wrap.ondragend = () => { wrap.style.opacity = ""; };
@@ -2348,6 +2356,21 @@ function borrarLibroActual() {
   saveQueue();
   saveStore();
   mostrarEnBarra("«" + titulo + "» borrado. Ahora estás en «" + (CUR_BOOK.titulo || "libro") + "».");
+}
+// Borra un libro cualquiera desde la barra lateral, tras confirmar
+function borrarLibroSidebar(b) {
+  const titulo = b.titulo || "libro";
+  if (!window.confirm("¿Estás seguro que quieres eliminar «" + titulo + "»?\n\nSe borran la Biblia, los capítulos, el manuscrito y lo que tenga en cola. No se puede deshacer.")) return;
+  if (JOB_RUNNING && JOB_RUNNING.bookId === b.id) { try { cancelAllActiveOperations(); } catch (e) {} }
+  for (let i = JOB_QUEUE.length - 1; i >= 0; i--) { if (JOB_QUEUE[i].bookId === b.id) { const [j] = JOB_QUEUE.splice(i, 1); try { j.resolve(); } catch (e) {} } }
+  const eraActual = CUR_BOOK && CUR_BOOK.id === b.id;
+  DB_BOOKS.libros = DB_BOOKS.libros.filter(x => x.id !== b.id);
+  purgarTrabajosDeLibrosBorrados();
+  try { localStorage.removeItem("nIA_studio_v5:b:" + b.id); } catch (e) {}
+  if (!DB_BOOKS.libros.length) DB_BOOKS.libros.push(makeBook("Nueva novela", { numCaps: 30 }));
+  if (eraActual) { VIEW_BOOK = null; switchToBook(DB_BOOKS.libros[0]); }
+  saveQueue(); saveStore(); renderSidebar();
+  mostrarEnBarra("«" + titulo + "» eliminado.");
 }
 // Botón «Borrar libro» en la barra superior, junto a «+ Nuevo libro»
 (function () {
