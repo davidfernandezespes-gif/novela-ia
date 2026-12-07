@@ -565,7 +565,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V88</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V89</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -1706,6 +1706,8 @@ async function processJobs() {
   } catch (e) {
     if (!(e && e.name === "AbortError")) { fallo = e || new Error("error"); showBannerError("Error en «" + job.label + "»: " + (fallo.message || fallo)); }
   } finally {
+    // Trabajo que ya fue apartado por ⬆: su cola y JOB_RUNNING están ya recolocados, no tocar nada
+    if (job.zombie) { job.zombie = false; renderBusyBar(); return; }
     JOB_CTX = null;
     const pausadoPorUsuario = !!job.pausedByUser;
     JOB_RUNNING = null; JOB_STARTED_AT = 0; BUSY_DETAIL = "";
@@ -6094,15 +6096,23 @@ function priorizarPendiente(i) {
   x.hold = false; x.autoHold = false;
   JOB_QUEUE.unshift(x);
   PRIORIDAD_JOB = x;
+  QUEUE_PAUSED = false; // ⬆ quiere decir «hazlo ya»: si la cola estaba pausada, se reanuda
   if (JOB_RUNNING && JOB_RUNNING._job) {
-    JOB_RUNNING._job.cederPaso = true;
-    pausarTrabajoActual();
-    mostrarEnBarra("⬆ «" + x.label + "» pasa al principio. Lo que estaba en marcha queda en pausa detrás.");
+    // Aparta el trabajo en marcha ya, sin esperar a que su llamada termine
+    const enMarcha = JOB_RUNNING._job;
+    enMarcha.zombie = true;
+    enMarcha.hold = true;
+    enMarcha.pausedByUser = false;
+    cancelAllActiveOperations();
+    JOB_RUNNING = null; JOB_STARTED_AT = 0; BUSY_DETAIL = "";
+    JOB_QUEUE.splice(Math.min(1, JOB_QUEUE.length), 0, enMarcha);
+    mostrarEnBarra("⬆ «" + x.label + "» empieza ya. Lo que estaba en marcha queda en pausa detrás.");
   } else {
-    mostrarEnBarra("⬆ «" + x.label + "» pasa al principio.");
+    mostrarEnBarra("⬆ «" + x.label + "» empieza ya.");
   }
+  CANCEL_REQUESTED = false;
   saveQueue(); renderBusyBar(); renderPanelCola();
-  if (!JOB_RUNNING) processJobs();
+  processJobs();
 }
 function renderPanelCola() {
   let box = $("#panelCola");
