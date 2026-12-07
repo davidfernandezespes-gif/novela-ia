@@ -1677,6 +1677,12 @@ function jobStatusTxt(id) {
   if (q) t += " · en cola: " + q;
   return t;
 }
+// Tipo de obra que se muestra en la barra lateral (libro, cuento, relatos...)
+const TIPO_OBRA_LABEL = { novela: "Libro", micronovela: "Micronovela", microrrelatos: "Microrrelatos", relatos: "Cuento", infantil: "Cuento infantil", poemario: "Poemario" };
+function tipoObraLabel(b) {
+  const f = b && b.bible && b.bible.formato;
+  return TIPO_OBRA_LABEL[f] || "Sin tipo";
+}
 function renderSidebar() {
   $("#sidebarBookTotal").textContent = String(DB_BOOKS.libros.length);
   const stack = $("#sidebarBookStack");
@@ -1698,7 +1704,7 @@ function renderSidebar() {
     btn.style.borderLeft = `4px solid ${st.color}`;
     btn.innerHTML = `
       <div class="book-card-title">
-        <span class="label">📖 <span>${esc(b.titulo)}</span></span>
+        <span class="label">📖 <span>${esc(b.titulo)}</span> <span style="font-size:.65rem;font-weight:600;padding:1px 6px;border-radius:999px;border:1px solid currentColor;opacity:.85;white-space:nowrap">${esc(tipoObraLabel(b))}</span></span>
         <span style="font-size:.7rem;font-weight:700;padding:1px 6px;border-radius:999px;background:${st.color};color:#fff">${pct}%</span>
       </div>
       <div class="book-card-sub">${written}/${total} caps · ${pct}% · ${words.toLocaleString("es-ES")} pal.${jobStatusTxt(b.id)}</div>
