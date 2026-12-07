@@ -552,7 +552,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V77</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V78</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -566,6 +566,7 @@ textarea { resize: vertical; }
     <button type="button" class="btn" id="btnCancelActiveOp" style="display:none;border-color:var(--danger);color:var(--danger)">⏹ Cancelar</button>
     <span id="topStatus" style="font-size:0.8rem;color:var(--muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
     <button type="button" class="btn" id="btnTokens" title="Tokens usados por día">🔢 Tokens</button>
+    <button type="button" class="btn" id="btnPiloto" title="Cada 10 minutos, si no hay nada en cola, mira lo que falta a cada libro y lo pone a trabajar">🤖 Piloto automático</button>
     <button type="button" class="btn" id="btnEjecutarPendientes" title="Pone todas las tareas pendientes a trabajar, de la más ligera a la más compleja">⚡ Ejecutar pendientes (ligeras primero)</button>
     <button type="button" class="btn" id="btnRegistroIA" title="Registro de cada llamada a la IA: duración, modelo, tokens y errores">📜 Registro IA</button>
     <button type="button" class="btn" id="btnRevisarLibros" title="Revisa todos los libros: te dice cuáles están completos y qué les falta">🔎 Revisar libros</button>
@@ -6911,6 +6912,49 @@ function ejecutarPendientesOrdenadas() {
   mostrarEnBarra("⚡ " + JOB_QUEUE.length + " tarea(s) en cola (" + añadidos + " nuevas desde los avisos), de la más ligera a la más compleja.");
 }
 $("#btnEjecutarPendientes").onclick = ejecutarPendientesOrdenadas;
+// ===== Piloto automático: cada 10 minutos, si la cola está libre, encola lo que le falta a cada libro =====
+const PILOTO_KEY = "nIA_studio_v5:piloto";
+let PILOTO = { on: true };
+try { const g = JSON.parse(localStorage.getItem(PILOTO_KEY) || "null"); if (g && typeof g.on === "boolean") PILOTO = g; } catch (e) {}
+let PILOTO_ESTADO = {};   // por libro: firma del avance y rondas sin avanzar
+function pintarBotonPiloto() {
+  const b = document.getElementById("btnPiloto");
+  if (b) b.textContent = PILOTO.on ? "🤖 Piloto: ACTIVO" : "🤖 Piloto: apagado";
+}
+function firmaAvanceLibro(b) {
+  return JSON.stringify([faltasLibro(b).map(f => f.btn), (b.capitulos || []).filter(c => c && c.texto && c.texto.trim()).length]);
+}
+function pilotoAutomatico() {
+  try {
+    if (!PILOTO.on || QUEUE_PAUSED || JOB_RUNNING) return;
+    purgarTrabajosDeLibrosBorrados();
+    if (JOB_QUEUE.some(j => !j.hold)) return;          // ya hay trabajo esperando: no añadir más
+    let añadidos = 0;
+    const atascados = [];
+    DB_BOOKS.libros.forEach(b => {
+      if (!faltasLibro(b).length) { delete PILOTO_ESTADO[b.id]; return; }
+      const firma = firmaAvanceLibro(b);
+      const e = PILOTO_ESTADO[b.id] || { firma: "", rondas: 0 };
+      e.rondas = (e.firma === firma) ? e.rondas + 1 : 1;
+      e.firma = firma;
+      PILOTO_ESTADO[b.id] = e;
+      if (e.rondas > 3) { atascados.push(b.titulo || "libro"); return; }   // tres rondas sin avance: se para y avisa
+      añadidos += encolarFaltasDeLibro(b);
+    });
+    if (añadidos) { mostrarEnBarra("🤖 Piloto automático: " + añadidos + " tarea(s) añadidas a la cola."); }
+    if (atascados.length) showBannerError("🤖 Piloto automático: sin avances en «" + atascados.join(", ") + "» tras 3 rondas. Revísalo a mano.");
+  } catch (e) {}
+}
+$("#btnPiloto").onclick = () => {
+  PILOTO.on = !PILOTO.on;
+  try { localStorage.setItem(PILOTO_KEY, JSON.stringify(PILOTO)); } catch (e) {}
+  if (PILOTO.on) PILOTO_ESTADO = {};
+  pintarBotonPiloto();
+  mostrarEnBarra(PILOTO.on ? "🤖 Piloto automático activado." : "🤖 Piloto automático apagado.");
+};
+pintarBotonPiloto();
+setInterval(pilotoAutomatico, 10 * 60000);
+setTimeout(pilotoAutomatico, 90000);
 </script>
 <script>
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
