@@ -565,7 +565,7 @@ textarea { resize: vertical; }
 .estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V82</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V83</span> <span id="brandBook" style="font-size:0.72em;opacity:0.9;font-weight:600;margin-left:6px"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -5598,7 +5598,7 @@ function renderMasterPipelineUI() {
     stBox.style.borderColor = "var(--warn-line)";
     stBox.style.background = "var(--warn-bg)";
     stBox.style.color = "var(--danger)";
-    stBox.innerHTML = "<b>Tarea guardada a medias en «" + esc(b.titulo) + "»</b> (etapa: <code>" + esc(job.stage) + "</code>, ronda " + (job.auditRound || 1) + ", cap. " + ((job.capCursor || 0) + 1) + "). Motivo: " + esc(job.lastError || "Interrumpido / sin IA") + ". Se reanudará <b>sola</b> en cuanto vuelva a haber IA (compruebo cada 5 minutos).";
+    stBox.innerHTML = "<b>Tarea guardada a medias en «" + esc(b.titulo) + "»</b> (etapa: <code>" + esc(job.stage) + "</code>, ronda " + (job.auditRound || 1) + ", cap. " + ((job.capCursor || 0) + 1) + "). Motivo: " + esc(job.lastError || "Interrumpido / sin IA") + ". Se reanudará <b>sola</b> en cuanto vuelva a haber IA (compruebo cada 5 minutos, sin límite de intentos).";
     resumeBtn.textContent = "▶ Continuar tarea guardada";
     resumeBtn.classList.add("primary");
   } else if (job.status === "completed") {
@@ -6139,7 +6139,7 @@ function vigilarCola() {
 function libroConCicloPausadoPorFallo() {
   return DB_BOOKS.libros.find(b => {
     const j = b.pipelineJob;
-    return j && j.status === "paused" && !/Cancelado por el usuario/i.test(j.lastError || "") && !RUNNING_JOBS_BY_BOOK[b.id] && (j.intentos || 0) < 6;
+    return j && j.status === "paused" && !/Cancelado por el usuario/i.test(j.lastError || "") && !RUNNING_JOBS_BY_BOOK[b.id];
   }) || null;
 }
 async function reintentoAutomaticoCiclo() {
@@ -6148,11 +6148,7 @@ async function reintentoAutomaticoCiclo() {
     purgarTrabajosDeLibrosBorrados();
     const enEspera = JOB_QUEUE.filter(j => j.autoHold);
     const b = libroConCicloPausadoPorFallo();
-    if (!enEspera.length && !b) {
-      const agotado = DB_BOOKS.libros.find(x => x.pipelineJob && x.pipelineJob.status === "paused" && (x.pipelineJob.intentos || 0) >= 6);
-      if (agotado && !agotado._avisoAgotado) { agotado._avisoAgotado = true; showBannerError("⚠ «" + agotado.titulo + "» ha fallado 6 veces seguidas. Lo dejo parado: revisa la respuesta de la IA y pulsa «Continuar tarea»."); }
-      return;
-    }
+    if (!enEspera.length && !b) return;
     const hora = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
     if ((AI_CFG.provider || "lmstudio") === "lmstudio") {
       const info = await detectLoadedLocalModel(AI_CFG.localUrl);
@@ -6164,7 +6160,7 @@ async function reintentoAutomaticoCiclo() {
     enEspera.forEach(j => { j.hold = false; j.autoHold = false; });
     if (b && !JOB_QUEUE.some(j => j.btnId === "reanudarCicloAuto" && j.bookId === b.id)) {
       mostrarEnBarra(`↻ ${hora}: vuelve a haber IA. Reanudo el ciclo de «${b.titulo}» solo.`);
-      b._avisoAgotado = false;
+
       enqueueJob("Reanudar ciclo · " + b.titulo, () => runUnifiedTotalPipeline(true, b), "reanudarCicloAuto", b.id);
     } else {
       mostrarEnBarra(`↻ ${hora}: vuelve a haber IA. Reanudo ${enEspera.length} tarea(s) en espera.`);
