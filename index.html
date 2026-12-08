@@ -697,7 +697,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V341</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V342</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -5831,26 +5831,34 @@ async function executeSingleAuditPass(targetBook) {
   const resolvedBlock = alreadyResolved.length
     ? "\nFALLOS YA REPARADOS PREVIAMENTE (NO los vuelvas a reportar si ya están corregidos en el texto):\n" + [...new Set(alreadyResolved)].map(r => "- " + r).join("\n") + "\n"
     : "";
-  const promptAudit = editorialPreamble(1) + "\n\nAudita toda la obra usando estas fichas y revisa solo inconsistencias reales de nombres, heridas, objetos, saltos temporales o enlaces entre capítulos. No inventes fallos ni repitas fallos ya corregidos. Devuelve SOLO JSON válido {\"resumen\":\"...\",\"fallos\":[{\"capitulo\":1,\"tipo\":\"Continuidad|Personaje|Objeto|Tiempo|Enlace\",\"problema\":\"...\",\"gravedad\":\"Crítico|Menor|Duda\",\"evidencia\":\"cita literal del texto\",\"correccion\":\"...\",\"hecho_o_hipotesis\":\"HECHO|HIPÓTESIS\"}],\"verificado\":[\"elementos concretos revisados y confirmados\"],\"no_verificable\":[\"datos no verificables en este tramo\"],\"estado\":{\"hechos\":[\"...\"],\"pendientes\":[\"...\"],\"criterios_autor\":[\"...\"]}}:\nCanon: " + (b.canon || "") + "\n" + (notesTxt ? "Notas:\n" + notesTxt + "\n" : "") + resolvedBlock + "\nFICHAS:\n" + fichas.join("\n");
-  let raw = "", obj = null, ultimoErr = null;
-  for (let intento = 1; intento <= 3; intento++) {
-    raw = await runPrompt(promptAudit, "strict", "Eres un auditor de continuidad de novelas. Lees fichas de capítulos y devuelves solo JSON válido en español. No reescribas la novela.");
-    try { obj = parseLooseJsonObject(raw); ultimoErr = null; break; }
-    catch (err) { ultimoErr = err; obj = null; }
+  // Auditoría por bloques de capítulos: cada llamada revisa 8 capítulos a fondo y ve un resumen corto del resto
+  const TAM_BLOQUE = 8;
+  const SISTEMA_AUDIT = "Eres un auditor de continuidad de novelas. Lees fichas de capítulos y devuelves solo JSON válido en español. No reescribas la novela.";
+  const formato = '{"resumen":"...","fallos":[{"capitulo":1,"tipo":"Continuidad|Personaje|Objeto|Tiempo|Enlace","problema":"...","gravedad":"Crítico|Menor|Duda","evidencia":"cita literal del texto","correccion":"...","hecho_o_hipotesis":"HECHO|HIPÓTESIS"}],"verificado":["..."],"no_verificable":["..."],"estado":{"hechos":["..."],"pendientes":["..."],"criterios_autor":["..."]}}';
+  const bloques = [];
+  for (let k = 0; k < fichas.length; k += TAM_BLOQUE) bloques.push(fichas.slice(k, k + TAM_BLOQUE));
+  const fallos = [], resumenes = [], verificados = [];
+  let ultimoEstado = null;
+  for (let bi = 0; bi < bloques.length; bi++) {
+    if (isViewing) setMsAuditStatus("Auditando bloque " + (bi + 1) + "/" + bloques.length + " (" + bloques[bi].length + " capítulos)...", false);
+    const resto = fichas.filter(f => !bloques[bi].includes(f)).map(f => f.slice(0, 120)).join("\n");
+    const promptAudit = editorialPreamble(1) + "\n\nAudita la coherencia de estos capítulos (bloque " + (bi + 1) + " de " + bloques.length + "): nombres, heridas, objetos, saltos temporales y enlaces entre capítulos. Revisa solo inconsistencias reales; no inventes fallos ni repitas fallos ya corregidos. Devuelve SOLO JSON válido " + formato + ":\nCanon: " + (b.canon || "") + "\n" + (notesTxt ? "Notas:\n" + notesTxt + "\n" : "") + resolvedBlock + "\nFICHAS A AUDITAR:\n" + bloques[bi].join("\n") + (resto ? "\n\nRESUMEN CORTO DEL RESTO DE LA OBRA (solo para contrastar, no auditar):\n" + resto : "");
+    let raw = "", obj = null, ultimoErr = null;
+    for (let intento = 1; intento <= 3; intento++) {
+      raw = await runPrompt(promptAudit, "strict", SISTEMA_AUDIT);
+      try { obj = parseLooseJsonObject(raw); ultimoErr = null; break; }
+      catch (err) { ultimoErr = err; obj = null; }
+    }
+    if (ultimoErr) throw new Error("Bloque " + (bi + 1) + ": " + ultimoErr.message + " · respuesta de la IA: " + String(raw || "(vacía)").replace(/\s+/g, " ").slice(0, 220));
+    if (obj) {
+      saveEditorialMemory(obj);
+      if (obj.resumen) resumenes.push(obj.resumen);
+      (Array.isArray(obj.fallos) ? obj.fallos : []).forEach(x => fallos.push({ capitulo: +x.capitulo || 1, tipo: x.tipo || "Continuidad", problema: x.problema || "", resuelto: false }));
+      if (Array.isArray(obj.verificado)) verificados.push(...obj.verificado);
+      if (obj.estado) ultimoEstado = obj.estado;
+    }
   }
-  if (ultimoErr) throw new Error(ultimoErr.message + " · respuesta de la IA: " + String(raw || "(vacía)").replace(/\s+/g, " ").slice(0, 220));
-  saveEditorialMemory(obj);
-  const nextAudit = obj
-    ? {
-        resumen: obj.resumen || "Auditoría de continuidad completada.",
-        fallos: (Array.isArray(obj.fallos) ? obj.fallos : []).map(x => ({
-          capitulo: +x.capitulo || 1,
-          tipo: x.tipo || "Continuidad",
-          problema: x.problema || "",
-          resuelto: false
-        }))
-      }
-    : { resumen: String(raw || "Auditoría completada.").slice(0, 600), fallos: [] };
+  const nextAudit = { resumen: resumenes.join(" ") || "Auditoría de continuidad completada.", fallos, verificado: verificados };
 
   b.auditData = nextAudit;
   if (isViewing) MS_AUDIT_DATA = nextAudit;
