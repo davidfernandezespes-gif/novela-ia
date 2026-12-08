@@ -713,7 +713,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V364</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V365</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -8954,6 +8954,11 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
     const refrescar = () => { if (!CUR_BOOK) return; est.value = (CUR_BOOK.pub && CUR_BOOK.pub.estiloIlustracion) || ESTILO_DEFECTO; pintarPaginas(); };
     document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#btnPublicar, [data-tab='publicar'], #goToPublicarBtn")) setTimeout(refrescar, 200); }, true);
     setTimeout(refrescar, 800);
+    // Solo para cuentos (formato «Cuentos infantiles»): el bloque se muestra u oculta según el libro abierto
+    const esCuento = () => !!(CUR_BOOK && CUR_BOOK.bible && CUR_BOOK.bible.formato === "infantil");
+    const aplicarVisibilidad = () => { bloque.style.display = esCuento() ? "" : "none"; };
+    aplicarVisibilidad();
+    setInterval(() => { aplicarVisibilidad(); }, 1000);
   }
 })();
 </script>
