@@ -697,7 +697,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V331</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V332</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -5296,6 +5296,72 @@ $("#btnGen6Ideas").onclick = async () => {
     : "No se pudo generar ninguna idea. Revisa que LM Studio esté activo y con un modelo cargado.";
 };
 $("#btnPickRefFile").onclick = () => $("#inpRefFile").click();
+// Lectura de texto de .txt, .md, .epub, .docx y .pdf (las librerías se cargan desde cdnjs la primera vez)
+function cargarScriptExterno(url) {
+  return new Promise((res, rej) => {
+    if (document.querySelector('script[data-lib="' + url + '"]')) return res();
+    const sc = document.createElement("script");
+    sc.src = url; sc.dataset.lib = url; sc.onload = res;
+    sc.onerror = () => rej(new Error("No se pudo cargar la librería de lectura. Revisa la conexión."));
+    document.head.appendChild(sc);
+  });
+}
+function limpiarMarcado(h) {
+  return h.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<br\s*\/?>|<\/p>|<\/div>|<\/h\d>|<\/w:p>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#039;|&apos;/g, "'")
+    .replace(/[ \t]+/g, " ");
+}
+async function extraerTexto(f) {
+  const n = f.name.toLowerCase();
+  if (n.endsWith(".txt") || n.endsWith(".md")) return await f.text();
+  if (n.endsWith(".docx") || n.endsWith(".epub")) {
+    await cargarScriptExterno("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js");
+    const zip = await JSZip.loadAsync(await f.arrayBuffer());
+    if (n.endsWith(".docx")) {
+      const xml = await zip.file("word/document.xml").async("string");
+      return limpiarMarcado(xml).replace(/\n\s*\n+/g, "\n\n");
+    }
+    // EPUB: se lee en el orden del libro (content.opf → spine)
+    let rutaOpf = null;
+    const cont = zip.file("META-INF/container.xml");
+    if (cont) { const m = (await cont.async("string")).match(/full-path="([^"]+)"/); if (m) rutaOpf = m[1]; }
+    const base = rutaOpf ? rutaOpf.replace(/[^\/]*$/, "") : "";
+    let archivos = [];
+    if (rutaOpf && zip.file(rutaOpf)) {
+      const opf = await zip.file(rutaOpf).async("string");
+      const manifest = {};
+      opf.replace(/<item\b[^>]*>/g, t => {
+        const id = (t.match(/id="([^"]+)"/) || [])[1], href = (t.match(/href="([^"]+)"/) || [])[1];
+        if (id && href) manifest[id] = href; return t;
+      });
+      opf.replace(/<itemref\b[^>]*idref="([^"]+)"/g, (_, id) => { if (manifest[id]) archivos.push(base + manifest[id]); return ""; });
+    }
+    if (!archivos.length) archivos = Object.keys(zip.files).filter(k => /\.(x?html?)$/i.test(k)).sort();
+    let out = "";
+    for (const a of archivos) {
+      const fz = zip.file(a) || zip.file(decodeURIComponent(a));
+      if (fz) out += limpiarMarcado(await fz.async("string")) + "\n\n";
+    }
+    return out.replace(/\n\s*\n+/g, "\n\n");
+  }
+  if (n.endsWith(".pdf")) {
+    await cargarScriptExterno("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
+    const lib = window.pdfjsLib;
+    lib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const pdf = await lib.getDocument({ data: await f.arrayBuffer() }).promise;
+    let out = "";
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const pg = await pdf.getPage(p);
+      const tc = await pg.getTextContent();
+      out += tc.items.map(it => it.str).join(" ") + "\n\n";
+    }
+    return out;
+  }
+  return await f.text();
+}
 // Analiza el libro entero por fragmentos y guarda una guía de estilo (no copia texto)
 async function analizarEstiloLibro(txt, nombre) {
   const TAM = 6000, MAX_FRAGMENTOS = 14;
@@ -5322,7 +5388,7 @@ $("#inpRefFile").onchange = async e => {
   if (!Array.isArray(CUR_BOOK.refs)) CUR_BOOK.refs = []; const kind = $("#refKindSelect").value || "estilo";
   for (const f of files) {
     if (CUR_BOOK.refs.length >= 4) break;
-    const txt = await f.text().catch(() => "");
+    const txt = await extraerTexto(f).catch(() => "");
     const huella = await analizarEstiloLibro(txt, f.name).catch(() => txt.slice(0, 220));
     CUR_BOOK.refs.push({ id: nid(), nombre: f.name.replace(/\.[^.]+$/, ""), tipo: kind, voz: huella, ficha: huella });
   }
@@ -8210,7 +8276,7 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
   barra.id = "refsBiblioteca";
   barra.className = "row";
   barra.style.cssText = "gap:6px;margin-top:4px;grid-column:1 / -1;grid-row:auto";
-  barra.innerHTML = '<button type="button" class="btn sm" id="btnRefGuardarBib">💾 Guardar en biblioteca</button><button type="button" class="btn sm" id="btnRefAnadirBib">📚 Añadir de biblioteca</button><button type="button" class="btn sm" id="btnRefLoteBib">📂 Subir lote a biblioteca</button><input type="file" id="inpRefLoteBib" multiple accept=".txt,.md" style="display:none"><span id="refsBibInfo" style="font-size:.78rem;color:var(--muted)"></span>';
+  barra.innerHTML = '<button type="button" class="btn sm" id="btnRefGuardarBib">💾 Guardar en biblioteca</button><button type="button" class="btn sm" id="btnRefAnadirBib">📚 Añadir de biblioteca</button><button type="button" class="btn sm" id="btnRefLoteBib">📂 Subir lote a biblioteca</button><input type="file" id="inpRefLoteBib" multiple accept=".txt,.md,.epub,.pdf,.docx" style="display:none"><span id="refsBibInfo" style="font-size:.78rem;color:var(--muted)"></span>';
   bloque.before(barra);
   const pintarInfo = () => { document.getElementById("refsBibInfo").textContent = lib.length ? ("Biblioteca: " + lib.length + " referencia(s)") : "Biblioteca vacía"; };
   pintarInfo();
@@ -8229,7 +8295,7 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
       mostrarEnBarra("Lote " + (i + 1) + " de " + files.length + ": «" + f.name + "»");
-      const txt = await f.text().catch(() => "");
+      const txt = await extraerTexto(f).catch(() => "");
       const huella = await analizarEstiloLibro(txt, f.name).catch(() => txt.slice(0, 220));
       lib.push({ id: nid(), nombre: f.name.replace(/\.[^.]+$/, ""), tipo: "estilo", voz: huella, ficha: huella });
       guardarLib(); pintarInfo();
