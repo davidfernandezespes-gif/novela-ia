@@ -581,11 +581,25 @@ textarea { resize: vertical; }
 <style>@media (max-width:1180px){ .topbar .brand-title{display:none} }
 #bottomRightBooksWidget{display:none !important}
 #sideFooterStatus,.motor-footer-note,.sidebar-bottom .motor-footer-note{display:none !important}
-.estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}</style>
+.estilo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}
+/* Cabecera compacta en 2 filas: texto y botones más pequeños para que quepa todo sin desplazarse */
+.topbar { padding-top: 4px !important; padding-bottom: 4px !important; }
+#topFila1, #topFila2 { font-size: 0.8rem; }
+#topFila1 .brand-title { font-size: 1.2rem !important; }
+#topFila1 .brand-title span { font-size: 0.65em !important; }
+#topFila1 #brandBook { font-size: 0.9rem !important; }
+#topFila1 #bookTitleInput { font-size: 0.95rem !important; padding: 4px 8px !important; }
+#topFila1 #bookTitleInput ~ * , #topFila1 label { font-size: 0.78rem; }
+#topFila1 .btn, #topFila2 .btn { padding: 3px 7px !important; font-size: 0.76rem !important; white-space: nowrap; }
+#topFila2 .top-tabs button { font-size: 0.82rem; padding: 3px 7px; }
+#topMotorBox { font-size: 0.72rem; gap: 6px !important; }
+#topMotorBox .btn, #topMotorBox button { padding: 3px 7px !important; font-size: 0.74rem !important; }
+#topFila1 #btnSuggestTitle { white-space: nowrap; }
+</style>
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V289</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V290</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">1 · Idea</button>
     <button data-tab="biblia">2 · Biblia</button>
