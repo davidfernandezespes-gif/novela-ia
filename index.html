@@ -713,7 +713,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V361</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V362</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -5938,9 +5938,16 @@ async function executeSingleAuditPass(targetBook) {
   const formato = '{"resumen":"...","fallos":[{"capitulo":1,"tipo":"Continuidad|Personaje|Objeto|Tiempo|Enlace","problema":"...","gravedad":"Crítico|Menor|Duda","evidencia":"cita literal del texto","correccion":"...","hecho_o_hipotesis":"HECHO|HIPÓTESIS"}],"verificado":["..."],"no_verificable":["..."],"estado":{"hechos":["..."],"pendientes":["..."],"criterios_autor":["..."]}}';
   const bloques = [];
   for (let k = 0; k < fichas.length; k += TAM_BLOQUE) bloques.push(fichas.slice(k, k + TAM_BLOQUE));
-  const fallos = [], resumenes = [], verificados = [];
+  // V362: progreso guardado tras cada bloque; si se corta, al volver a pulsar sigue desde el mismo bloque
+  const prog = b.auditProgreso;
+  let desde = 0;
+  let fallos = [], resumenes = [], verificados = [];
+  if (prog && prog.totalBloques === bloques.length && prog.hecho > 0 && prog.hecho < bloques.length) {
+    desde = prog.hecho; fallos = prog.fallos || []; resumenes = prog.resumenes || []; verificados = prog.verificados || [];
+    if (isViewing) setMsAuditStatus("Continúo la auditoría desde el bloque " + (desde + 1) + "/" + bloques.length + " (lo anterior ya está guardado).", false);
+  }
   let ultimoEstado = null;
-  for (let bi = 0; bi < bloques.length; bi++) {
+  for (let bi = desde; bi < bloques.length; bi++) {
     if (isViewing) setMsAuditStatus("Auditando bloque " + (bi + 1) + "/" + bloques.length + " (" + bloques[bi].length + " capítulos)...", false);
     const resto = fichas.filter(f => !bloques[bi].includes(f)).map(f => f.slice(0, 120)).join("\n");
     const promptAudit = editorialPreamble(1) + "\n\nAudita la coherencia de estos capítulos (bloque " + (bi + 1) + " de " + bloques.length + "): nombres, heridas, objetos, saltos temporales y enlaces entre capítulos. Revisa solo inconsistencias reales; no inventes fallos ni repitas fallos ya corregidos. Devuelve SOLO JSON válido " + formato + ":\nCanon: " + (b.canon || "") + "\n" + (notesTxt ? "Notas:\n" + notesTxt + "\n" : "") + resolvedBlock + "\nFICHAS A AUDITAR:\n" + bloques[bi].join("\n") + (resto ? "\n\nRESUMEN CORTO DEL RESTO DE LA OBRA (solo para contrastar, no auditar):\n" + resto : "");
@@ -5958,7 +5965,10 @@ async function executeSingleAuditPass(targetBook) {
       if (Array.isArray(obj.verificado)) verificados.push(...obj.verificado);
       if (obj.estado) ultimoEstado = obj.estado;
     }
+    b.auditProgreso = { totalBloques: bloques.length, hecho: bi + 1, fallos, resumenes, verificados };
+    saveSpecificBook(b, true);
   }
+  delete b.auditProgreso;
   const nextAudit = { resumen: resumenes.join(" ") || "Auditoría de continuidad completada.", fallos, verificado: verificados };
 
   b.auditData = nextAudit;
