@@ -601,7 +601,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V298</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V299</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -7991,6 +7991,12 @@ $("#inpIdeasImg").onchange = async e => {
   if (zoom) fila2m.prepend(zoom);
   // Línea 1 (IA): pestañas, modelo, Tokens y Registro IA a la izquierda del bloque del motor
   if (motor && ts) fila2m.insertBefore(ts, motor);
+  // Tokens y Registro IA suben a la línea de la IA, junto al zoom y al motor
+  const tokBtn2 = document.getElementById("btnTokens"), regBtn2 = document.getElementById("btnRegistroIA");
+  if (motor) {
+    if (tokBtn2) fila2m.insertBefore(tokBtn2, motor);
+    if (regBtn2) fila2m.insertBefore(regBtn2, motor);
+  }
   // Línea 3 (acciones): pestañas delante de Tokens, Piloto, Ejecutar pendientes y Registro IA
   if (tabs) fila2.insertBefore(tabs, fila2.firstChild);
   // Línea 2 (app y libro): a la derecha de Guardar, Borrar libro y Nuevo libro
