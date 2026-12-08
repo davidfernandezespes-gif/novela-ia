@@ -603,6 +603,19 @@ textarea { resize: vertical; }
 #tab-ideas #ideasSecNav { display: none !important; }
 #siguientePasoBar { display: none !important; }
 #busyLog { display: none !important; }
+/* Cada apartado tiene su tonalidad: fondo, pestaña activa y paso activo */
+.main-content { transition: background-color .2s; }
+body:has(#tab-ideas.page-tab.active) { --tab-bg: #fef3c7; --tab-c: #d97706; }
+body:has(#tab-biblia.page-tab.active) { --tab-bg: #dbeafe; --tab-c: #2563eb; }
+body:has(#tab-capitulos.page-tab.active) { --tab-bg: #dcfce7; --tab-c: #16a34a; }
+body:has(#tab-manuscrito.page-tab.active) { --tab-bg: #ede9fe; --tab-c: #7c3aed; }
+body:has(#tab-publicar.page-tab.active) { --tab-bg: #ffe4e6; --tab-c: #e11d48; }
+body:has(#tab-lector.page-tab.active) { --tab-bg: #ccfbf1; --tab-c: #0d9488; }
+body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
+.main-content { background: var(--tab-bg, #fef3c7); }
+#topFila2 .top-tabs button.active { background: var(--tab-c, #d97706) !important; border-color: var(--tab-c, #d97706) !important; color: #fff !important; }
+#ideasSecNav .btn.primary, .tab-sec-nav .btn.primary { background: var(--tab-c, #d97706) !important; border-color: var(--tab-c, #d97706) !important; color: #fff !important; }
+
 /* Bloque 01 más compacto: menos altura, la misma anchura */
 #tab-ideas > .card.idea-01 { padding: 8px 12px !important; }
 #tab-ideas > .card.idea-01 h2 { font-size: 1.05rem; margin: 0 0 2px; }
@@ -629,7 +642,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V313</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V314</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
