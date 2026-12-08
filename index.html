@@ -713,7 +713,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V365</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V366</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -846,6 +846,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
                 <option value="relatos">Relatos cortos (700–1200 pal.)</option>
                 <option value="infantil">Cuentos infantiles (350–650 pal.)</option>
                 <option value="poemario">Poemario (80–220 pal.)</option>
+                <option value="comic">Cómic (guion por páginas y viñetas)</option>
               </select>
             </div><div id="ideasPublicoBox" style="display:none;grid-column:1/-1"><div class="estilo-grid"><div><label for="ideasEdadSel">Edad del público</label><select id="ideasEdadSel"><option value="">Sin indicar</option><option value="3">3-4 años</option><option value="5">5-6 años</option><option value="7">7-9 años</option></select></div><div><label for="ideasObjSel">Objetivo educativo</label><select id="ideasObjSel"><option value="">Sin indicar</option><option value="empatia">Empatía: ponerse en el lugar del otro</option><option value="carino">Cariño y afecto cotidiano</option><option value="conducta">Cambiar una conducta concreta</option><option value="socioemocional">Emociones: reconocerlas, nombrarlas y regularlas</option><option value="comunicativo">Lenguaje: vocabulario, escucha y expresión oral</option><option value="valores">Convivencia: compartir, esperar turno y reparar</option><option value="cognitivo">Pensamiento: causa y efecto, y buscar otra salida</option><option value="vinculo">Seguridad y confianza en los adultos</option></select></div><div><label for="ideasObjTxt">Conducta o valor concreto (opcional)</label><input id="ideasObjTxt" placeholder="Ej.: compartir, pedir perdón, esperar el turno"></div></div></div>
             <div>
@@ -984,7 +985,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
             <textarea id="bibleBraindumpTa" rows="5"></textarea>
           </div>
           <div class="estilo-grid" style="margin-top:12px">
-            <div><label for="bibleFormatSel">Formato</label><select id="bibleFormatSel"><option value="novela">Novela</option><option value="micronovela">Micronovela</option><option value="microrrelatos">Microrrelatos</option><option value="relatos">Relatos cortos</option><option value="infantil">Cuentos infantiles</option><option value="poemario">Poemario</option></select></div><div id="biblePublicoBox" style="display:none;grid-column:1/-1"><div class="estilo-grid"><div><label for="bibleEdadSel">Edad del público</label><select id="bibleEdadSel"><option value="">Sin indicar</option><option value="3">3-4 años</option><option value="5">5-6 años</option><option value="7">7-9 años</option></select></div><div><label for="bibleObjSel">Objetivo educativo</label><select id="bibleObjSel"><option value="">Sin indicar</option><option value="empatia">Empatía: ponerse en el lugar del otro</option><option value="carino">Cariño y afecto cotidiano</option><option value="conducta">Cambiar una conducta concreta</option><option value="socioemocional">Emociones: reconocerlas, nombrarlas y regularlas</option><option value="comunicativo">Lenguaje: vocabulario, escucha y expresión oral</option><option value="valores">Convivencia: compartir, esperar turno y reparar</option><option value="cognitivo">Pensamiento: causa y efecto, y buscar otra salida</option><option value="vinculo">Seguridad y confianza en los adultos</option></select></div><div><label for="bibleObjTxt">Conducta o valor concreto (opcional)</label><input id="bibleObjTxt" placeholder="Ej.: compartir, pedir perdón, esperar el turno"></div></div></div>
+            <div><label for="bibleFormatSel">Formato</label><select id="bibleFormatSel"><option value="novela">Novela</option><option value="micronovela">Micronovela</option><option value="microrrelatos">Microrrelatos</option><option value="relatos">Relatos cortos</option><option value="infantil">Cuentos infantiles</option><option value="poemario">Poemario</option><option value="comic">Cómic</option></select></div><div id="biblePublicoBox" style="display:none;grid-column:1/-1"><div class="estilo-grid"><div><label for="bibleEdadSel">Edad del público</label><select id="bibleEdadSel"><option value="">Sin indicar</option><option value="3">3-4 años</option><option value="5">5-6 años</option><option value="7">7-9 años</option></select></div><div><label for="bibleObjSel">Objetivo educativo</label><select id="bibleObjSel"><option value="">Sin indicar</option><option value="empatia">Empatía: ponerse en el lugar del otro</option><option value="carino">Cariño y afecto cotidiano</option><option value="conducta">Cambiar una conducta concreta</option><option value="socioemocional">Emociones: reconocerlas, nombrarlas y regularlas</option><option value="comunicativo">Lenguaje: vocabulario, escucha y expresión oral</option><option value="valores">Convivencia: compartir, esperar turno y reparar</option><option value="cognitivo">Pensamiento: causa y efecto, y buscar otra salida</option><option value="vinculo">Seguridad y confianza en los adultos</option></select></div><div><label for="bibleObjTxt">Conducta o valor concreto (opcional)</label><input id="bibleObjTxt" placeholder="Ej.: compartir, pedir perdón, esperar el turno"></div></div></div>
             <div><label for="bibleIntensitySel">Intensidad</label><select id="bibleIntensitySel"><option value="sutil">Sutil: tensión y gestos</option><option value="moderada">Moderada: cercanía con elipsis</option><option value="apasionada">Apasionada: intensa con elipsis</option><option value="picante">Picante: sensual insinuado</option><option value="explicita">Explícita: sexo detallado (adultos)</option></select></div>
             <div><label for="biblePovSel">Punto de vista</label><select id="biblePovSel"><option value="tercera limitada">Tercera persona limitada</option><option value="primera">Primera persona</option><option value="tercera omnisciente">Tercera persona omnisciente</option></select></div>
             <div><label for="bibleTenseSel">Tiempo verbal</label><select id="bibleTenseSel"><option value="pasado">Pasado</option><option value="presente">Presente</option></select></div>
@@ -1647,7 +1648,7 @@ function bookProgressPct(b) {
 }
 
 // Color de un libro terminado, según su formato
-const COLOR_FIN_FORMATO = { novela: [25, 163, 74], micronovela: [13, 148, 136], microrrelatos: [124, 58, 237], relatos: [37, 99, 235], infantil: [14, 165, 233], poemario: [219, 39, 119] };
+const COLOR_FIN_FORMATO = { comic: [234, 88, 12], novela: [25, 163, 74], micronovela: [13, 148, 136], microrrelatos: [124, 58, 237], relatos: [37, 99, 235], infantil: [14, 165, 233], poemario: [219, 39, 119] };
 function progressScaleStyle(pct, isActive, fin = [25, 163, 74]) {
   // 0% -> rojo (#dc3545), 50% -> ámbar (#eab308), 100% -> color del formato (verde para novelas, azul para cuentos…)
   const t = Math.max(0, Math.min(100, Number(pct) || 0)) / 100;
@@ -1921,7 +1922,7 @@ function jobStatusTxt(id) {
   return t;
 }
 // Tipo de obra que se muestra en la barra lateral (libro, cuento, relatos...)
-const TIPO_OBRA_LABEL = { novela: "Libro", micronovela: "Micronovela", microrrelatos: "Microrrelatos", relatos: "Cuento", infantil: "Cuento infantil", poemario: "Poemario" };
+const TIPO_OBRA_LABEL = { comic: "Cómic", novela: "Libro", micronovela: "Micronovela", microrrelatos: "Microrrelatos", relatos: "Cuento", infantil: "Cuento infantil", poemario: "Poemario" };
 function tipoObraLabel(b) {
   const f = b && b.bible && b.bible.formato;
   return TIPO_OBRA_LABEL[f] || "Sin tipo";
@@ -2132,6 +2133,7 @@ function buildBookStyleDirective(book) {
 
 // ===== Prompts maestros (escritura, planificación e ideas) =====
 const FORMAT_RULES = {
+  comic: "Guion de cómic por páginas (300–600 palabras por capítulo): cada página tiene 3 a 5 viñetas con acción visual clara, diálogos breves y cajas de narrador. Describe la imagen de cada viñeta y el texto que va dentro. Ritmo de viñetas, no de prosa.",
   novela: "Novela por capítulo (1600–2200 palabras): estructura abierta y polifónica, escenas completas con respiración narrativa, trama principal con subtramas latentes, personajes redondos con contradicciones y un gancho al final.",
   micronovela: "Micronovela por capítulo (800–1200 palabras): tensión de cuento con arco de novela, un único conflicto central por entrega, sin subtramas dispersas, psicología profunda y ritmo contenido.",
   microrrelatos: "Microrrelato (140–320 palabras): la elipsis es el motor; omite el contexto previo y posterior; muestra solo el instante del giro; título activo; cierre súbito, irónico o perturbador en la última línea.",
@@ -2495,6 +2497,8 @@ const CAPS_RECOMENDADOS = {
     "Cada pieza es un cuento distinto. Una antología suele rondar las 40.000 a 60.000 palabras, con cuentos de 3.000 a 5.000 cada uno. El número de palabras manda sobre el número de divisiones."],
   infantil: [8, "6 a 10", "Capítulos / piezas",
     "Si es un álbum ilustrado para primeros lectores (32 o 40 páginas, una sola historia), usa 1 pieza: no lleva capítulos. Si es una recopilación de cuentos para antes de dormir, 6 a 10 relatos. El número de palabras manda sobre el número de divisiones."],
+  comic: [12, "8 a 16", "Capítulos / páginas",
+    "Un cómic se escribe como guion: cada capítulo es un conjunto de páginas de 3 a 5 viñetas. El número de páginas manda sobre el número de capítulos."],
   poemario: [55, "45 a 70", "Capítulos / piezas",
     "Son poemas, no capítulos; a veces se agrupan en tres o cuatro partes temáticas. Una colección suele reunir entre 45 y 70 poemas. El número de palabras manda sobre el número de divisiones."]
 };
@@ -4853,7 +4857,7 @@ ${lista}`, "quick").catch(() => "");
   if (r) { const limpio = quitarRecuentoPal(r); $("#pubIndexTa").value = limpio; CUR_BOOK.pub.indice = limpio; saveStore(); }
 };
 $("#btnCopyIndexTxt").onclick = () => navigator.clipboard?.writeText($("#pubIndexTa").value).catch(() => {});
-const LONG_SINOPSIS = { novela: "entre 100 y 150 palabras", micronovela: "entre 80 y 110 palabras", relatos: "entre 50 y 80 palabras", infantil: "entre 40 y 70 palabras", microrrelatos: "entre 25 y 45 palabras", poemario: "entre 40 y 70 palabras" };
+const LONG_SINOPSIS = { comic: "entre 40 y 70 palabras", novela: "entre 100 y 150 palabras", micronovela: "entre 80 y 110 palabras", relatos: "entre 50 y 80 palabras", infantil: "entre 40 y 70 palabras", microrrelatos: "entre 25 y 45 palabras", poemario: "entre 40 y 70 palabras" };
 $("#btnGenHook4").onclick = async () => { const focus = $("#pubHookFocusInp").value.trim(); const largo = LONG_SINOPSIS[(CUR_BOOK.bible && CUR_BOOK.bible.formato) || "novela"] || LONG_SINOPSIS.novela; const r = await runPrompt(`Escribe la sinopsis comercial de "${CUR_BOOK.titulo}" para contraportada: ${largo}, en prosa continua y tercera persona. Presenta al protagonista, el conflicto central y lo que está en juego, con el tono de la novela. No reveles el final ni uses lista. Base: ${CUR_BOOK.bible.sinopsis || ""}. ${focus ? "Enfoque: " + focus : ""}`, "default").catch(() => ""); if (r) { $("#pubHookTa").value = r; CUR_BOOK.pub.gancho = r; saveStore(); } };
 $("#btnCopyHook4").onclick = () => navigator.clipboard?.writeText($("#pubHookTa").value).catch(() => {});
 $("#btnUploadCoverImg").onclick = () => $("#inpCoverFile").click();
@@ -6971,7 +6975,7 @@ $("#btnGenChaptersOutline").onclick = async () => {
 // Criterio único de capítulo terminado: al menos 200 palabras y cierre de frase
 // Mínimo de palabras por capítulo: el 60 % de la longitud media de los capítulos ya escritos del libro (400 si aún no hay ninguno)
 // Rangos de palabras por capítulo según el formato del libro (mismos que aparecen en el desplegable)
-const RANGO_FORMATO = { novela: [1600, 2200], micronovela: [800, 1200], microrrelatos: [140, 320], relatos: [700, 1200], infantil: [350, 650], poemario: [80, 220] };
+const RANGO_FORMATO = { comic: [300, 600], novela: [1600, 2200], micronovela: [800, 1200], microrrelatos: [140, 320], relatos: [700, 1200], infantil: [350, 650], poemario: [80, 220] };
 function umbralPalabras(book) {
   const r = RANGO_FORMATO[book && book.bible && book.bible.formato];
   if (r) return r[0]; // un capítulo es completo si llega al mínimo de su formato
@@ -8959,6 +8963,134 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
     const aplicarVisibilidad = () => { bloque.style.display = esCuento() ? "" : "none"; };
     aplicarVisibilidad();
     setInterval(() => { aplicarVisibilidad(); }, 1000);
+  }
+})();
+</script>
+<script>
+// V366: cómic completo: guion por páginas y viñetas, con varios estilos y un prompt por viñeta
+(function () {
+  const ESTILOS = {
+    manga: "manga en blanco y negro con tramas de tinta, líneas de velocidad y expresiones marcadas",
+    americano: "cómic americano de superhéroes, color saturado, sombras fuertes, encuadres dinámicos",
+    franco: "cómic franco-belga clásico de línea clara, colores planos y uniformes, fondos detallados",
+    europeo: "cómic europeo realista, pintura digital con luces suaves y anatomía cuidada",
+    caricatura: "caricatura cómica, cabezas grandes, trazo grueso y colores vivos",
+    acuarela: "cómic ilustrado en acuarela, trazo suave y colores pastel"
+  };
+  const VINETAS_POR_PAGINA = 4;
+
+  function divisionEnViñetas(texto) {
+    const frases = String(texto || "").replace(/\r/g, "").split(/\n+/).flatMap(l => l.trim().split(/(?<=[.!?…»"])\s+/)).map(x => x.trim()).filter(Boolean);
+    const vinetas = [];
+    let cur = [], n = 0;
+    frases.forEach(f => { cur.push(f); n += f.split(/\s+/).length; if (n >= 25) { vinetas.push(cur.join(" ")); cur = []; n = 0; } });
+    if (cur.length) vinetas.push(cur.join(" "));
+    const paginas = [];
+    for (let i = 0; i < vinetas.length; i += VINETAS_POR_PAGINA) paginas.push(vinetas.slice(i, i + VINETAS_POR_PAGINA));
+    return paginas;
+  }
+  function personajesTxt(book) {
+    return ((book.bible && book.bible.personajes) || []).filter(p => p && p.nombre).map(p => "- " + p.nombre + (p.descripcion ? ": " + p.descripcion : "")).join("\n");
+  }
+  async function guionPagina(book, estilo, vinetas, numPagina) {
+    const sistema = "Eres guionista y director de arte de cómic. Devuelves solo JSON válido en español, sin comentarios.";
+    const user = "Escribe la página " + numPagina + " del cómic en " + vinetas.length + " viñetas, a partir de este texto.\n" +
+      "ESTILO FIJO (repítelo tal cual en cada imagen): " + estilo + ". Sin texto escrito dentro de la imagen.\n" +
+      (personajesTxt(book) ? "PERSONAJES (mismo aspecto siempre):\n" + personajesTxt(book) + "\n" : "") +
+      "TEXTO:\n" + vinetas.map((v, k) => (k + 1) + ". " + v).join("\n") + "\n" +
+      "Devuelve JSON {\"viñetas\":[{\"imagen\":\"prompt de la viñeta\",\"dialogo\":\"globo de diálogo o vacío\",\"narrador\":\"caja de narrador o vacío\"}]} con " + vinetas.length + " viñetas.";
+    const raw = await runPrompt(user, "quick", sistema).catch(() => "");
+    try {
+      const s = raw.indexOf("{"), e = raw.lastIndexOf("}");
+      const obj = JSON.parse(raw.slice(s, e + 1));
+      return Array.isArray(obj.viñetas) ? obj.viñetas : [];
+    } catch (err) { return []; }
+  }
+
+  async function generarComic() {
+    if (!CUR_BOOK) return;
+    const btn = document.getElementById("btnComicPaginas");
+    const estilo = ESTILOS[(CUR_BOOK.pub && CUR_BOOK.pub.estiloComic) || "manga"];
+    const caps = (CUR_BOOK.capitulos || []).filter(c => c && c.texto && c.texto.trim());
+    if (!caps.length) { mostrarEnBarra("No hay capítulos escritos para convertir en cómic."); return; }
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ Creando cómic…"; }
+    const paginas = [];
+    try {
+      let num = 0;
+      for (let ci = 0; ci < CUR_BOOK.capitulos.length; ci++) {
+        const c = CUR_BOOK.capitulos[ci];
+        if (!c || !c.texto || !c.texto.trim()) continue;
+        for (const vinetas of divisionEnViñetas(c.texto)) {
+          num++;
+          mostrarEnBarra("Página " + num + " del cómic…");
+          const v = await guionPagina(CUR_BOOK, estilo, vinetas, num);
+          paginas.push({ pagina: num, capitulo: ci + 1, titulo: c.titulo || ("Capítulo " + (ci + 1)), estilo, vinetas: v.length ? v : vinetas.map(t => ({ imagen: "", dialogo: t, narrador: "" })) });
+        }
+      }
+      CUR_BOOK.comic = paginas;
+      saveStore(); pintarComic();
+      mostrarEnBarra("Cómic listo: " + paginas.length + " páginas.");
+    } catch (e) {
+      mostrarEnBarra("No pude crear el cómic: " + (e && e.message ? e.message : e));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "🦸 Crear cómic por páginas"; }
+    }
+  }
+  function pintarComic() {
+    const caja = document.getElementById("cajaComic");
+    if (!caja) return;
+    const pags = (CUR_BOOK && CUR_BOOK.comic) || [];
+    if (!pags.length) { caja.innerHTML = '<div class="muted" style="font-size:.84rem">Todavía no hay cómic. Elige un estilo y pulsa «Crear cómic por páginas».</div>'; return; }
+    caja.innerHTML = "";
+    pags.forEach(p => {
+      const d = document.createElement("div");
+      d.style.cssText = "border:1px solid #e5e7eb;border-radius:8px;padding:8px 10px;margin:6px 0;background:#fff;font-size:.84rem";
+      d.innerHTML = '<div style="font-weight:600">Página ' + p.pagina + ' · ' + String(p.titulo).replace(/</g, "&lt;") + '</div>';
+      (p.vinetas || []).forEach((v, k) => {
+        const f = document.createElement("div");
+        f.style.cssText = "margin:6px 0 0 8px;padding-left:8px;border-left:3px solid #fb923c";
+        f.innerHTML = '<div style="color:#9a3412">Viñeta ' + (k + 1) + ' 🎨 ' + String(v.imagen || "").replace(/</g, "&lt;") + '</div>' +
+          (v.narrador ? '<div>📦 ' + String(v.narrador).replace(/</g, "&lt;") + '</div>' : "") +
+          (v.dialogo ? '<div>💬 ' + String(v.dialogo).replace(/</g, "&lt;") + '</div>' : "");
+        d.appendChild(f);
+      });
+      caja.appendChild(d);
+    });
+  }
+  function exportarComic() {
+    const pags = (CUR_BOOK && CUR_BOOK.comic) || [];
+    if (!pags.length) { mostrarEnBarra("Primero crea el cómic."); return; }
+    const blob = new Blob([JSON.stringify({ libro: CUR_BOOK.titulo, paginas: pags }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = (CUR_BOOK.titulo || "comic") + "-comic.json"; a.click();
+  }
+
+  const ref = document.getElementById("btnPaginasCuento") || document.getElementById("btnVistaLectura");
+  if (ref && !document.getElementById("bloqueComic")) {
+    const bloque = document.createElement("div");
+    bloque.id = "bloqueComic";
+    bloque.style.cssText = "margin-top:12px;padding-top:10px;border-top:1px solid var(--line,#e5e7eb)";
+    const opts = Object.keys(ESTILOS).map(k => '<option value="' + k + '">' + ({ manga: "Manga blanco y negro", americano: "Americano de superhéroes", franco: "Franco-belga (línea clara)", europeo: "Europeo realista", caricatura: "Caricatura cómica", acuarela: "Acuarela ilustrada" })[k] + '</option>').join("");
+    bloque.innerHTML =
+      '<strong style="font-size:.92rem">Cómic completo</strong>' +
+      '<div class="muted" style="font-size:.8rem;margin:4px 0 8px">Convierte cada capítulo en páginas de 4 viñetas, con el guion, el globo de diálogo y la caja de narrador, y un prompt de imagen por viñeta en el estilo que elijas.</div>' +
+      '<label style="font-size:.84rem">Estilo del cómic</label> <select id="estiloComicSel">' + opts + '</select>' +
+      '<div class="row" style="gap:8px;margin-top:6px">' +
+      '<button type="button" class="btn sm primary" id="btnComicPaginas">🦸 Crear cómic por páginas</button>' +
+      '<button type="button" class="btn sm" id="btnExportComic">⬇ Descargar cómic (.json)</button></div>' +
+      '<div id="cajaComic" style="margin-top:8px"></div>';
+    ref.parentElement.parentElement.insertBefore(bloque, ref.parentElement.nextSibling);
+    document.getElementById("btnComicPaginas").onclick = generarComic;
+    document.getElementById("btnExportComic").onclick = exportarComic;
+    const sel = document.getElementById("estiloComicSel");
+    sel.addEventListener("change", () => { if (CUR_BOOK) { CUR_BOOK.pub = CUR_BOOK.pub || {}; CUR_BOOK.pub.estiloComic = sel.value; saveStore(); } });
+    const aplicar = () => {
+      if (!CUR_BOOK) return;
+      bloque.style.display = (CUR_BOOK.bible && CUR_BOOK.bible.formato === "comic") ? "" : "none";
+      sel.value = (CUR_BOOK.pub && CUR_BOOK.pub.estiloComic) || "manga";
+      pintarComic();
+    };
+    setInterval(aplicar, 1000);
+    setTimeout(aplicar, 800);
   }
 })();
 </script>
