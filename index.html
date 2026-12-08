@@ -579,7 +579,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V271</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V272</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">1 · Idea</button>
     <button data-tab="biblia">2 · Biblia</button>
@@ -3265,7 +3265,7 @@ $("#btnNewBookTop").onclick = () => {
   renderAll();
 };
 $("#bookTitleInput").oninput = e => { CUR_BOOK.titulo = e.target.value; saveStore(); };
-$("#goToBibliaBtn").onclick = () => switchPage("biblia");
+{ const gb = document.getElementById("goToBibliaBtn"); if (gb) gb.onclick = () => switchPage("biblia"); }
 $("#goToChaptersBtn").onclick = () => switchPage("capitulos");
 $("#goToManuscritoBtn").onclick = () => switchPage("manuscrito");
 $("#goToPublicarBtn").onclick = () => switchPage("publicar");
