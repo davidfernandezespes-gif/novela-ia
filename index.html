@@ -573,7 +573,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V263</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V264</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">1 · Idea</button>
     <button data-tab="biblia">2 · Biblia</button>
@@ -7535,6 +7535,39 @@ async function comprobarVersionNueva() {
 }
 setTimeout(comprobarVersionNueva, 60000);
 setInterval(comprobarVersionNueva, 60000);
+// Pasos de cada pestaña: en un desplegable, y se pueden ocultar para ganar espacio
+(function () {
+  document.querySelectorAll("#ideasSecNav, .tab-sec-nav").forEach(nav => {
+    const botones = [...nav.querySelectorAll("button")];
+    if (!botones.length || nav.dataset.desplegable) return;
+    nav.dataset.desplegable = "1";
+    nav.style.display = "flex";
+    nav.style.alignItems = "center";
+    nav.style.flexWrap = "nowrap";
+    const sel = document.createElement("select");
+    sel.style.cssText = "flex:1;min-width:0;font-weight:600;padding:7px 10px;border-radius:8px";
+    botones.forEach((b, i) => { const o = document.createElement("option"); o.value = i; o.textContent = b.textContent; sel.appendChild(o); });
+    const sync = () => { const idx = botones.findIndex(b => b.classList.contains("primary")); if (idx >= 0) sel.value = idx; };
+    sel.onchange = () => { botones[+sel.value].click(); };
+    botones.forEach(b => b.addEventListener("click", () => setTimeout(sync, 0)));
+    botones.forEach(b => { b.style.display = "none"; });
+    const ocultar = document.createElement("button");
+    ocultar.type = "button";
+    ocultar.className = "btn sm";
+    ocultar.textContent = "▴ Ocultar";
+    const mostrarBtn = document.createElement("button");
+    mostrarBtn.type = "button";
+    mostrarBtn.className = "btn sm";
+    mostrarBtn.textContent = "▾ Pasos";
+    mostrarBtn.style.display = "none";
+    let oculto = false;
+    const aplicar = () => { sel.style.display = oculto ? "none" : ""; ocultar.style.display = oculto ? "none" : ""; mostrarBtn.style.display = oculto ? "" : "none"; };
+    ocultar.onclick = () => { oculto = true; aplicar(); };
+    mostrarBtn.onclick = () => { oculto = false; aplicar(); };
+    nav.appendChild(sel); nav.appendChild(ocultar); nav.appendChild(mostrarBtn);
+    sync(); aplicar();
+  });
+})();
 // Tamaño de la pantalla: botones A− y A+ en la cabecera (se recuerda en este navegador)
 (function () {
   const KEY = "nIA_studio_v5:zoom";
