@@ -155,9 +155,13 @@ button, input, select, textarea {
 /* Main workspace */
 .workspace {
   display: grid;
-  grid-template-columns: 244px 1fr;
+  grid-template-columns: 1fr;
   min-height: calc(100vh - 54px);
 }
+/* La lista de libros es un desplegable: no ocupa sitio en la pantalla hasta que se abre */
+.sidebar { display: none !important; }
+body.libros-abiertos .sidebar { display: flex !important; position: fixed !important; top: 0 !important; left: 0; height: 100vh !important; width: 320px; z-index: 80; box-shadow: 0 0 30px rgba(15,23,42,.3); background: var(--surface); }
+#schedBar { display: none !important; }
 @media (max-width: 900px) {
   .workspace { grid-template-columns: 1fr; }
   .sidebar { display: none; }
@@ -575,7 +579,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V269</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V270</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">1 · Idea</button>
     <button data-tab="biblia">2 · Biblia</button>
@@ -7607,6 +7611,32 @@ setInterval(comprobarVersionNueva, 60000);
 (function () {
   const b = document.getElementById("btnBibliaHacerEscaleta");
   if (b) b.onclick = () => { const orig = document.getElementById("btnGenChaptersOutline"); if (orig) orig.click(); };
+})();
+// Botón «📚 Libros» en la cabecera: abre y cierra la lista de libros como desplegable
+(function () {
+  const bar = document.querySelector(".topbar");
+  if (!bar) return;
+  const b = document.createElement("button");
+  b.type = "button";
+  b.id = "btnLibrosDesplegable";
+  b.className = "btn sm";
+  b.style.cssText = "flex-shrink:0;font-weight:700";
+  const pintar = () => { b.textContent = "📚 Libros ▾"; };
+  b.onclick = () => { document.body.classList.toggle("libros-abiertos"); };
+  bar.insertBefore(b, bar.firstChild);
+  pintar();
+  // Botón de cerrar dentro del desplegable
+  const cab = document.querySelector(".sidebar");
+  if (cab && !document.getElementById("btnCerrarLibros")) {
+    const x = document.createElement("button");
+    x.type = "button";
+    x.id = "btnCerrarLibros";
+    x.className = "btn sm";
+    x.textContent = "✕ Cerrar lista";
+    x.style.cssText = "margin:8px;align-self:flex-end";
+    x.onclick = () => document.body.classList.remove("libros-abiertos");
+    cab.insertBefore(x, cab.firstChild);
+  }
 })();
 // Tamaño de la pantalla: botones A− y A+ en la cabecera (se recuerda en este navegador)
 (function () {
