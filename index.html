@@ -697,7 +697,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V332</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V333</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -5364,7 +5364,7 @@ async function extraerTexto(f) {
 }
 // Analiza el libro entero por fragmentos y guarda una guía de estilo (no copia texto)
 async function analizarEstiloLibro(txt, nombre) {
-  const TAM = 6000, MAX_FRAGMENTOS = 14;
+  const TAM = 6000, MAX_FRAGMENTOS = 6; // 6 fragmentos por libro: menos llamadas a la IA, análisis más rápido
   const total = Math.max(1, Math.ceil(txt.length / TAM));
   const pasos = Math.min(total, MAX_FRAGMENTOS);
   const fragmentos = [];
@@ -8294,6 +8294,8 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
     const files = [...(e.target.files || [])]; e.target.value = "";
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
+      const nombreSinExt = f.name.replace(/\.[^.]+$/, "");
+      if (lib.some(x => x.nombre === nombreSinExt)) { mostrarEnBarra("Ya estaba en la biblioteca, lo salto: «" + f.name + "»"); continue; }
       mostrarEnBarra("Lote " + (i + 1) + " de " + files.length + ": «" + f.name + "»");
       const txt = await extraerTexto(f).catch(() => "");
       const huella = await analizarEstiloLibro(txt, f.name).catch(() => txt.slice(0, 220));
