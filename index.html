@@ -592,6 +592,9 @@ textarea { resize: vertical; }
 #topFila1 #bookTitleInput ~ * , #topFila1 label { font-size: 0.78rem; }
 #topFila1 .btn, #topFila2 .btn { padding: 3px 7px !important; font-size: 0.76rem !important; white-space: nowrap; }
 #topFila2 .top-tabs button { font-size: 0.82rem; padding: 3px 7px; white-space: nowrap; }
+#topFila2 .top-tabs button { border: 1px solid var(--line) !important; border-radius: 8px !important; background: var(--surface) !important; color: var(--text, #0f172a) !important; box-shadow: 0 1px 2px rgba(15,23,42,.06); border-bottom: 1px solid var(--line) !important; }
+#topFila2 .top-tabs button.active { background: var(--primary, #2563eb) !important; color: #fff !important; border-color: var(--primary, #2563eb) !important; }
+#topFila2 .top-tabs button.active::after { display: none !important; }
 #topMotorBox { font-size: 0.72rem; gap: 6px !important; }
 #topMotorBox .btn, #topMotorBox button { padding: 3px 7px !important; font-size: 0.74rem !important; }
 #topFila1 #btnSuggestTitle { white-space: nowrap; }
@@ -601,7 +604,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V304</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V305</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
