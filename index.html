@@ -697,7 +697,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V336</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V337</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -8284,6 +8284,25 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
   barra.style.cssText = "gap:6px;margin-top:4px;grid-column:1 / -1;grid-row:auto";
   barra.innerHTML = '<button type="button" class="btn sm" id="btnRefGuardarBib">💾 Guardar en biblioteca</button><button type="button" class="btn sm" id="btnRefAnadirBib">📚 Añadir de biblioteca</button><button type="button" class="btn sm" id="btnRefLoteBib">📂 Subir lote a biblioteca</button><input type="file" id="inpRefLoteBib" multiple accept=".txt,.md,.epub,.pdf,.docx" style="display:none"><span id="refsBibInfo" style="font-size:.78rem;color:var(--muted)"></span>';
   bloque.before(barra);
+  // Panel visible del lote: lista cada libro con su estado (la barra superior es demasiado pequeña para esto)
+  const loteBox = document.createElement("div");
+  loteBox.id = "refsLoteBox";
+  loteBox.style.cssText = "display:none;grid-column:1 / -1;font-size:.84rem;border:1px solid var(--line,#e5e7eb);border-radius:8px;padding:8px 10px;background:#fff;margin-top:4px";
+  barra.after(loteBox);
+  const pintarLote = (titulo, filas) => {
+    loteBox.style.display = "block";
+    loteBox.innerHTML = "";
+    const h = document.createElement("div");
+    h.style.cssText = "font-weight:600;margin-bottom:4px";
+    h.textContent = titulo;
+    loteBox.appendChild(h);
+    filas.forEach(f => {
+      const r = document.createElement("div");
+      r.style.cssText = "padding:2px 0";
+      r.textContent = f.icono + " " + f.nombre + (f.nota ? " — " + f.nota : "");
+      loteBox.appendChild(r);
+    });
+  };
   const pintarInfo = () => { document.getElementById("refsBibInfo").textContent = lib.length ? ("Biblioteca: " + lib.length + " referencia(s)") : "Biblioteca vacía"; };
   pintarInfo();
   document.getElementById("btnRefGuardarBib").onclick = () => {
@@ -8298,17 +8317,36 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
   document.getElementById("btnRefLoteBib").onclick = () => inpLote.click();
   inpLote.onchange = async e => {
     const files = [...(e.target.files || [])]; e.target.value = "";
+    if (!files.length) return;
+    const filas = files.map(f => ({ icono: "⏳", nombre: f.name, nota: "pendiente" }));
+    const titulo = () => {
+      const hechos = filas.filter(x => x.icono !== "⏳" && x.icono !== "🔄").length;
+      return "Lote: " + hechos + " de " + files.length + " procesados";
+    };
+    pintarLote(titulo(), filas);
+    let fallidos = 0;
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
+      const fila = filas[i];
       const nombreSinExt = f.name.replace(/\.[^.]+$/, "");
-      if (lib.some(x => x.nombre === nombreSinExt)) { mostrarEnBarra("Ya estaba en la biblioteca, lo salto: «" + f.name + "»"); continue; }
-      mostrarEnBarra("Lote " + (i + 1) + " de " + files.length + ": «" + f.name + "»");
-      const txt = await extraerTexto(f).catch(() => "");
-      const huella = await analizarEstiloLibro(txt, f.name).catch(() => txt.slice(0, 220));
-      lib.push({ id: nid(), nombre: f.name.replace(/\.[^.]+$/, ""), tipo: "estilo", tema: window.__ultimoTema || "", voz: huella, ficha: huella });
-      guardarLib(); pintarInfo();
+      if (lib.some(x => x.nombre === nombreSinExt)) { fila.icono = "↪️"; fila.nota = "ya estaba en la biblioteca, no se repite"; pintarLote(titulo(), filas); continue; }
+      fila.icono = "🔄"; fila.nota = "leyendo y analizando…";
+      pintarLote(titulo(), filas);
+      try {
+        const txt = await extraerTexto(f);
+        if (!txt || txt.trim().length < 500) throw new Error("no se pudo leer texto del archivo");
+        const huella = await analizarEstiloLibro(txt, f.name);
+        lib.push({ id: nid(), nombre: nombreSinExt, tipo: "estilo", tema: window.__ultimoTema || "", voz: huella, ficha: huella });
+        guardarLib(); pintarInfo();
+        fila.icono = "✅"; fila.nota = "guardado" + (window.__ultimoTema ? " · temática: " + window.__ultimoTema : "");
+      } catch (err) {
+        fallidos++;
+        fila.icono = "⚠️"; fila.nota = "no guardado: " + (err && err.message ? err.message : "error desconocido") + ". Comprueba que LM Studio esté encendido y con modelo cargado.";
+      }
+      pintarLote(titulo(), filas);
     }
-    mostrarEnBarra("Lote terminado: " + files.length + " libro(s) añadidos a la biblioteca.");
+    pintarLote("Lote terminado: " + (files.length - fallidos) + " de " + files.length + " guardados" + (fallidos ? " (" + fallidos + " con error)" : ""), filas);
+    mostrarEnBarra("Lote terminado.");
   };
   document.getElementById("btnRefAnadirBib").onclick = () => {
     if (!CUR_BOOK) return;
