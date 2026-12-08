@@ -697,7 +697,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V335</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V336</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -842,8 +842,6 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
                 <option value="sutil">Sutil: tensión y gestos</option>
                 <option value="moderada">Moderada: cercanía con elipsis</option>
                 <option value="apasionada">Apasionada: intensa con elipsis</option>
-                <option value="picante">Picante: sensual insinuado</option>
-                <option value="explicita">Explícita: sexo detallado (adultos)</option>
               </select>
             </div>
             <div>
@@ -2070,7 +2068,8 @@ function buildBookStyleDirective(book) {
   const b = (book && book.bible) || {};
   const gens = [...(Array.isArray(b.genero) ? b.genero : []), ...(Array.isArray(b.subgenero) ? b.subgenero : [])];
   const gensLower = gens.join(" | ").toLowerCase();
-  const inten = String(b.intensidad || "sutil").toLowerCase();
+  let inten = String(b.intensidad || "sutil").toLowerCase();
+  if (inten === "explicita" || inten === "picante") inten = "apasionada"; // niveles retirados: se tratan como apasionada, sin sexo explícito
   const rules = [];
 
   if (gens.length) {
@@ -2083,8 +2082,8 @@ function buildBookStyleDirective(book) {
 
   const isTerror = /terror|horror|gótico|oscura|sobrenatural/.test(gensLower);
   const isHumor = /humor|sátira|comedia/.test(gensLower);
-  const isExplicit = /explicita|explícita|erótica|erotico|erótico/.test(inten) || gensLower.includes("erótica");
-  const isSpicy = /picante/.test(inten);
+  const isExplicit = false; // la app no genera sexo explícito
+  const isSpicy = false;
   const isRomance = /romance|romantasy/.test(gensLower) || /apasionada|moderada/.test(inten);
 
   if (isTerror) {
@@ -2164,8 +2163,6 @@ const INTENSITY_RULES = {
   sutil: "Tensión y gestos. Cero escenas sexuales: miradas, roces accidentales, proximidad y lo que se calla.",
   moderada: "Cercanía con elipsis. Besos y caricias, pero cuando la escena escala hacia lo sexual, corte elegante o salto al día siguiente.",
   apasionada: "Intensa con elipsis. Gran carga emocional y deseo explícito en el diálogo; preliminares intensos y elipsis poética justo antes del acto sexual.",
-  picante: "Sensual insinuado. Escenas eróticas centradas en el tacto, la respiración, el ritmo y la emoción, con metáforas sugerentes y sin vocabulario anatómico crudo.",
-  explicita: "Sexo detallado entre adultos, sin elipsis ni censura. Descríbelo de forma directa, sensorial y coherente con la psicología y el deseo de los personajes, con calidad literaria; nada mecánico ni pornográfico.",
   limpio: "Apto para todos los públicos: romance sin contenido sexual explícito; afecto y tensión solo en gestos y palabras."
 };
 const CAOS_HUMANO = "Realidad y caos humano: la gente llega tarde, olvida cosas, cambia de idea a mitad de frase, reacciona mal por cansancio o hambre y mezcla lo grave con lo doméstico. Los diálogos tienen fricción: interrupciones, respuestas que no vienen al caso, frases a medias, evasivas, silencios incómodos; el subtexto pesa más que lo dicho. Los personajes tienen grietas: egoísmo cotidiano, orgullo, memoria selectiva, afecto torpe; quien ama puede herir. Los espacios se definen por su textura física: ruido, desgaste, luz, olor, temperatura.";
