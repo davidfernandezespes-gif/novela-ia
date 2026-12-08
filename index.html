@@ -602,6 +602,15 @@ textarea { resize: vertical; }
 #tab-ideas > .card:not(.idea-col), #tab-ideas > #titleSuggestionsBox { grid-column: 1 / -1; }
 #tab-ideas > #titleSuggestionsBox:empty { display: none; }
 #tab-ideas #ideasSecNav { display: none !important; }
+/* Bloque 03 en una franja: título a la izquierda, subir referencias a la derecha */
+#cardReferencias > div { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; margin: 0 !important; padding: 0 !important; border: 0 !important; }
+#cardReferencias > div > h3 { margin: 0 !important; }
+#cardReferencias > div > .desc { margin: 0 !important; grid-column: 1; }
+#cardReferencias > div > .row { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+#cardReferencias > div > #refsItemsBox { grid-column: 1 / -1; margin-top: 4px !important; }
+#cardReferencias > div > #refsItemsBox:empty { display: none; }
+#cardReferencias { padding: 8px 12px !important; }
+#cardReferencias h3 { font-size: 0.95rem; }
 #siguientePasoBar { display: none !important; }
 #busyLog { display: none !important; }
 /* Cada apartado tiene su tonalidad: fondo, pestaña activa y paso activo */
@@ -643,7 +652,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V317</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V318</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -8089,6 +8098,9 @@ function colocarCabeceraFinal() {
   const mu = $i("btnMuneco"), descBtn = $i("btnDescribirIdea");
   if (mu && descBtn) { mu.style.cssText = "display:inline-flex;margin-left:6px;position:static;z-index:auto"; descBtn.after(mu); }
   // Biblia, Escribir, Revisar y Publicar: sin botones de pasos; todos los bloques seguidos, uno debajo de otro
+  // Bloque 01: «Extraer Biblia» en la misma fila que «Describir» y «Cuéntame»
+  const exBtn = $i("btnExtractMyIdea"), descBtn2 = $i("btnDescribirIdea");
+  if (exBtn && descBtn2) { exBtn.style.cssText = "padding:3px 10px;font-size:0.8rem;margin-left:auto"; const mu2 = $i("btnMuneco"); (mu2 || descBtn2).after(exBtn); }
   // Pestaña Idea: todos sus bloques visibles, incluido 04 (adaptar o continuar un libro)
   const tIdeas = $i("tab-ideas");
   if (tIdeas) tIdeas.querySelectorAll(":scope > .card").forEach(c => c.style.removeProperty("display"));
