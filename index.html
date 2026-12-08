@@ -713,7 +713,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V354</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V355</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -8628,6 +8628,39 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
   poner();
   window.addEventListener("load", poner);
   setTimeout(poner, 600);
+})();
+</script>
+<script>
+// V355: reloj de tareas: muestra cuánto lleva la tarea en marcha y cuánto tardó la última
+(function () {
+  let t0 = 0, ultima = 0;
+  const fmt = ms => {
+    const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+    return (h ? h + ":" : "") + String(m).padStart(2, "0") + ":" + String(x).padStart(2, "0");
+  };
+  function asegurarReloj() {
+    let el = document.getElementById("tareaReloj");
+    if (el) return el;
+    const bar = document.querySelector(".topbar");
+    if (!bar) return null;
+    el = document.createElement("span");
+    el.id = "tareaReloj";
+    el.title = "Tiempo de la tarea en marcha, y tiempo de la última tarea terminada";
+    el.style.cssText = "font-variant-numeric:tabular-nums;font-weight:700;font-size:.8rem;padding:4px 9px;border-radius:7px;background:#eef2ff;color:#3730a3;white-space:nowrap;align-self:center";
+    bar.appendChild(el);
+    return el;
+  }
+  function tick() {
+    const el = asegurarReloj();
+    const busy = document.getElementById("busyBar");
+    if (!el || !busy) return;
+    const activa = busy.style.display !== "none";
+    if (activa && !t0) t0 = Date.now();
+    if (!activa && t0) { ultima = Date.now() - t0; t0 = 0; console.info("Tarea terminada en " + fmt(ultima)); }
+    el.textContent = t0 ? "⏱ " + fmt(Date.now() - t0) : (ultima ? "✓ última: " + fmt(ultima) : "⏱ 00:00");
+  }
+  setInterval(tick, 1000);
+  window.addEventListener("load", tick);
 })();
 </script>
 </body>
