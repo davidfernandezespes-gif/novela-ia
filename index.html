@@ -713,7 +713,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V350</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V351</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -5132,8 +5132,41 @@ $("#btnExportDocx").onclick = () => {
   a.download = (CUR_BOOK.titulo || "libro") + ".docx";
   a.click();
 };
-$("#btnExportPdf").onclick = () => { const w = window.open("", "_blank"); if (!w) return; w.document.write(`<html><head><title>${esc(CUR_BOOK.titulo)}</title><style>body{font-family:Georgia,serif;max-width:680px;margin:40px auto;line-height:1.7}h1,h2{page-break-after:avoid}</style></head><body><h1>${esc(CUR_BOOK.titulo)}</h1>` + CUR_BOOK.capitulos.map((c, i) => `<h2>${esc(formatChapterFullHeading(i + 1, c.titulo))}</h2>${limpiarTextoPublicable(c.texto, i + 1, c.titulo).split(/\n+/).filter(Boolean).map(p => p.startsWith("§§") ? "<h3>" + esc(p.slice(2).trim()) + "</h3>" : "<p>" + esc(p) + "</p>").join("")}`).join("") + `
-</body></html>`); w.document.close(); w.print(); };
+// V351: el PDF se construye igual que el EPUB (carátula, índice, mismos capítulos y párrafos)
+function construirHtmlImpresion(book) {
+  const title = (book && book.titulo) || "Novela sin título";
+  const author = autorConFirma((book && book.pub && book.pub.autor) || "");
+  const caps = (Array.isArray(book && book.capitulos) ? book.capitulos : []).map((c, i) => ({
+    num: i + 1,
+    titulo: (c && c.titulo && String(c.titulo).trim()) || ("Capítulo " + (i + 1)),
+    texto: (c && c.texto) ? limpiarTextoPublicable(c.texto, i + 1, c.titulo) : ""
+  })).filter(c => c.texto.length > 0 || c.titulo.length > 0);
+  const portada = book && book.caratulaDataUrl
+    ? '<section class="portada"><img src="' + book.caratulaDataUrl + '" alt="Carátula"></section>'
+    : '<section class="portada"><h1>' + esc(title) + '</h1>' + (author ? '<p class="centro">' + esc(author) + '</p>' : '') + '</section>';
+  const indice = '<section class="indice"><h2>Índice</h2><ol>' + caps.map(c => '<li>' + esc(c.num + ". " + c.titulo) + '</li>').join("") + '</ol></section>';
+  const capsHtml = caps.map(c => '<section class="cap"><h2>' + esc(formatChapterFullHeading(c.num, c.titulo)) + '</h2>' +
+    c.texto.split(/\n+/).map(p => p.trim()).filter(Boolean).map(p => p.startsWith("§§") ? "<h3>" + esc(p.slice(2).trim()) + "</h3>" : "<p>" + esc(p) + "</p>").join("") +
+    '</section>').join("");
+  return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' +
+    '@page{margin:2cm}body{font-family:Georgia,serif;line-height:1.65;color:#111;max-width:680px;margin:0 auto}' +
+    '.portada{page-break-after:always;text-align:center}.portada img{max-width:100%;max-height:95vh}.centro{text-align:center}' +
+    '.indice{page-break-after:always}.cap{page-break-before:always}h2{page-break-after:avoid}' +
+    'p{text-indent:1.2em;margin:0 0 .6em}h3{text-align:center;margin:1em 0}' +
+    '</style></head><body>' + portada + indice + capsHtml + '</body></html>';
+}
+$("#btnExportPdf").onclick = () => {
+  const html = construirHtmlImpresion(CUR_BOOK);
+  const frame = document.createElement("iframe");
+  frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+  frame.onload = () => {
+    try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+    catch (e) { mostrarEnBarra("No pude abrir la impresión: " + e.message); }
+    setTimeout(() => frame.remove(), 60000);
+  };
+  frame.srcdoc = html;
+  document.body.appendChild(frame);
+};
 const _CRC32_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
