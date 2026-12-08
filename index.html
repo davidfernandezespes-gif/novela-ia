@@ -585,7 +585,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V278</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V279</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">1 · Idea</button>
     <button data-tab="biblia">2 · Biblia</button>
@@ -2367,12 +2367,29 @@ function pintarRecomendacionCaps() {
   const label = document.querySelector('label[for="ideasCapsInput"]');
   if (label && r) label.textContent = r[2] === "Capítulos" ? "Número de capítulos" : "Número de capítulos / piezas";
   let hint = $("#ideasCapsHint");
+  let btnHint = $("#btnCapsHint");
   if (!hint) {
+    // La sugerencia es un desplegable flotante: un botón la abre encima del hueco libre
+    const inp = $("#ideasCapsInput");
+    inp.parentElement.style.position = "relative";
+    btnHint = document.createElement("button");
+    btnHint.type = "button";
+    btnHint.id = "btnCapsHint";
+    btnHint.className = "btn sm";
+    btnHint.style.marginTop = "6px";
+    btnHint.textContent = "ℹ️ Sugerencia de capítulos ▾";
+    btnHint.onclick = () => {
+      const ab = hint.style.display !== "none";
+      hint.style.display = ab ? "none" : "block";
+      btnHint.textContent = ab ? "ℹ️ Sugerencia de capítulos ▾" : "ℹ️ Sugerencia de capítulos ▴";
+    };
     hint = document.createElement("div");
     hint.id = "ideasCapsHint";
-    hint.style.cssText = "font-size:0.8rem;color:var(--muted);margin-top:4px;line-height:1.4";
-    $("#ideasCapsInput").insertAdjacentElement("afterend", hint);
+    hint.style.cssText = "display:none;position:absolute;top:100%;left:0;width:min(520px,95vw);margin-top:6px;z-index:45;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:0 12px 30px rgba(15,23,42,.22);font-size:0.9rem;line-height:1.5;color:var(--muted)";
+    inp.insertAdjacentElement("afterend", btnHint);
+    btnHint.insertAdjacentElement("afterend", hint);
   }
+  btnHint.style.display = r ? "" : "none";
   hint.textContent = r ? "Sugerido: " + r[0] + " (suele estar entre " + r[1] + "). " + r[3] : "";
 }
 $("#ideasFormatSelect").addEventListener("change", () => {
