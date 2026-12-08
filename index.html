@@ -651,6 +651,9 @@ textarea { resize: vertical; }
 /* Revisar: sin pestañas; Continuidad, Edición, Lector 0 e Importar seguidos, uno debajo de otro */
 #msSubTabs { display: none !important; }
 .msub-panel { display: block !important; }
+/* Línea de pestañas y acciones: todo agrupado a la izquierda */
+#topFila2 { justify-content: flex-start !important; gap: 6px !important; }
+#topFila2 > .row { margin-left: 0 !important; justify-content: flex-start !important; }
 /* Panel Trabajos más compacto */
 #panelCola { width: min(340px, 92vw) !important; padding: 6px 8px !important; font-size: 0.78rem !important; top: 60px !important; }
 #panelCola .btn { padding: 1px 6px !important; font-size: 0.72rem !important; }
@@ -694,7 +697,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V327</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V328</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
