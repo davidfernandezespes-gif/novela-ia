@@ -697,7 +697,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V338</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V339</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -1209,7 +1209,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
             <p class="desc">Texto de contraportada o ficha de venta: protagonista, conflicto y tono, sin revelar el final.</p>
             <input type="text" id="pubHookFocusInp" placeholder="Enfoque opcional (ej: destaca el misterio o el romance)..." style="margin-bottom:8px">
             <div class="row" style="gap:8px;margin-bottom:8px"><button type="button" class="btn primary sm" id="btnGenHook4">✨ Generar gancho</button><button type="button" class="btn sm" id="btnCopyHook4">📋 Copiar</button></div>
-            <textarea id="pubHookTa" rows="8" placeholder="Sinopsis de contraportada (100 a 150 palabras)..."></textarea>
+            <textarea id="pubHookTa" rows="8" placeholder="Sinopsis de contraportada (la longitud depende del formato)..."></textarea>
             <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
               <h2>Índice del libro</h2>
               <p class="desc">Genera el índice gratis al instante desde tus capítulos o pídele a la IA títulos sugerentes.</p>
@@ -4785,7 +4785,8 @@ ${lista}`, "quick").catch(() => "");
   if (r) { const limpio = quitarRecuentoPal(r); $("#pubIndexTa").value = limpio; CUR_BOOK.pub.indice = limpio; saveStore(); }
 };
 $("#btnCopyIndexTxt").onclick = () => navigator.clipboard?.writeText($("#pubIndexTa").value).catch(() => {});
-$("#btnGenHook4").onclick = async () => { const focus = $("#pubHookFocusInp").value.trim(); const r = await runPrompt(`Escribe la sinopsis comercial de "${CUR_BOOK.titulo}" para contraportada: entre 100 y 150 palabras, en prosa continua y tercera persona. Presenta al protagonista, el conflicto central y lo que está en juego, con el tono de la novela. No reveles el final ni uses lista. Base: ${CUR_BOOK.bible.sinopsis || ""}. ${focus ? "Enfoque: " + focus : ""}`, "default").catch(() => ""); if (r) { $("#pubHookTa").value = r; CUR_BOOK.pub.gancho = r; saveStore(); } };
+const LONG_SINOPSIS = { novela: "entre 100 y 150 palabras", micronovela: "entre 80 y 110 palabras", relatos: "entre 50 y 80 palabras", infantil: "entre 40 y 70 palabras", microrrelatos: "entre 25 y 45 palabras", poemario: "entre 40 y 70 palabras" };
+$("#btnGenHook4").onclick = async () => { const focus = $("#pubHookFocusInp").value.trim(); const largo = LONG_SINOPSIS[(CUR_BOOK.bible && CUR_BOOK.bible.formato) || "novela"] || LONG_SINOPSIS.novela; const r = await runPrompt(`Escribe la sinopsis comercial de "${CUR_BOOK.titulo}" para contraportada: ${largo}, en prosa continua y tercera persona. Presenta al protagonista, el conflicto central y lo que está en juego, con el tono de la novela. No reveles el final ni uses lista. Base: ${CUR_BOOK.bible.sinopsis || ""}. ${focus ? "Enfoque: " + focus : ""}`, "default").catch(() => ""); if (r) { $("#pubHookTa").value = r; CUR_BOOK.pub.gancho = r; saveStore(); } };
 $("#btnCopyHook4").onclick = () => navigator.clipboard?.writeText($("#pubHookTa").value).catch(() => {});
 $("#btnUploadCoverImg").onclick = () => $("#inpCoverFile").click();
 $("#inpCoverFile").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; const fr = new FileReader(); fr.onload = async () => { CUR_BOOK.caratulaDataUrl = await shrinkImage(fr.result); saveStore(); renderPublishPage(); }; fr.readAsDataURL(f); };
