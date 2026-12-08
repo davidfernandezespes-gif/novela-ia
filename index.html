@@ -64,24 +64,25 @@ button, input, select, textarea {
 
 /* Top bar */
 .topbar {
-  min-height: 54px;
+  min-height: 44px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  padding: 0 20px;
-  gap: 16px;
+  padding: 2px 14px;
+  gap: 8px 12px;
   position: sticky;
   top: 0;
   z-index: 30;
 }
 .brand-title {
   font-family: var(--font-serif);
-  font-size: 1.9rem;
+  font-size: 1.6rem;
   font-weight: 700;
   letter-spacing: -0.02em;
+  line-height: 1.1;
   white-space: nowrap;
 }
 .top-tabs {
@@ -92,8 +93,8 @@ button, input, select, textarea {
 .top-tabs button {
   background: transparent;
   border: 0;
-  padding: 8px 14px;
-  font-size: 0.92rem;
+  padding: 5px 10px;
+  font-size: 0.9rem;
   font-weight: 500;
   color: var(--muted);
   cursor: pointer;
@@ -313,7 +314,7 @@ button, input, select, textarea {
 
 /* Main content area */
 .main-content {
-  padding: 20px 28px 60px;
+  padding: 10px 18px 40px;
   overflow-y: auto;
 }
 .main-inner {
@@ -573,7 +574,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V264</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V265</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">1 · Idea</button>
     <button data-tab="biblia">2 · Biblia</button>
