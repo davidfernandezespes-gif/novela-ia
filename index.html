@@ -585,7 +585,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V287</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V289</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">1 · Idea</button>
     <button data-tab="biblia">2 · Biblia</button>
@@ -7913,6 +7913,51 @@ $("#inpIdeasImg").onchange = async e => {
   try { const url = await leerComoDataURL(f); await ideasDesdeImagen(url, f.name); }
   catch (err) { showBannerError("No pude leer la imagen: " + err.message); }
 };
+// ===== Cabecera en 2 filas, como la maqueta: fila 1 = marca, título y motor; fila 2 = pestañas y botones =====
+(function recomponerCabecera() {
+  const bar = document.querySelector(".topbar");
+  const tabs = document.getElementById("topTabs");
+  const cent = tabs && tabs.closest(".top-centro");
+  const acc = bar && bar.querySelector(":scope > .row");
+  const brand = cent && cent.querySelector(".brand-title");
+  const zoomBtn = document.getElementById("zoomMenos");
+  const zoom = zoomBtn && zoomBtn.parentNode;
+  const motor = document.getElementById("topMotorBox");
+  const titulo = document.getElementById("bookTitleInput");
+  const filaTitulo = titulo && titulo.closest(".row");
+  if (!bar || !cent || !acc || !brand) return;
+  // Los pasos de Idea vuelven a la pestaña, y la caja del título sale de su tarjeta
+  const tab = document.getElementById("tab-ideas");
+  const nav = document.getElementById("ideasSecNav");
+  const primera = tab && [...tab.querySelectorAll(":scope > .card")].find(c => /^0\d\./.test(((c.querySelector("h2") || {}).textContent || "").trim()));
+  if (nav && primera) tab.insertBefore(nav, primera);
+  const tarjetaTitulo = filaTitulo && filaTitulo.closest(".card");
+  const sug = document.getElementById("titleSuggestionsBox");
+  if (sug && primera) tab.insertBefore(sug, primera);
+  const fila1 = document.createElement("div");
+  fila1.id = "topFila1";
+  fila1.style.cssText = "display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-width:0;width:100%";
+  const fila2 = document.createElement("div");
+  fila2.id = "topFila2";
+  fila2.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap;min-width:0;width:100%";
+  brand.style.whiteSpace = "nowrap";
+  if (zoom) fila1.append(zoom);
+  fila1.append(brand);
+  if (filaTitulo) {
+    filaTitulo.style.cssText = "display:flex;align-items:center;gap:8px;flex:1;min-width:0;flex-wrap:nowrap;margin:0";
+    titulo.style.minWidth = "0";
+    fila1.append(filaTitulo);
+  }
+  if (tarjetaTitulo) tarjetaTitulo.remove();
+  if (motor) fila1.append(motor);
+  tabs.style.minWidth = "0";
+  acc.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin:0;flex-shrink:0";
+  fila2.append(tabs, acc);
+  bar.style.flexDirection = "column";
+  bar.style.alignItems = "stretch";
+  bar.append(fila1, fila2);
+  cent.remove();
+})();
 </script>
 <script>
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
