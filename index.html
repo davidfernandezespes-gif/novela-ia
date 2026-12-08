@@ -579,7 +579,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V272</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V273</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">1 · Idea</button>
     <button data-tab="biblia">2 · Biblia</button>
@@ -7637,6 +7637,26 @@ setInterval(comprobarVersionNueva, 60000);
     x.onclick = () => document.body.classList.remove("libros-abiertos");
     cab.insertBefore(x, cab.firstChild);
   }
+})();
+// Caja de «Describe tu idea»: se abre como desplegable flotante encima del contenido
+(function () {
+  const ta = document.getElementById("myIdeaTextarea");
+  if (!ta || document.getElementById("btnDescribirIdea")) return;
+  const cont = ta.parentElement;
+  cont.style.position = "relative";
+  const b = document.createElement("button");
+  b.type = "button";
+  b.id = "btnDescribirIdea";
+  b.className = "btn sm";
+  b.textContent = "✏️ Describir mi idea ▾";
+  cont.insertBefore(b, ta);
+  ta.style.cssText += ";display:none;position:absolute;top:44px;left:0;right:0;z-index:45;background:#fff;box-shadow:0 14px 34px rgba(15,23,42,.28);border:1px solid #cbd5e1;border-radius:10px;padding:10px";
+  b.onclick = () => {
+    const abierto = ta.style.display !== "none";
+    ta.style.display = abierto ? "none" : "block";
+    b.textContent = abierto ? "✏️ Describir mi idea ▾" : "✏️ Describir mi idea ▴";
+    if (!abierto) ta.focus();
+  };
 })();
 // Tamaño de la pantalla: botones A− y A+ en la cabecera (se recuerda en este navegador)
 (function () {
