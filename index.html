@@ -697,7 +697,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V333</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V334</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -2101,6 +2101,13 @@ function buildBookStyleDirective(book) {
     rules.push("ESTILO ROMÁNTICO: Cuida la química emocional, la tensión entre personajes y los gestos que cargan de sentido la relación.");
   }
 
+  // Memoria ampliada: referencias de la biblioteca cuya temática coincide con la del libro
+  try {
+    const bib = JSON.parse(localStorage.getItem("nIA_studio_v5:refs_biblioteca") || "[]") || [];
+    const claves = gensLower.split(/[\s|,./-]+/).filter(w => w.length > 3);
+    const afines = bib.filter(r => r.tema && claves.some(c => String(r.tema).toLowerCase().includes(c))).slice(0, 3);
+    if (afines.length) rules.push("REFERENCIAS DE ESTILO DE LA BIBLIOTECA (imita la voz, no el contenido): " + afines.map(r => "[" + r.nombre + "] " + String(r.voz || "").slice(0, 700)).join(" | "));
+  } catch (e) {}
   return rules.join(" ");
 }
 
@@ -5381,6 +5388,8 @@ async function analizarEstiloLibro(txt, nombre) {
   if (!notas.length) return txt.slice(0, 220);
   mostrarEnBarra("Uniendo el análisis de «" + nombre + "»...");
   const guia = await runPrompt("Con estas notas sobre distintos fragmentos de un mismo libro, redacta una guía de estilo de unas 250 palabras para que otro autor escriba igual: voz, ritmo, diálogos, recursos, léxico, tono y estructura de escenas. No cites textos ni nombres propios.\n" + notas.join("\n---\n"), "default").catch(() => "");
+  const tema = await runPrompt("Indica la temática del libro en una sola línea con 3 a 5 palabras clave separadas por comas (género y subgénero). Solo esa línea.\n" + notas.join("\n"), "quick").catch(() => "");
+  window.__ultimoTema = (tema || "").split("\n")[0].trim().slice(0, 120);
   return (guia && guia.trim()) || notas.join(" ").slice(0, 1200);
 }
 $("#inpRefFile").onchange = async e => {
@@ -5390,7 +5399,7 @@ $("#inpRefFile").onchange = async e => {
     if (CUR_BOOK.refs.length >= 4) break;
     const txt = await extraerTexto(f).catch(() => "");
     const huella = await analizarEstiloLibro(txt, f.name).catch(() => txt.slice(0, 220));
-    CUR_BOOK.refs.push({ id: nid(), nombre: f.name.replace(/\.[^.]+$/, ""), tipo: kind, voz: huella, ficha: huella });
+    CUR_BOOK.refs.push({ id: nid(), nombre: f.name.replace(/\.[^.]+$/, ""), tipo: kind, tema: window.__ultimoTema || "", voz: huella, ficha: huella });
   }
   saveStore(); renderIdeasPage();
   $("#refsItemsBox").innerHTML = CUR_BOOK.refs.map(r => `<div class="info-box"><strong>${esc(r.nombre)}</strong> (${esc(r.tipo)}): ${esc(r.voz || "")}</div>`).join("");
@@ -8299,7 +8308,7 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
       mostrarEnBarra("Lote " + (i + 1) + " de " + files.length + ": «" + f.name + "»");
       const txt = await extraerTexto(f).catch(() => "");
       const huella = await analizarEstiloLibro(txt, f.name).catch(() => txt.slice(0, 220));
-      lib.push({ id: nid(), nombre: f.name.replace(/\.[^.]+$/, ""), tipo: "estilo", voz: huella, ficha: huella });
+      lib.push({ id: nid(), nombre: f.name.replace(/\.[^.]+$/, ""), tipo: "estilo", tema: window.__ultimoTema || "", voz: huella, ficha: huella });
       guardarLib(); pintarInfo();
     }
     mostrarEnBarra("Lote terminado: " + files.length + " libro(s) añadidos a la biblioteca.");
