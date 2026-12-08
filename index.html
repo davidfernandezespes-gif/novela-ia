@@ -713,7 +713,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V352</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V353</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -8574,6 +8574,54 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
       if (btn) btn.textContent = etiqueta;
     });
   });
+})();
+</script>
+<script>
+// V353: botón «Eliminar revisión» en cada bloque de revisión (continuidad, RAE, Lector 0 y ciclo completo).
+// Borra solo el informe guardado. No toca los capítulos ni los cambios que ya se aplicaron.
+(function () {
+  function ocultar(id) {
+    const el = document.getElementById(id);
+    if (el) { el.style.display = "none"; el.innerHTML = ""; }
+  }
+  function eliminar(tipo) {
+    if (!CUR_BOOK) return;
+    if (!confirm("¿Eliminar el informe de " + tipo + "? Los capítulos no cambian.")) return;
+    if (tipo === "continuidad" || tipo === "ciclo") {
+      CUR_BOOK.auditData = null;
+      CUR_BOOK.resolvedAuditIssues = [];
+      if (typeof MS_AUDIT_DATA !== "undefined") MS_AUDIT_DATA = null;
+      ocultar("msAuditSummaryBox");
+      const f = document.getElementById("msAuditFindingsBox"); if (f) f.innerHTML = "";
+      const fx = document.getElementById("btnFixAllAuditErrors"); if (fx) fx.style.display = "none";
+    }
+    if (tipo === "RAE" || tipo === "ciclo") ocultar("msRaeStatusBox");
+    if (tipo === "Lector 0" || tipo === "ciclo") ocultar("msReader0Report");
+    if (tipo === "ciclo") ocultar("msMasterPipelineStatus");
+    saveStore();
+    mostrarEnBarra("Informe de " + tipo + " eliminado.");
+  }
+  function boton(tipo, antesDe) {
+    const ref = document.getElementById(antesDe);
+    if (!ref || document.getElementById("btnEliminarRevision_" + tipo.replace(/\W/g, ""))) return;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.id = "btnEliminarRevision_" + tipo.replace(/\W/g, "");
+    b.className = "btn sm";
+    b.textContent = "🗑 Eliminar revisión";
+    b.style.cssText = "margin:6px 0;border-color:#b91c1c;color:#b91c1c";
+    b.onclick = () => eliminar(tipo);
+    ref.parentElement.insertBefore(b, ref);
+  }
+  function poner() {
+    boton("continuidad", "msAuditSummaryBox");
+    boton("RAE", "msRaeStatusBox");
+    boton("Lector 0", "msReader0Report");
+    boton("ciclo", "msMasterPipelineStatus");
+  }
+  poner();
+  window.addEventListener("load", poner);
+  setTimeout(poner, 600);
 })();
 </script>
 </body>
