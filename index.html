@@ -713,7 +713,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V367</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V368</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -1136,6 +1136,21 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
             <button type="button" data-msub="importar" style="border-radius:0;padding:11px 8px">Importar</button>
           </div>
           <div style="padding:18px 20px">
+            <div id="msub-importar" class="msub-panel" style="display:none">
+              <div style="padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)">
+                <strong style="font-size:0.95rem">Brainstorm rápido</strong>
+                <textarea id="msBrainstormInp" rows="3" style="margin-top:8px" placeholder="Ej: Necesito un giro inesperado antes de que lleguen al puerto..."></textarea>
+                <button type="button" class="btn" id="btnMsBrainstorm5" style="width:100%;margin-top:8px">Generar 5 ideas</button>
+                <div id="msBrainstormOut" class="info-box" style="display:none"></div>
+              </div>
+              <div class="row" style="justify-content:space-between;margin-bottom:8px"><strong style="font-size:0.95rem">Importar manuscrito</strong><button type="button" class="btn sm" id="btnSubTabImportFile" style="border:0;color:var(--primary)">⬆ Subir .docx/.epub/.txt</button><input type="file" id="inpSubTabImport" accept=".txt,.md,.pdf,.epub,.docx" style="display:none"></div>
+              <textarea id="msImportPasteTa" rows="4" placeholder="Pega aquí un borrador o sube un archivo para dividirlo automáticamente en capítulos..."></textarea>
+              <button type="button" class="btn primary" id="btnSubTabImportCaps" style="width:100%;margin-top:8px">Importar como capítulos</button>
+              <div class="grid2" style="margin-top:8px;gap:8px"><button type="button" class="btn" id="btnSubTabExtractBible">Extraer Biblia</button><button type="button" class="btn" id="btnSubTabFaithfulOutline">Escaleta fiel</button></div>
+              <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)"><strong style="font-size:0.92rem">⛶ Expandir relato a novela completa</strong><div class="row" style="margin-top:8px;gap:8px"><input type="number" id="msExpandCapsInp" min="2" max="300" value="12" style="width:74px"><button type="button" class="btn" id="btnMsExpandNovela" style="flex:1;border-color:var(--primary);color:var(--primary)">Expandir a 12 capítulos</button></div></div>
+              <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)"><strong style="font-size:0.92rem">Exportar obra</strong><div class="grid2" style="margin-top:8px;gap:8px"><button type="button" class="btn" id="btnSubTabDocx">⬇ Word (.docx)</button><button type="button" class="btn" id="btnSubTabEpub">⬇ eBook (.epub)</button><button type="button" class="btn" id="btnSubTabCopyTxt">Copiar texto</button><button type="button" class="btn" id="btnSubTabCopyCsv">Biblia CSV</button></div></div>
+              <div id="msImportStatus" class="info-box" style="display:none"></div>
+            </div>
             <div id="msub-continuidad" class="msub-panel">
               <div class="row" style="justify-content:space-between"><strong style="font-size:0.95rem">Auditoría de continuidad</strong><span style="font-size:0.78rem;color:var(--ok);font-weight:600">Con caché</span></div>
               <p class="desc" style="margin-top:3px">Revisa nombres, heridas, objetos, saltos temporales y enlaces entre capítulos usando las fichas en caché.</p>
@@ -1175,21 +1190,6 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
               <button type="button" class="btn" id="btnReader0CurCap" style="width:100%;margin-top:8px">Analizar solo capítulo 1</button>
               <button type="button" class="btn" id="btnReader0TotalLoop" style="width:100%;margin-top:8px;border-color:var(--primary);color:var(--primary)">🔄 Lector 0 total (repetir hasta dejar fino)</button>
               <div id="msReader0Report" class="info-box" style="display:none"></div>
-              <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)">
-                <strong style="font-size:0.95rem">Brainstorm rápido</strong>
-                <textarea id="msBrainstormInp" rows="3" style="margin-top:8px" placeholder="Ej: Necesito un giro inesperado antes de que lleguen al puerto..."></textarea>
-                <button type="button" class="btn" id="btnMsBrainstorm5" style="width:100%;margin-top:8px">Generar 5 ideas</button>
-                <div id="msBrainstormOut" class="info-box" style="display:none"></div>
-              </div>
-            </div>
-            <div id="msub-importar" class="msub-panel" style="display:none">
-              <div class="row" style="justify-content:space-between;margin-bottom:8px"><strong style="font-size:0.95rem">Importar manuscrito</strong><button type="button" class="btn sm" id="btnSubTabImportFile" style="border:0;color:var(--primary)">⬆ Subir .docx/.epub/.txt</button><input type="file" id="inpSubTabImport" accept=".txt,.md,.pdf,.epub,.docx" style="display:none"></div>
-              <textarea id="msImportPasteTa" rows="4" placeholder="Pega aquí un borrador o sube un archivo para dividirlo automáticamente en capítulos..."></textarea>
-              <button type="button" class="btn primary" id="btnSubTabImportCaps" style="width:100%;margin-top:8px">Importar como capítulos</button>
-              <div class="grid2" style="margin-top:8px;gap:8px"><button type="button" class="btn" id="btnSubTabExtractBible">Extraer Biblia</button><button type="button" class="btn" id="btnSubTabFaithfulOutline">Escaleta fiel</button></div>
-              <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)"><strong style="font-size:0.92rem">⛶ Expandir relato a novela completa</strong><div class="row" style="margin-top:8px;gap:8px"><input type="number" id="msExpandCapsInp" min="2" max="300" value="12" style="width:74px"><button type="button" class="btn" id="btnMsExpandNovela" style="flex:1;border-color:var(--primary);color:var(--primary)">Expandir a 12 capítulos</button></div></div>
-              <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)"><strong style="font-size:0.92rem">Exportar obra</strong><div class="grid2" style="margin-top:8px;gap:8px"><button type="button" class="btn" id="btnSubTabDocx">⬇ Word (.docx)</button><button type="button" class="btn" id="btnSubTabEpub">⬇ eBook (.epub)</button><button type="button" class="btn" id="btnSubTabCopyTxt">Copiar texto</button><button type="button" class="btn" id="btnSubTabCopyCsv">Biblia CSV</button></div></div>
-              <div id="msImportStatus" class="info-box" style="display:none"></div>
             </div>
           </div>
         </div>
