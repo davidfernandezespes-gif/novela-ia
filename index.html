@@ -574,7 +574,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V266</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V267</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">1 · Idea</button>
     <button data-tab="biblia">2 · Biblia</button>
@@ -925,13 +925,7 @@ textarea { resize: vertical; }
           <div id="escWizard" style="display:none;margin-top:14px;border:2px solid #2563eb;border-radius:10px;padding:12px"></div>
           <div id="chaptersOutlineList" style="margin-top:14px"></div>
         </div>
-        <div class="next-step-link">
-          <button type="button" id="goToManuscritoBtn">Continuar a Manuscrito →</button>
-        </div>
-      </section>
-
-      <!-- TAB MANUSCRITO -->
-      <section id="tab-manuscrito" class="page-tab">
+        <!-- Redacción de capítulos (paso 3 · Escribir) -->
         <div class="card">
           <div class="row" style="justify-content:space-between;gap:8px">
             <select id="msChapterSel" style="flex:1;min-width:220px"></select>
@@ -981,6 +975,13 @@ textarea { resize: vertical; }
           </div>
           <div id="msContinueOptions" style="margin-top:8px"></div>
         </div>
+        <div class="next-step-link">
+          <button type="button" id="goToManuscritoBtn">Continuar a Manuscrito →</button>
+        </div>
+      </section>
+
+      <!-- TAB MANUSCRITO -->
+      <section id="tab-manuscrito" class="page-tab">
         <div class="card" id="msMasterPipelineCard" style="margin-bottom:12px;padding:14px 18px">
   <div class="row" style="justify-content:space-between;align-items:center;gap:10px">
     <div>
