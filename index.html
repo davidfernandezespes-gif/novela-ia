@@ -628,7 +628,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V311</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V312</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -8069,6 +8069,9 @@ function colocarCabeceraFinal() {
   if (acc && !acc.children.length) acc.remove();
   const guardarDup = document.querySelector("#tab-ideas .seccion-guardar");
   if (guardarDup) guardarDup.remove();
+  // «Cuéntame tu idea» vuelve a verse junto a «Describir mi idea», en el bloque 01
+  const mu = $i("btnMuneco"), descBtn = $i("btnDescribirIdea");
+  if (mu && descBtn) { mu.style.cssText = "display:inline-flex;margin-left:6px;position:static;z-index:auto"; descBtn.after(mu); }
   // Marca los bloques 01, 02 y 03 de Idea para verlos juntos
   const tI = $i("tab-ideas");
   if (tI) [...tI.querySelectorAll(":scope > .card")].forEach(c => { const h = c.querySelector("h2"); if (h && /^0[123]\./.test(h.textContent.trim())) c.classList.add("idea-col"); if (h && /^01\./.test(h.textContent.trim())) c.classList.add("idea-01"); if (h && /^02\./.test(h.textContent.trim())) c.classList.add("idea-02"); });
