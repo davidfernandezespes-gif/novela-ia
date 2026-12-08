@@ -559,7 +559,8 @@ textarea { resize: vertical; }
   <button type="button" id="btnPauseLoop" class="btn sm" style="display:none;background:#fff;color:#1e3a8a">⏸ Pausar</button>
   <button type="button" id="btnVerCola" class="btn sm" style="display:none;background:#fff;color:#1e3a8a">📋 Pendientes</button>
 </div>
-<div id="schedBar" style="position:sticky;top:0;z-index:49;background:#f1f5f9;color:#0f172a;padding:6px 14px;font-size:0.88rem;display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-bottom:1px solid #cbd5e1">
+<ul id="busyLog" style="display:none;margin:0;padding:6px 14px 6px 28px;max-height:130px;overflow:auto;background:#f8fafc;color:#0f172a;font-size:0.84rem;line-height:1.5;border-bottom:1px solid #cbd5e1;list-style:disc"></ul>
+<div id="schedBar" style="display:none;position:sticky;top:0;z-index:49;background:#f1f5f9;color:#0f172a;padding:6px 14px;font-size:0.88rem;display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-bottom:1px solid #cbd5e1">
   <strong>⏰ Programar inicio de la cola:</strong>
   <input type="time" id="schedTime" style="padding:4px 6px">
   <button type="button" id="btnSchedule" class="btn sm">Programar</button>
@@ -574,7 +575,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V267</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V268</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">1 · Idea</button>
     <button data-tab="biblia">2 · Biblia</button>
@@ -1476,6 +1477,20 @@ function showBannerError(msg) {
   if (!msg) { $("#errorBanner").classList.remove("show"); return; }
   $("#errorBannerMsg").textContent = msg;
   $("#errorBanner").classList.add("show");
+  logTrabajo("⚠ " + msg);
+}
+// Registro en puntos: lo que está haciendo la app y los errores, lo más reciente arriba
+const LOG_TRABAJO = [];
+function logTrabajo(msg) {
+  if (!msg) return;
+  if (LOG_TRABAJO.length && LOG_TRABAJO[LOG_TRABAJO.length - 1].txt === msg) return;
+  const hora = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  LOG_TRABAJO.push({ hora, txt: msg });
+  if (LOG_TRABAJO.length > 15) LOG_TRABAJO.shift();
+  const ul = document.getElementById("busyLog");
+  if (!ul) return;
+  ul.innerHTML = LOG_TRABAJO.slice().reverse().map(x => '<li><span style="color:#64748b">' + x.hora + '</span> ' + esc(x.txt) + '</li>').join("");
+  ul.style.display = "block";
 }
 
 // Un capítulo cuenta como redactado solo si llega al mínimo de palabras de su formato y termina en fin de frase (mismo criterio que los avisos de «Redactar»)
@@ -3687,7 +3702,7 @@ $("#cfgLocalModelSel").onchange = () => { $("#cfgLocalModelInp").value = $("#cfg
 let AUTO_TIMER = null;
 function setAutoStatus(msg) {
   const el = $("#cfgAutoStatus"); if (el) el.textContent = msg;
-  if (msg) mostrarEnBarra("Modelo: " + (AI_CFG.localModel || "—") + " · " + msg);
+  if (msg) { mostrarEnBarra("Modelo: " + (AI_CFG.localModel || "—") + " · " + msg); logTrabajo(msg); }
 }
 // Tamaño en miles de millones de parámetros (null si no se puede leer). Modelos de menos de 7B no sirven para novelas.
 function tamanoModeloB(m) {
@@ -6239,6 +6254,7 @@ function renderBusyBar() {
   bar.style.display = working || BUSY_SAVING ? "flex" : "none";
   bar.style.background = working ? "#1e3a8a" : "#14532d";
   const titulo = JOB_RUNNING ? jobBookTitle(JOB_RUNNING.bookId) : "";
+  if (working) { const t = (CARGA_LIBRO ? "Cargando «" + CARGA_LIBRO.titulo + "»" : (ACTIVE_OP_LABEL || (JOB_RUNNING ? JOB_RUNNING.label : "Trabajando"))) + (titulo ? " en «" + titulo + "»" : ""); if (window.__busyUltimo !== t) { window.__busyUltimo = t; logTrabajo("▶ Trabajando: " + t); } }
   $("#busyText").textContent = CARGA_LIBRO ? "Cargando «" + CARGA_LIBRO.titulo + "»…" : working ? "Trabajando" + (titulo ? " en «" + titulo + "»" : "") + ": " + (ACTIVE_OP_LABEL || (JOB_RUNNING && JOB_RUNNING.label) || "") + (working && BUSY_DETAIL ? " · " + BUSY_DETAIL : "") : "Guardando en disco…";
   let det = working ? BUSY_DETAIL : "";
   if (queued) det += (det ? " · " : "") + "en cola: " + JOB_QUEUE.map(j => j.label + " («" + jobBookTitle(j.bookId) + "»)").join(", ");
