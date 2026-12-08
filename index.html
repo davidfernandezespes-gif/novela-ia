@@ -8459,13 +8459,19 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
 <script>
 // V348: Borrar libro y Nuevo libro van justo después de Guardar
 (function () {
-  const g = document.getElementById("btnGuardarManual");
-  if (!g) return;
-  let ref = g;
-  ["btnDelBookTop", "btnNewBookTop"].forEach(id => {
-    const b = document.getElementById(id);
-    if (b) { ref.after(b); b.style.marginLeft = "0"; ref = b; }
-  });
+  function mover() {
+    const g = document.getElementById("btnGuardarManual");
+    if (!g) return;
+    let ref = g;
+    ["btnDelBookTop", "btnNewBookTop"].forEach(id => {
+      const b = document.getElementById(id);
+      if (b) { ref.after(b); b.style.marginLeft = "0"; ref = b; }
+    });
+  }
+  mover();
+  window.addEventListener("load", mover);
+  setTimeout(mover, 400);
+  setTimeout(mover, 1500);
 })();
 </script>
 </body>
