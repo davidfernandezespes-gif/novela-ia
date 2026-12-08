@@ -575,7 +575,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V268</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V269</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">1 · Idea</button>
     <button data-tab="biblia">2 · Biblia</button>
@@ -838,9 +838,6 @@ textarea { resize: vertical; }
           <div id="srcBookResultsBox" style="margin-top:10px"></div>
         </div>
 
-        <div class="next-step-link">
-          <button type="button" id="goToBibliaBtn">Continuar a Biblia →</button>
-        </div>
       </section>
 
       <!-- TAB BIBLIA -->
@@ -7587,6 +7584,22 @@ setInterval(comprobarVersionNueva, 60000);
     ocultar.onclick = () => { oculto = true; aplicar(); };
     mostrarBtn.onclick = () => { oculto = false; aplicar(); };
     nav.appendChild(sel); nav.appendChild(ocultar); nav.appendChild(mostrarBtn);
+    // Botón «Siguiente» al pie de cada paso: lleva al paso siguiente de esta pestaña
+    const pasos = [];
+    let c = nav.nextElementSibling;
+    while (c) { if (c.classList && c.classList.contains("card")) pasos.push(c); c = c.nextElementSibling; }
+    pasos.forEach((card, i) => {
+      if (i >= botones.length - 1 || i >= pasos.length - 1) return;
+      const fila = document.createElement("div");
+      fila.style.cssText = "display:flex;justify-content:flex-end;margin-top:12px";
+      const sig = document.createElement("button");
+      sig.type = "button";
+      sig.className = "btn primary sm";
+      sig.textContent = "Siguiente: " + botones[i + 1].textContent.replace(/^\d+ · /, "") + " →";
+      sig.onclick = () => botones[i + 1].click();
+      fila.appendChild(sig);
+      card.appendChild(fila);
+    });
     sync(); aplicar();
   });
 })();
