@@ -599,7 +599,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V290</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V291</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">1 · Idea</button>
     <button data-tab="biblia">2 · Biblia</button>
@@ -7927,7 +7927,7 @@ $("#inpIdeasImg").onchange = async e => {
   try { const url = await leerComoDataURL(f); await ideasDesdeImagen(url, f.name); }
   catch (err) { showBannerError("No pude leer la imagen: " + err.message); }
 };
-// ===== Cabecera en 2 filas, como la maqueta: fila 1 = marca, título y motor; fila 2 = pestañas y botones =====
+// ===== Cabecera en 3 filas: 1 = marca y título; 2 = motor; 3 = pestañas y botones =====
 (function recomponerCabecera() {
   const bar = document.querySelector(".topbar");
   const tabs = document.getElementById("topTabs");
@@ -7963,13 +7963,19 @@ $("#inpIdeasImg").onchange = async e => {
     fila1.append(filaTitulo);
   }
   if (tarjetaTitulo) tarjetaTitulo.remove();
-  if (motor) fila1.append(motor);
+  const fila2m = document.createElement("div");
+  fila2m.id = "topFila2m";
+  fila2m.style.cssText = "display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-width:0;width:100%";
+  if (motor) {
+    motor.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap;margin:0;flex:1;min-width:0;width:100%";
+    fila2m.append(motor);
+  }
   tabs.style.minWidth = "0";
   acc.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin:0;flex-shrink:0";
   fila2.append(tabs, acc);
   bar.style.flexDirection = "column";
   bar.style.alignItems = "stretch";
-  bar.append(fila1, fila2);
+  bar.append(fila1, fila2m, fila2);
   cent.remove();
 })();
 </script>
