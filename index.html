@@ -713,7 +713,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V370</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V371</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -5474,8 +5474,8 @@ async function extraerTexto(f) {
   return await f.text();
 }
 // Analiza el libro entero por fragmentos y guarda una guía de estilo (no copia texto)
-async function analizarEstiloLibro(txt, nombre) {
-  const TAM = 6000, MAX_FRAGMENTOS = 6; // 6 fragmentos por libro: menos llamadas a la IA, análisis más rápido
+async function analizarEstiloLibro(txt, nombre, maxFragmentos = 6) {
+  const TAM = 6000, MAX_FRAGMENTOS = maxFragmentos; // 6 fragmentos por libro: menos llamadas a la IA, análisis más rápido
   const total = Math.max(1, Math.ceil(txt.length / TAM));
   const pasos = Math.min(total, MAX_FRAGMENTOS);
   const fragmentos = [];
@@ -8473,7 +8473,27 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
       const f = files[i];
       const fila = filas[i];
       const nombreSinExt = f.name.replace(/\.[^.]+$/, "");
-      if (lib.some(x => x.nombre === nombreSinExt)) { fila.icono = "↪️"; fila.nota = "ya estaba en la biblioteca, no se repite"; pintarLote(titulo(), filas); continue; }
+      const existente = lib.find(x => x.nombre === nombreSinExt);
+      if (existente) {
+        // Ya estaba: análisis rápido (2 fragmentos) solo para refrescar la huella; no se duplica
+        fila.icono = "🔄"; fila.nota = "ya estaba · análisis rápido…"; fila.t0 = Date.now();
+        pintarLote(titulo(), filas);
+        try {
+          const txtRapido = await extraerTexto(f);
+          if (txtRapido && txtRapido.trim().length >= 500) {
+            const huellaRapida = await analizarEstiloLibro(txtRapido, f.name, 2);
+            existente.voz = huellaRapida; existente.ficha = huellaRapida;
+            if (window.__ultimoTema) existente.tema = window.__ultimoTema;
+            guardarLib();
+          }
+          fila.ms = Date.now() - fila.t0;
+          fila.icono = "↪️"; fila.nota = "ya estaba en la biblioteca · huella actualizada (análisis rápido)";
+        } catch (err) {
+          fila.icono = "↪️"; fila.nota = "ya estaba en la biblioteca · no se pudo reanalizar: " + (err && err.message ? err.message : "error");
+        }
+        pintarLote(titulo(), filas);
+        continue;
+      }
       fila.icono = "🔄"; fila.nota = "leyendo y analizando…"; fila.t0 = Date.now();
       pintarLote(titulo(), filas);
       try {
