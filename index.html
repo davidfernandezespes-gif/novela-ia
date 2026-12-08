@@ -713,7 +713,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V362</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V363</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -5961,7 +5961,7 @@ async function executeSingleAuditPass(targetBook) {
     if (obj) {
       saveEditorialMemory(obj);
       if (obj.resumen) resumenes.push(obj.resumen);
-      (Array.isArray(obj.fallos) ? obj.fallos : []).forEach(x => fallos.push({ capitulo: +x.capitulo || 1, tipo: x.tipo || "Continuidad", problema: x.problema || "", resuelto: false }));
+      (Array.isArray(obj.fallos) ? obj.fallos : []).forEach(x => fallos.push({ capitulo: +x.capitulo || 1, tipo: x.tipo || "Continuidad", problema: x.problema || "", evidencia: x.evidencia || "", resuelto: false }));
       if (Array.isArray(obj.verificado)) verificados.push(...obj.verificado);
       if (obj.estado) ultimoEstado = obj.estado;
     }
@@ -8454,7 +8454,11 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
     const filas = files.map(f => ({ icono: "⏳", nombre: f.name, nota: "pendiente" }));
     const titulo = () => {
       const hechos = filas.filter(x => x.icono !== "⏳" && x.icono !== "🔄").length;
-      return "Lote: " + hechos + " de " + files.length + " procesados";
+      const medidos = filas.filter(x => x.ms);
+      const media = medidos.length ? medidos.reduce((a, x) => a + x.ms, 0) / medidos.length : 0;
+      const quedan = files.length - hechos;
+      const eta = media && quedan > 0 ? " · tiempo estimado: ~" + Math.ceil((media * quedan) / 60000) + " min" : "";
+      return "Lote: " + hechos + " de " + files.length + " procesados · quedan " + quedan + eta + (media ? " · media " + Math.round(media / 1000) + " s por libro" : "");
     };
     pintarLote(titulo(), filas);
     let fallidos = 0;
@@ -8463,7 +8467,7 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
       const fila = filas[i];
       const nombreSinExt = f.name.replace(/\.[^.]+$/, "");
       if (lib.some(x => x.nombre === nombreSinExt)) { fila.icono = "↪️"; fila.nota = "ya estaba en la biblioteca, no se repite"; pintarLote(titulo(), filas); continue; }
-      fila.icono = "🔄"; fila.nota = "leyendo y analizando…";
+      fila.icono = "🔄"; fila.nota = "leyendo y analizando…"; fila.t0 = Date.now();
       pintarLote(titulo(), filas);
       try {
         const txt = await extraerTexto(f);
@@ -8471,6 +8475,7 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
         const huella = await analizarEstiloLibro(txt, f.name);
         lib.push({ id: nid(), nombre: nombreSinExt, tipo: "estilo", tema: window.__ultimoTema || "", voz: huella, ficha: huella });
         guardarLib(); pintarInfo();
+        fila.ms = Date.now() - fila.t0;
         fila.icono = "✅"; fila.nota = "guardado" + (window.__ultimoTema ? " · temática: " + window.__ultimoTema : "");
       } catch (err) {
         fallidos++;
@@ -8679,6 +8684,165 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
   }
   setInterval(tick, 1000);
   window.addEventListener("load", tick);
+})();
+</script>
+<script>
+// V363: copia de seguridad, revisión antes de publicar, frase exacta en la auditoría, vista de lectura y plantillas de capítulo
+(function () {
+  const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
+  const DIA = 86400000;
+
+  // 1) Copia de seguridad: aviso cada 7 días con botón para descargar todo
+  function avisoCopia() {
+    const ultima = LS("nIA_studio_v5:ultimaCopia") || 0;
+    const aplazada = LS("nIA_studio_v5:copiaAplazada") || 0;
+    if (Date.now() - ultima < 7 * DIA || Date.now() < aplazada) return;
+    if (document.getElementById("bannerCopia")) return;
+    const d = document.createElement("div");
+    d.id = "bannerCopia";
+    d.style.cssText = "position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:400;background:#fffbeb;border:1px solid #f59e0b;border-radius:10px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.2);font-size:.86rem;display:flex;gap:10px;align-items:center;flex-wrap:wrap";
+    d.innerHTML = '<span>💾 Hace más de una semana que no descargas una copia de tus libros.</span>' +
+      '<button type="button" class="btn sm primary" id="btnCopiaYa">Descargar copia ahora</button>' +
+      '<button type="button" class="btn sm" id="btnCopiaMasTarde">Más tarde</button>';
+    document.body.appendChild(d);
+    d.querySelector("#btnCopiaYa").onclick = () => {
+      const x = document.getElementById("btnSideExportAll"); if (x) x.click();
+      LS("nIA_studio_v5:ultimaCopia", Date.now()); d.remove();
+    };
+    d.querySelector("#btnCopiaMasTarde").onclick = () => { LS("nIA_studio_v5:copiaAplazada", Date.now() + DIA); d.remove(); };
+  }
+  document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#btnSideExportAll")) LS("nIA_studio_v5:ultimaCopia", Date.now()); }, true);
+  setTimeout(avisoCopia, 2500);
+
+  // 2) Revisión antes de publicar
+  function revisarPublicacion(book) {
+    const avisos = [];
+    const caps = (book.capitulos || []);
+    const todasComillas = { dobles: 0, angulares: 0, rayas: 0 };
+    caps.forEach((c, i) => {
+      const n = i + 1, t = (c && c.texto) || "";
+      if (!t.trim()) { avisos.push("Capítulo " + n + " vacío."); return; }
+      if (typeof esFormatoRoto === "function" && esFormatoRoto(t)) avisos.push("Capítulo " + n + ": un renglón por frase (párrafos muy cortos).");
+      const frases = t.split(/(?<=[.!?])\s+/).map(x => x.trim()).filter(x => x.length >= 25);
+      const vistas = {};
+      frases.forEach(f => { vistas[f] = (vistas[f] || 0) + 1; });
+      Object.keys(vistas).filter(f => vistas[f] > 1).slice(0, 3).forEach(f => avisos.push("Capítulo " + n + ": frase repetida " + vistas[f] + " veces: «" + f.slice(0, 60) + "…»"));
+      const palabras = {};
+      (t.toLowerCase().match(/[a-záéíóúñü]{7,}/g) || []).forEach(w => { palabras[w] = (palabras[w] || 0) + 1; });
+      Object.keys(palabras).filter(w => palabras[w] >= 8).sort((a, b) => palabras[b] - palabras[a]).slice(0, 3)
+        .forEach(w => avisos.push("Capítulo " + n + ": la palabra «" + w + "» aparece " + palabras[w] + " veces."));
+      todasComillas.dobles += (t.match(/"/g) || []).length;
+      todasComillas.angulares += (t.match(/[«»]/g) || []).length;
+      todasComillas.rayas += (t.match(/(^|\n)\s*[—–]/g) || []).length;
+    });
+    const tipos = Object.entries(todasComillas).filter(([, v]) => v >= 2);
+    if (tipos.length >= 2) avisos.push("Diálogos con formatos mezclados: " + tipos.map(([k, v]) => ({ dobles: "comillas (\")", angulares: "comillas («»)", rayas: "rayas (—)" })[k] + " ×" + v).join(", ") + ". Elige uno para todo el libro.");
+    return avisos;
+  }
+  let saltar = false;
+  function mostrarRevision(avisos, boton) {
+    const bg = document.createElement("div");
+    bg.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px";
+    const box = document.createElement("div");
+    box.style.cssText = "background:#fff;color:#0f172a;border-radius:12px;max-width:620px;width:100%;max-height:80vh;overflow:auto;padding:16px";
+    box.innerHTML = '<h3 style="margin:0 0 8px">Revisión antes de publicar</h3><p style="margin:0 0 8px;font-size:.88rem">Encontré ' + avisos.length + ' aviso(s). Puedes corregirlos antes o descargar igualmente.</p><ul id="avisosPub" style="font-size:.86rem;line-height:1.5"></ul><div style="text-align:right;margin-top:10px;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn sm" id="btnRevCancelar">Cancelar</button><button type="button" class="btn sm primary" id="btnRevDescargar">Descargar igualmente</button></div>';
+    const ul = box.querySelector("#avisosPub");
+    avisos.slice(0, 60).forEach(a => { const li = document.createElement("li"); li.textContent = a; ul.appendChild(li); });
+    bg.appendChild(box); document.body.appendChild(bg);
+    box.querySelector("#btnRevCancelar").onclick = () => bg.remove();
+    box.querySelector("#btnRevDescargar").onclick = () => { bg.remove(); saltar = true; boton.click(); saltar = false; };
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("#btnExportEpub, #btnExportPdf, #btnExportDocx");
+    if (!b || saltar || !CUR_BOOK) return;
+    const avisos = revisarPublicacion(CUR_BOOK);
+    if (!avisos.length) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    mostrarRevision(avisos, b);
+  }, true);
+
+  // 3) Auditoría: botón «Ir a la frase» en cada aviso
+  if (typeof renderMsAuditFindings === "function") {
+    const original = renderMsAuditFindings;
+    renderMsAuditFindings = function () {
+      original();
+      const lista = document.getElementById("msAuditFindingsBox");
+      if (!lista || !MS_AUDIT_DATA) return;
+      (MS_AUDIT_DATA.fallos || []).forEach((f, idx) => {
+        const cont = lista.children[idx];
+        if (!cont || cont.querySelector(".irFrase")) return;
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "btn sm irFrase"; b.style.marginTop = "6px";
+        b.textContent = "📍 Ir a la frase";
+        b.onclick = () => irAFrase(f);
+        cont.appendChild(b);
+      });
+    };
+  }
+  function irAFrase(f) {
+    const sel = document.getElementById("msChapterSel");
+    const ta = document.getElementById("msTextArea");
+    if (!sel || !ta) return;
+    sel.value = String(Math.max(1, +f.capitulo || 1) - 1);
+    sel.dispatchEvent(new Event("change"));
+    setTimeout(() => {
+      const frase = String(f.evidencia || "").trim();
+      const pos = frase ? ta.value.indexOf(frase.slice(0, 50)) : -1;
+      ta.focus();
+      if (pos >= 0) { ta.setSelectionRange(pos, pos + Math.min(frase.length, 200)); const lineas = ta.value.slice(0, pos).split("\n").length; ta.scrollTop = Math.max(0, (lineas - 3) * 22); }
+      else mostrarEnBarra("No encontré la frase exacta; abrí el capítulo " + f.capitulo + ".");
+    }, 250);
+  }
+
+  // 5) Vista de lectura
+  function vistaLectura() {
+    if (!CUR_BOOK) return;
+    const bg = document.createElement("div");
+    bg.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:500;display:flex;flex-direction:column;padding:14px;gap:8px";
+    bg.innerHTML = '<div style="text-align:right"><button type="button" class="btn sm primary" id="btnVistaCerrar">✕ Cerrar vista</button></div>';
+    const fr = document.createElement("iframe");
+    fr.style.cssText = "flex:1;width:100%;background:#fff;border:0;border-radius:10px";
+    fr.srcdoc = construirHtmlImpresion(CUR_BOOK);
+    bg.appendChild(fr); document.body.appendChild(bg);
+    bg.querySelector("#btnVistaCerrar").onclick = () => bg.remove();
+  }
+  const pubBtn = document.getElementById("btnExportEpub");
+  if (pubBtn && !document.getElementById("btnVistaLectura")) {
+    const v = document.createElement("button");
+    v.type = "button"; v.id = "btnVistaLectura"; v.className = "btn sm"; v.textContent = "👁 Vista de lectura";
+    pubBtn.parentElement.insertBefore(v, pubBtn);
+    v.onclick = vistaLectura;
+  }
+
+  // 6) Plantillas de capítulo
+  const PLS = "nIA_studio_v5:plantillas";
+  function pintarPlantillas(sel) {
+    const lista = LS(PLS) || [];
+    sel.innerHTML = '<option value="">Plantillas guardadas…</option>' + lista.map((p, i) => '<option value="' + i + '">' + p.nombre.replace(/"/g, "&quot;") + '</option>').join("");
+  }
+  const inp = document.getElementById("msContinueInp");
+  if (inp && !document.getElementById("plantillaSel")) {
+    const fila = inp.parentElement;
+    const sel = document.createElement("select"); sel.id = "plantillaSel"; sel.style.cssText = "max-width:200px";
+    const guardar = document.createElement("button"); guardar.type = "button"; guardar.className = "btn sm"; guardar.textContent = "💾 Guardar pista como plantilla";
+    const usar = document.createElement("button"); usar.type = "button"; usar.className = "btn sm"; usar.textContent = "⬇ Usar plantilla";
+    fila.append(sel, usar, guardar);
+    pintarPlantillas(sel);
+    guardar.onclick = () => {
+      const texto = inp.value.trim();
+      if (!texto) { mostrarEnBarra("Escribe primero la estructura en la pista (inicio, conflicto, cierre)."); return; }
+      const nombre = prompt("Nombre de la plantilla (por ejemplo: Escena de confrontación):");
+      if (!nombre) return;
+      const lista = LS(PLS) || [];
+      lista.push({ nombre: nombre.trim(), texto });
+      LS(PLS, lista); pintarPlantillas(sel);
+      mostrarEnBarra("Plantilla guardada: " + nombre.trim());
+    };
+    usar.onclick = () => {
+      const i = sel.value; if (i === "") return;
+      const p = (LS(PLS) || [])[+i]; if (p) inp.value = p.texto;
+    };
+  }
 })();
 </script>
 </body>
