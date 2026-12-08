@@ -601,7 +601,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V302</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V303</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -8025,7 +8025,7 @@ function colocarCabeceraFinal() {
   // Línea 1: zoom, Tokens, Registro IA, motor (con Piloto antes de Motor IA y Probar IA)
   if (zoomCaja) f2m.prepend(zoomCaja);
   if (motorBox) f2m.append(motorBox);
-  if (btnsMotor) ["btnTokens", "btnRegistroIA", "btnPiloto"].forEach(id => { const b = $i(id); if (b) btnsMotor.before(b); });
+  if (btnsMotor) ["btnTokens", "btnRegistroIA"].forEach(id => { const b = $i(id); if (b) btnsMotor.before(b); });
   // Línea 2: marca, modelo, título con Sugerir y Guardar, Borrar libro y Nuevo libro
   if (brand) f1.append(brand);
   if ($i("topStatus")) { if (motorBox) f2m.insertBefore($i("topStatus"), motorBox); else f2m.append($i("topStatus")); }
@@ -8034,7 +8034,7 @@ function colocarCabeceraFinal() {
   if ($i("btnNewBookTop")) f1.append($i("btnNewBookTop"));
   // Línea 3: pestañas (Libros incluido) y acciones
   if ($i("topTabs")) f2.append($i("topTabs"));
-  ["btnEjecutarPendientes", "btnRevisarLibros", "btnForzarIA", "btnDiskFile", "btnCancelActiveOp"].forEach(id => { const b = $i(id); if (b) f2.append(b); });
+  ["btnPiloto", "btnEjecutarPendientes", "btnRevisarLibros", "btnForzarIA", "btnDiskFile", "btnCancelActiveOp"].forEach(id => { const b = $i(id); if (b) f2.append(b); });
   const acc = f2.querySelector(":scope > .row");
   if (acc && !acc.children.length) acc.remove();
   const guardarDup = document.querySelector("#tab-ideas .seccion-guardar");
