@@ -585,7 +585,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V281</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V282</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">1 · Idea</button>
     <button data-tab="biblia">2 · Biblia</button>
@@ -1366,7 +1366,7 @@ textarea { resize: vertical; }
   </div>
 </div>
 
-<button type="button" class="btn primary" id="btnMuneco" style="position:fixed;left:12px;bottom:12px;z-index:59">🧸 Cuéntame tu idea</button>
+<button type="button" class="btn primary" id="btnMuneco" style="position:fixed;left:12px;bottom:12px;z-index:59;display:none">🧸 Cuéntame tu idea</button>
 <div class="muneco" id="muneco" hidden>
   <div class="muneco-top">
     <svg viewBox="0 0 64 64" aria-hidden="true">
@@ -7632,6 +7632,12 @@ setInterval(comprobarVersionNueva, 60000);
 (function () {
   const b = document.getElementById("btnBibliaHacerEscaleta");
   if (b) b.onclick = () => { const orig = document.getElementById("btnGenChaptersOutline"); if (orig) orig.click(); };
+})();
+// «Cuéntame tu idea» solo aparece al pulsar «+ Nuevo libro»
+(function () {
+  const nuevo = document.getElementById("btnNewBookTop");
+  const mu = document.getElementById("btnMuneco");
+  if (nuevo && mu) nuevo.addEventListener("click", () => { mu.style.display = ""; });
 })();
 // Botón «📚 Libros» en la cabecera: abre y cierra la lista de libros como desplegable
 (function () {
