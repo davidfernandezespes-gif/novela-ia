@@ -585,7 +585,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V285</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V286</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">1 · Idea</button>
     <button data-tab="biblia">2 · Biblia</button>
@@ -7119,6 +7119,8 @@ bootDisk();
   [lat, ses].forEach(n => { n.style.cssText = "display:flex;gap:4px;font-size:0.78rem;margin:0;white-space:nowrap"; });
   btns.style.cssText = "display:flex;gap:6px;margin:0";
   if (titulo) { titulo.style.cssText = "display:flex;gap:6px;font-size:0.78rem;white-space:nowrap"; caja.append(titulo); }
+  const tmSpan = $("#topMotor");
+  if (tmSpan) caja.append(tmSpan);
   caja.append(seg, lat, ses, btns);
   const tabs = $("#topTabs");
   const ref = tabs ? (tabs.closest(".top-centro") || tabs) : null;
@@ -7698,7 +7700,7 @@ setInterval(comprobarVersionNueva, 60000);
   caja.style.cssText = "display:flex;align-items:center;gap:4px;flex-shrink:0";
   caja.innerHTML = '<button type="button" class="btn sm" id="zoomMenos" title="Letra más pequeña">A−</button><span id="zoomValor" style="font-size:0.8rem;min-width:44px;text-align:center;color:var(--muted)"></span><button type="button" class="btn sm" id="zoomMas" title="Letra más grande">A+</button>';
   const motor = document.getElementById("topMotor");
-  if (motor) motor.insertAdjacentElement("afterend", caja); else bar.appendChild(caja);
+  bar.insertBefore(caja, bar.firstChild);
   const pintar = () => { document.getElementById("zoomValor").textContent = nivel + "%"; };
   const cambiar = d => {
     nivel = Math.min(150, Math.max(90, nivel + d));
