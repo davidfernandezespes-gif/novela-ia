@@ -713,7 +713,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V369</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V370</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -2869,6 +2869,7 @@ async function callOpenAICompatible(engine, prompt, temp, signal, system) {
         body: JSON.stringify({
           model,
           temperature: temp,
+          max_tokens: engine.maxTokens || undefined,
           stream: !!STREAM_HOOK,
           messages: [
             { role: "system", content: system },
@@ -2947,14 +2948,14 @@ async function callCloudChat(c, prompt, temp, signal, system) {
   return { text, model: c.model, usage: j.usage || null, entradaEst: (String(prompt || "").length + String(system || "").length) / 3.8, salidaEst: text.length / 3.8 };
 }
 
-async function runPrompt(prompt, tier = "default", system = null) {
+async function runPrompt(prompt, tier = "default", system = null, opts = null) {
   const sys = system || buildSystemPrompt(CUR_BOOK);
   const ctx = JOB_CTX;
   JOB_CTX = null;               // mientras espera la respuesta, la pantalla no queda atada al trabajo
   try {
     // Solo frena a los trabajos de la cola. Las acciones directas (botones, análisis de libro) no se quedan esperando.
     while (QUEUE_PAUSED && JOB_RUNNING && !CANCEL_REQUESTED) await new Promise(r => setTimeout(r, 400));
-    return await runPromptCore(prompt, tier, sys);
+    return await runPromptCore(prompt, tier, sys, opts);
   }
   finally { JOB_CTX = ctx; }    // al volver, el trabajo recupera su libro
 }
@@ -2967,17 +2968,17 @@ function registrarLlamada(e) {
   REGISTRO_IA = REGISTRO_IA.slice(0, 3000);
   try { localStorage.setItem(REGISTRO_IA_KEY, JSON.stringify(REGISTRO_IA)); } catch (err) {}
 }
-async function runPromptCore(prompt, tier = "default", system = null) {
+async function runPromptCore(prompt, tier = "default", system = null, opts = null) {
   CALL_STARTED_AT = Date.now();
   const inicio = Date.now();
-  try { return await runPromptCoreInner(prompt, tier, system); }
+  try { return await runPromptCoreInner(prompt, tier, system, opts); }
   catch (e) {
     if (!(e && e.name === "AbortError")) registrarLlamada({ ok: false, prov: AI_CFG.provider, modelo: "", ms: Date.now() - inicio, msg: String((e && e.message) || e).slice(0, 300) });
     throw e;
   }
   finally { CALL_STARTED_AT = 0; CALLS_DONE++; }
 }
-async function runPromptCoreInner(prompt, tier = "default", system = null) {
+async function runPromptCoreInner(prompt, tier = "default", system = null, opts = null) {
   const sysText = system || buildSystemPrompt(CUR_BOOK);
   if (CANCEL_REQUESTED) throw new DOMException("Cancelado por el usuario", "AbortError");
   const t0 = performance.now();
@@ -2989,7 +2990,7 @@ async function runPromptCoreInner(prompt, tier = "default", system = null) {
   const attempts = [];
   if (prov === "lmstudio" || prov === "auto") {
     attempts.push({ tag: "Bionic", run: () => callOpenAICompatibleRetry({
-      label: "LM Studio", url: AI_CFG.localUrl, model: AI_CFG.localModel, fallbackBase: "http://localhost:1234",
+      label: "LM Studio", url: AI_CFG.localUrl, model: AI_CFG.localModel, fallbackBase: "http://localhost:1234", maxTokens: opts && opts.maxTokens,
       onModel: m => { AI_CFG.localModel = m; persistAiCfg(); }
     }, prompt, temp, sig, sysText) });
   }
@@ -4721,7 +4722,7 @@ async function runRaeCorrection(onlyCur) {
 
     let raw = "";
     try {
-      raw = await runPrompt(promptRae, "strict");
+      raw = await runPrompt(promptRae, "strict", null, { maxTokens: 2500 });
     } catch (e) {
       raw = "";
     }
@@ -5959,7 +5960,7 @@ async function executeSingleAuditPass(targetBook) {
     const promptAudit = editorialPreamble(1) + "\n\nAudita la coherencia de estos capítulos (bloque " + (bi + 1) + " de " + bloques.length + "): nombres, heridas, objetos, saltos temporales y enlaces entre capítulos. Revisa solo inconsistencias reales; no inventes fallos ni repitas fallos ya corregidos. Devuelve SOLO JSON válido " + formato + ":\nCanon: " + String(b.canon || "").slice(0, 3000) + "\n" + (notesTxt ? "Notas:\n" + notesTxt.slice(0, 2000) + "\n" : "") + resolvedBlock + "\nFICHAS A AUDITAR:\n" + bloques[bi].join("\n") + (resto ? "\n\nRESUMEN CORTO DEL RESTO DE LA OBRA (solo para contrastar, no auditar):\n" + resto : "");
     let raw = "", obj = null, ultimoErr = null;
     for (let intento = 1; intento <= 3; intento++) {
-      raw = await runPrompt(promptAudit, "strict", SISTEMA_AUDIT);
+      raw = await runPrompt(promptAudit, "strict", SISTEMA_AUDIT, { maxTokens: 3000 });
       try { obj = parseLooseJsonObject(raw); ultimoErr = null; break; }
       catch (err) { ultimoErr = err; obj = null; }
     }
