@@ -585,7 +585,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V286</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V287</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">1 · Idea</button>
     <button data-tab="biblia">2 · Biblia</button>
@@ -7720,7 +7720,7 @@ setInterval(comprobarVersionNueva, 60000);
   const nombres = ["1 · Idea", "2 · Formato e ideas", "3 · Referencias", "4 · Adaptar libro"];
   const nav = document.createElement("div");
   nav.id = "ideasSecNav";
-  nav.style.cssText = "position:sticky;top:0;z-index:15;display:flex;gap:6px;flex-wrap:wrap;background:var(--surface-2);padding:8px;border-radius:10px;margin-bottom:10px;border:1px solid var(--line)";
+  nav.style.cssText = "display:flex;gap:6px;flex-wrap:nowrap;flex-shrink:0;align-items:center;margin:0";
   const botones = cards.map((c, i) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -7730,7 +7730,9 @@ setInterval(comprobarVersionNueva, 60000);
     nav.appendChild(b);
     return b;
   });
-  cards[0].parentNode.insertBefore(nav, cards[0]);
+  const filaTitulo = document.querySelector("#tab-ideas > .card:first-child .row");
+  const btnTitulo = document.getElementById("btnSuggestTitle");
+  if (filaTitulo && btnTitulo) filaTitulo.insertBefore(nav, btnTitulo); else cards[0].parentNode.insertBefore(nav, cards[0]);
   function mostrar(i) {
     cards.forEach((c, j) => { c.style.display = j === i ? "" : "none"; });
     botones.forEach((b, j) => { b.className = "btn sm" + (j === i ? " primary" : ""); });
@@ -7751,7 +7753,7 @@ setInterval(comprobarVersionNueva, 60000);
   };
   const nav = document.createElement("div");
   nav.className = "tab-sec-nav";
-  nav.style.cssText = "position:sticky;top:0;z-index:15;display:flex;gap:6px;flex-wrap:wrap;background:var(--surface-2);padding:8px;border-radius:10px;margin-bottom:10px;border:1px solid var(--line)";
+  nav.style.cssText = "display:flex;gap:6px;flex-wrap:nowrap;flex-shrink:0;align-items:center;margin:0";
   const botones = cards.map((c, i) => {
     const b = document.createElement("button");
     b.type = "button";
