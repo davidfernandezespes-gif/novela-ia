@@ -713,7 +713,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V348</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V349</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -2733,6 +2733,24 @@ function confirmarModificarBiblia(que) {
   if (!hayEscaletaOTexto(CUR_BOOK)) return true;
   return window.confirm("Este libro ya tiene escaleta o capítulos escritos. Si cambias " + que + ", los capítulos pueden dejar de encajar con la historia.\n\n¿Seguro que quieres cambiarlo?");
 }
+// V349: el texto de capítulo se agrupa en párrafos de hasta 4 renglones; los diálogos con raya van aparte
+function ordenarParrafos(t) {
+  if (!t) return t;
+  const lineas = String(t).replace(/\r/g, "").split("\n");
+  const out = [];
+  let cur = [];
+  const flush = () => { if (cur.length) { out.push(cur.join(" ")); cur = []; } };
+  for (const raw of lineas) {
+    const l = raw.trim();
+    if (!l) { flush(); continue; }
+    if (/^#|^cap[ií]tulo\s+\d/i.test(l)) { flush(); out.push(l); continue; }
+    if (/^[—–]/.test(l) || /^-\s/.test(l)) { flush(); out.push(l); continue; }
+    cur.push(l);
+    if (cur.length >= 4) flush();
+  }
+  flush();
+  return out.join("\n\n");
+}
 function cleanModelText(t) {
   return String(t || "").replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/^[\s\S]*?<\/think>/i, "").trim();
 }
@@ -4392,7 +4410,7 @@ async function draftChapterByIndex(idx, keepFacts, bookOverride = null) {
       const ta = $("#msTextArea");
       const prevScroll = ta ? ta.scrollTop : 0;
       targetBook.capitulos[idx].titulo = resolvedTitle;
-      targetBook.capitulos[idx].texto = txt.trim();
+      targetBook.capitulos[idx].texto = ordenarParrafos(txt.trim());
       targetBook.capitulos[idx].resumenLen = -1;
       saveSpecificBook(targetBook, true);
       if (VIEW_BOOK && VIEW_BOOK.id === targetBook.id) {
@@ -5795,7 +5813,7 @@ $("#btnFixAllAuditErrors").onclick = async () => {
         out = "";
       }
       if (out && out.trim()) {
-        cap.texto = out.trim();
+        cap.texto = ordenarParrafos(out.trim());
         if (!cap.titulo) cap.titulo = (sc && sc.titulo) || ("Capítulo " + capNum);
         cap.resumenLen = -1;
         f.resuelto = true;
@@ -5920,7 +5938,7 @@ async function executeFixAllPendingOnce(targetBook) {
       : "Repara este fallo de continuidad en el Capítulo " + capNum + " en español manteniendo el resto de la escena y la trama: " + JSON.stringify(f.problema || "") + ". Canon:\n" + (b.canon || "") + (prevTxt ? "\nFinal anterior:\n" + JSON.stringify(prevTxt) : "") + "\nCAPÍTULO ACTUAL:\n" + JSON.stringify(cap.texto);
     const out = await runPrompt(promptFix, "strict").catch(() => "");
     if (out && out.trim()) {
-      cap.texto = out.trim();
+      cap.texto = ordenarParrafos(out.trim());
       if (!cap.titulo) cap.titulo = (sc && sc.titulo) || ("Capítulo " + capNum);
       cap.resumenLen = -1;
       f.resuelto = true;
@@ -6313,7 +6331,7 @@ async function runUnifiedTotalPipeline(isResuming, targetBook) {
         }
         const cleaned = raw.trim().replace(/^```[a-z]*\n?/i, "").replace(/```$/i, "").trim();
         if (cleaned !== cap.texto) {
-          cap.texto = cleaned;
+          cap.texto = ordenarParrafos(cleaned);
           cap.resumenLen = -1;
           r0Changed = true;
           saveSpecificBook(book);
