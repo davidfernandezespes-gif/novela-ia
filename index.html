@@ -573,7 +573,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V260</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V261</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Ideas</button>
     <button data-tab="biblia">Biblia</button>
@@ -2628,7 +2628,7 @@ async function callOpenAICompatible(engine, prompt, temp, signal, system) {
   // Resto de modelos: del más completo al menos completo (si uno falla, se prueba el siguiente)
   models.filter(isChat).sort((a, b) => scoreForWriting({ id: b }) - scoreForWriting({ id: a })).forEach(id => { if (!candidates.includes(id)) candidates.push(id); });
   if (!candidates.length) candidates.push(models[0]);
-  const runtimeErrors = [];
+  const runtimeErrors = []; let ultimoErrorLocal = "";
   for (const model of candidates) {
     let res;
     try {
@@ -2654,6 +2654,7 @@ async function callOpenAICompatible(engine, prompt, temp, signal, system) {
       const txt = await res.text().catch(() => "");
       if ((res.status === 400 && /runtime|engine|not (loaded|registered)|failed to load/i.test(txt)) || res.status >= 500) {
         runtimeErrors.push(model);
+        ultimoErrorLocal = "HTTP " + res.status + ": " + txt.replace(/\s+/g, " ").slice(0, 200);
         continue; // este modelo no funciona ahora: probar el siguiente
       }
       throw new Error(`${engine.label} HTTP ${res.status}: ${txt.slice(0, 180)}`);
@@ -2691,7 +2692,7 @@ async function callOpenAICompatible(engine, prompt, temp, signal, system) {
     if (model !== engine.model && engine.onModel) { engine.onModel(model); setAutoStatus("Cambiado a " + model + " porque " + engine.model + " no respondió."); }
     return { text, model, usage, entradaEst: (String(prompt || "").length + String(system || "").length) / 3.8, salidaEst: text.length / 3.8 };
   }
-  throw new Error(`${engine.label}: ninguno de los modelos se pudo cargar o ejecutar (${runtimeErrors.join(", ")}). En LM Studio carga un modelo de texto grande (7B o más) y elígelo en Configuración, o pulsa ↻ Detectar.`);
+  throw new Error(`${engine.label}: ninguno de los modelos se pudo cargar o ejecutar (${runtimeErrors.join(", ")}). Último error de LM Studio → ${ultimoErrorLocal || "sin detalle"}. Revisa en LM Studio que haya un modelo cargado y que no se quede sin memoria; si el texto es muy largo, baja el tamaño del contexto. Luego pulsa ↻ Detectar.`);
 }
 
 async function callCloudChat(c, prompt, temp, signal, system) {
