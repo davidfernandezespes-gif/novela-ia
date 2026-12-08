@@ -579,7 +579,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V273</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V274</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">1 · Idea</button>
     <button data-tab="biblia">2 · Biblia</button>
@@ -664,10 +664,10 @@ textarea { resize: vertical; }
 
       <!-- TAB IDEAS -->
       <section id="tab-ideas" class="page-tab active">
-        <div class="card">
-          <label for="bookTitleInput">Título del libro activo</label>
-          <div class="row" style="gap:10px">
-            <input type="text" id="bookTitleInput" style="flex:1;font-size:1.15rem;font-family:Georgia,serif;font-weight:700">
+        <div class="card" style="padding:10px 14px">
+          <div class="row" style="gap:10px;align-items:center;flex-wrap:nowrap">
+            <label for="bookTitleInput" style="margin:0;white-space:nowrap;font-weight:600">Título del libro activo</label>
+            <input type="text" id="bookTitleInput" style="flex:1;min-width:0;font-size:1.05rem;font-family:Georgia,serif;font-weight:700">
             <button type="button" class="btn sm" id="btnSuggestTitle">✨ Sugerir títulos</button>
           </div>
           <div id="titleSuggestionsBox" class="row" style="margin-top:8px"></div>
