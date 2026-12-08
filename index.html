@@ -601,7 +601,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V300</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V301</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -8011,6 +8011,37 @@ $("#inpIdeasImg").onchange = async e => {
   bar.append(fila2m, fila1, fila2);
   cent.remove();
 })();
+// ===== Colocación final de la cabecera (3 líneas), por id; se repite al cargar para no perder el orden =====
+function colocarCabeceraFinal() {
+  const $i = id => document.getElementById(id);
+  const f1 = $i("topFila1"), f2m = $i("topFila2m"), f2 = $i("topFila2");
+  if (!f1 || !f2m || !f2) return;
+  const brand = document.querySelector("#topFila1 .brand-title") || document.querySelector(".brand-title");
+  const titulo = $i("bookTitleInput");
+  const filaTitulo = titulo && titulo.closest(".row");
+  const zoomCaja = $i("zoomMenos") && $i("zoomMenos").parentNode;
+  const motorBox = $i("topMotorBox");
+  const btnsMotor = $i("btnSideOpenMotor") && $i("btnSideOpenMotor").parentNode;
+  // Línea 1: zoom, Tokens, Registro IA, motor (con Piloto antes de Motor IA y Probar IA)
+  if (zoomCaja) f2m.prepend(zoomCaja);
+  if (motorBox) f2m.append(motorBox);
+  if (btnsMotor) ["btnTokens", "btnRegistroIA", "btnPiloto"].forEach(id => { const b = $i(id); if (b) btnsMotor.before(b); });
+  // Línea 2: marca, modelo, título con Sugerir y Guardar, Borrar libro y Nuevo libro
+  if (brand) f1.append(brand);
+  if ($i("topStatus")) f1.append($i("topStatus"));
+  if (filaTitulo) f1.append(filaTitulo);
+  if ($i("btnDelBookTop")) f1.append($i("btnDelBookTop"));
+  if ($i("btnNewBookTop")) f1.append($i("btnNewBookTop"));
+  // Línea 3: pestañas (Libros incluido) y acciones
+  if ($i("topTabs")) f2.append($i("topTabs"));
+  ["btnEjecutarPendientes", "btnRevisarLibros", "btnForzarIA", "btnDiskFile", "btnCancelActiveOp"].forEach(id => { const b = $i(id); if (b) f2.append(b); });
+  const acc = f2.querySelector(":scope > .row");
+  if (acc && !acc.children.length) acc.remove();
+  const guardarDup = document.querySelector("#tab-ideas .seccion-guardar");
+  if (guardarDup) guardarDup.remove();
+}
+colocarCabeceraFinal();
+window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
 </script>
 <script>
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
