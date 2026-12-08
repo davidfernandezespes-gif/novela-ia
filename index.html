@@ -697,7 +697,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V330</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V331</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -8210,7 +8210,7 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
   barra.id = "refsBiblioteca";
   barra.className = "row";
   barra.style.cssText = "gap:6px;margin-top:4px;grid-column:1 / -1;grid-row:auto";
-  barra.innerHTML = '<button type="button" class="btn sm" id="btnRefGuardarBib">💾 Guardar en biblioteca</button><button type="button" class="btn sm" id="btnRefAnadirBib">📚 Añadir de biblioteca</button><span id="refsBibInfo" style="font-size:.78rem;color:var(--muted)"></span>';
+  barra.innerHTML = '<button type="button" class="btn sm" id="btnRefGuardarBib">💾 Guardar en biblioteca</button><button type="button" class="btn sm" id="btnRefAnadirBib">📚 Añadir de biblioteca</button><button type="button" class="btn sm" id="btnRefLoteBib">📂 Subir lote a biblioteca</button><input type="file" id="inpRefLoteBib" multiple accept=".txt,.md" style="display:none"><span id="refsBibInfo" style="font-size:.78rem;color:var(--muted)"></span>';
   bloque.before(barra);
   const pintarInfo = () => { document.getElementById("refsBibInfo").textContent = lib.length ? ("Biblioteca: " + lib.length + " referencia(s)") : "Biblioteca vacía"; };
   pintarInfo();
@@ -8220,6 +8220,21 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
     refs.forEach(r => { if (!lib.some(x => x.nombre === r.nombre && x.tipo === r.tipo)) lib.push(JSON.parse(JSON.stringify(r))); });
     guardarLib(); pintarInfo();
     mostrarEnBarra("Referencias guardadas en la biblioteca.");
+  };
+  // Lote: sube varios libros de una vez a la biblioteca (cada uno se analiza entero)
+  const inpLote = document.getElementById("inpRefLoteBib");
+  document.getElementById("btnRefLoteBib").onclick = () => inpLote.click();
+  inpLote.onchange = async e => {
+    const files = [...(e.target.files || [])]; e.target.value = "";
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      mostrarEnBarra("Lote " + (i + 1) + " de " + files.length + ": «" + f.name + "»");
+      const txt = await f.text().catch(() => "");
+      const huella = await analizarEstiloLibro(txt, f.name).catch(() => txt.slice(0, 220));
+      lib.push({ id: nid(), nombre: f.name.replace(/\.[^.]+$/, ""), tipo: "estilo", voz: huella, ficha: huella });
+      guardarLib(); pintarInfo();
+    }
+    mostrarEnBarra("Lote terminado: " + files.length + " libro(s) añadidos a la biblioteca.");
   };
   document.getElementById("btnRefAnadirBib").onclick = () => {
     if (!CUR_BOOK) return;
