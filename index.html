@@ -697,7 +697,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V328</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V329</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -8177,6 +8177,62 @@ function colocarCabeceraFinal() {
 }
 colocarCabeceraFinal();
 window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
+// ===== Biblioteca de referencias compartida: se guarda en este navegador y sirve para todos los libros =====
+(function bibliotecaReferencias() {
+  const KEY = "nIA_studio_v5:refs_biblioteca";
+  let lib = [];
+  try { lib = JSON.parse(localStorage.getItem(KEY) || "[]") || []; } catch (e) { lib = []; }
+  const guardarLib = () => { try { localStorage.setItem(KEY, JSON.stringify(lib)); } catch (e) {} };
+  const bloque = document.getElementById("refsItemsBox");
+  if (!bloque) return;
+  const barra = document.createElement("div");
+  barra.id = "refsBiblioteca";
+  barra.className = "row";
+  barra.style.cssText = "gap:6px;margin-top:4px;grid-column:1 / -1;grid-row:auto";
+  barra.innerHTML = '<button type="button" class="btn sm" id="btnRefGuardarBib">💾 Guardar en biblioteca</button><button type="button" class="btn sm" id="btnRefAnadirBib">📚 Añadir de biblioteca</button><span id="refsBibInfo" style="font-size:.78rem;color:var(--muted)"></span>';
+  bloque.before(barra);
+  const pintarInfo = () => { document.getElementById("refsBibInfo").textContent = lib.length ? ("Biblioteca: " + lib.length + " referencia(s)") : "Biblioteca vacía"; };
+  pintarInfo();
+  document.getElementById("btnRefGuardarBib").onclick = () => {
+    const refs = (CUR_BOOK && CUR_BOOK.refs) || [];
+    if (!refs.length) { mostrarEnBarra("Este libro no tiene referencias que guardar."); return; }
+    refs.forEach(r => { if (!lib.some(x => x.nombre === r.nombre && x.tipo === r.tipo)) lib.push(JSON.parse(JSON.stringify(r))); });
+    guardarLib(); pintarInfo();
+    mostrarEnBarra("Referencias guardadas en la biblioteca.");
+  };
+  document.getElementById("btnRefAnadirBib").onclick = () => {
+    if (!CUR_BOOK) return;
+    if (!lib.length) { mostrarEnBarra("La biblioteca está vacía. Sube referencias y pulsa «Guardar en biblioteca»."); return; }
+    if (!Array.isArray(CUR_BOOK.refs)) CUR_BOOK.refs = [];
+    const bg = document.createElement("div");
+    bg.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px";
+    const box = document.createElement("div");
+    box.style.cssText = "background:#fff;color:#0f172a;border-radius:12px;max-width:520px;width:100%;max-height:80vh;overflow:auto;padding:14px";
+    box.innerHTML = '<h3 style="margin:0 0 8px">Biblioteca de referencias</h3><div id="bibList"></div><div style="text-align:right;margin-top:10px"><button type="button" class="btn sm" id="bibCerrar">Cerrar</button></div>';
+    bg.appendChild(box);
+    document.body.appendChild(bg);
+    const lista = box.querySelector("#bibList");
+    lib.forEach(r => {
+      const fila = document.createElement("div");
+      fila.className = "info-box";
+      fila.style.cssText = "display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px";
+      const ya = CUR_BOOK.refs.some(x => x.nombre === r.nombre && x.tipo === r.tipo);
+      fila.innerHTML = '<span><strong>' + esc(r.nombre) + '</strong> (' + esc(r.tipo) + ')</span>';
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn sm"; b.textContent = ya ? "Ya está" : "Añadir"; b.disabled = ya;
+      b.onclick = () => {
+        if (CUR_BOOK.refs.length >= 4) { mostrarEnBarra("Máximo 4 referencias por libro."); return; }
+        CUR_BOOK.refs.push(JSON.parse(JSON.stringify(r)));
+        saveStore(); renderIdeasPage();
+        b.textContent = "Ya está"; b.disabled = true;
+      };
+      fila.appendChild(b);
+      lista.appendChild(fila);
+    });
+    box.querySelector("#bibCerrar").onclick = () => bg.remove();
+    bg.onclick = e => { if (e.target === bg) bg.remove(); };
+  };
+})();
 </script>
 <script>
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
