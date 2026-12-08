@@ -713,7 +713,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V363</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V364</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -8842,6 +8842,118 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
       const i = sel.value; if (i === "") return;
       const p = (LS(PLS) || [])[+i]; if (p) inp.value = p.texto;
     };
+  }
+})();
+</script>
+<script>
+// V364: cuentos divididos en páginas, con un prompt de imagen por página y un estilo fijo para todas
+(function () {
+  const ESTILO_DEFECTO = "ilustración infantil de acuarela suave, contornos finos, paleta cálida y luminosa, fondo sencillo, sin texto ni letras en la imagen";
+  const PALABRAS_POR_PAGINA = 45;
+
+  function dividirEnPaginas(texto) {
+    const frases = String(texto || "").replace(/\r/g, "").split(/\n+/).flatMap(l => l.trim().split(/(?<=[.!?…»"])\s+/)).map(x => x.trim()).filter(Boolean);
+    const paginas = [];
+    let cur = [], n = 0;
+    frases.forEach(f => {
+      cur.push(f); n += f.split(/\s+/).length;
+      if (n >= PALABRAS_POR_PAGINA) { paginas.push(cur.join(" ")); cur = []; n = 0; }
+    });
+    if (cur.length) paginas.push(cur.join(" "));
+    return paginas;
+  }
+  function personajesTxt(book) {
+    const pj = ((book.bible && book.bible.personajes) || []).filter(p => p && p.nombre);
+    return pj.map(p => "- " + p.nombre + (p.descripcion ? ": " + p.descripcion : "")).join("\n");
+  }
+  async function promptImagen(book, estilo, textoPagina, numPagina) {
+    const sistema = "Eres director de arte de un libro infantil. Devuelves solo el prompt de imagen en español, en una o dos frases, sin comillas ni explicaciones.";
+    const user = "Escribe el prompt para ilustrar la página " + numPagina + " del cuento.\n" +
+      "ESTILO FIJO (repítelo tal cual en cada prompt): " + estilo + ".\n" +
+      (personajesTxt(book) ? "PERSONAJES (mismo aspecto siempre):\n" + personajesTxt(book) + "\n" : "") +
+      "TEXTO DE LA PÁGINA:\n" + textoPagina + "\n" +
+      "Describe la escena principal con el mismo estilo, sin texto escrito dentro de la imagen.";
+    const r = await runPrompt(user, "quick", sistema).catch(() => "");
+    return String(r || "").replace(/^["'«»\s]+|["'«»\s]+$/g, "").trim();
+  }
+
+  async function generarPaginas() {
+    if (!CUR_BOOK) return;
+    const btn = document.getElementById("btnPaginasCuento");
+    const estilo = (CUR_BOOK.pub && CUR_BOOK.pub.estiloIlustracion) || ESTILO_DEFECTO;
+    const caps = (CUR_BOOK.capitulos || []).filter(c => c && c.texto && c.texto.trim());
+    if (!caps.length) { mostrarEnBarra("No hay capítulos escritos para dividir."); return; }
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ Creando páginas…"; }
+    const paginas = [];
+    try {
+      let num = 0;
+      for (let ci = 0; ci < CUR_BOOK.capitulos.length; ci++) {
+        const c = CUR_BOOK.capitulos[ci];
+        if (!c || !c.texto || !c.texto.trim()) continue;
+        for (const texto of dividirEnPaginas(c.texto)) {
+          num++;
+          mostrarEnBarra("Página " + num + ": creando prompt de imagen…");
+          const prompt = await promptImagen(CUR_BOOK, estilo, texto, num);
+          paginas.push({ num, capitulo: ci + 1, titulo: c.titulo || ("Capítulo " + (ci + 1)), texto, prompt, estilo });
+        }
+      }
+      CUR_BOOK.paginas = paginas;
+      saveStore();
+      pintarPaginas();
+      mostrarEnBarra("Listo: " + paginas.length + " páginas con su prompt de imagen.");
+    } catch (e) {
+      mostrarEnBarra("No pude crear las páginas: " + (e && e.message ? e.message : e));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "📖 Dividir en páginas con imagen"; }
+    }
+  }
+
+  function pintarPaginas() {
+    let caja = document.getElementById("cajaPaginas");
+    if (!caja) return;
+    const pags = (CUR_BOOK && CUR_BOOK.paginas) || [];
+    if (!pags.length) { caja.innerHTML = '<div class="muted" style="font-size:.84rem">Todavía no hay páginas. Pulsa «Dividir en páginas con imagen».</div>'; return; }
+    caja.innerHTML = "";
+    pags.forEach(p => {
+      const d = document.createElement("div");
+      d.style.cssText = "border:1px solid #e5e7eb;border-radius:8px;padding:8px 10px;margin:6px 0;background:#fff;font-size:.86rem";
+      const cab = document.createElement("div"); cab.style.fontWeight = "600"; cab.textContent = "Página " + p.num + " · " + p.titulo;
+      const tx = document.createElement("div"); tx.style.margin = "4px 0"; tx.textContent = p.texto;
+      const pr = document.createElement("div"); pr.style.cssText = "color:#4338ca;font-size:.82rem"; pr.textContent = "🎨 " + p.prompt;
+      d.append(cab, tx, pr);
+      caja.appendChild(d);
+    });
+  }
+
+  function exportarPaginas() {
+    const pags = (CUR_BOOK && CUR_BOOK.paginas) || [];
+    if (!pags.length) { mostrarEnBarra("Primero crea las páginas."); return; }
+    const blob = new Blob([JSON.stringify({ libro: CUR_BOOK.titulo, estilo: pags[0].estilo, paginas: pags }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = (CUR_BOOK.titulo || "cuento") + "-paginas.json"; a.click();
+  }
+
+  // Sitio: pestaña Publicar, junto a la vista de lectura
+  const ref = document.getElementById("btnVistaLectura") || document.getElementById("btnExportEpub");
+  if (ref && !document.getElementById("btnPaginasCuento")) {
+    const bloque = document.createElement("div");
+    bloque.style.cssText = "margin-top:12px;padding-top:10px;border-top:1px solid var(--line,#e5e7eb)";
+    bloque.innerHTML =
+      '<strong style="font-size:.92rem">Cuento por páginas con imagen</strong>' +
+      '<div class="muted" style="font-size:.8rem;margin:4px 0 8px">Divide el cuento en páginas de unas 45 palabras y crea un prompt de imagen por página, con el mismo estilo para todas.</div>' +
+      '<label style="font-size:.84rem">Estilo fijo de las ilustraciones</label>' +
+      '<textarea id="estiloIlustracionTa" rows="2" style="width:100%;font-size:.84rem"></textarea>' +
+      '<div class="row" style="gap:8px;margin-top:6px">' +
+      '<button type="button" class="btn sm primary" id="btnPaginasCuento">📖 Dividir en páginas con imagen</button>' +
+      '<button type="button" class="btn sm" id="btnExportPaginas">⬇ Descargar páginas (.json)</button></div>' +
+      '<div id="cajaPaginas" style="margin-top:8px"></div>';
+    ref.parentElement.parentElement.insertBefore(bloque, ref.parentElement.nextSibling);
+    document.getElementById("btnPaginasCuento").onclick = generarPaginas;
+    document.getElementById("btnExportPaginas").onclick = exportarPaginas;
+    const est = document.getElementById("estiloIlustracionTa");
+    est.addEventListener("change", () => { if (CUR_BOOK) { CUR_BOOK.pub = CUR_BOOK.pub || {}; CUR_BOOK.pub.estiloIlustracion = est.value.trim(); saveStore(); } });
+    const refrescar = () => { if (!CUR_BOOK) return; est.value = (CUR_BOOK.pub && CUR_BOOK.pub.estiloIlustracion) || ESTILO_DEFECTO; pintarPaginas(); };
+    document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#btnPublicar, [data-tab='publicar'], #goToPublicarBtn")) setTimeout(refrescar, 200); }, true);
+    setTimeout(refrescar, 800);
   }
 })();
 </script>
