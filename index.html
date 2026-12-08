@@ -614,6 +614,18 @@ textarea { resize: vertical; }
 #cardReferencias > div > .desc { font-size: 0.8rem; line-height: 1.3; }
 #cardReferencias > div > .row { gap: 6px; flex-wrap: nowrap; }
 #cardReferencias select, #cardReferencias .btn { padding: 2px 8px; font-size: 0.8rem; }
+/* Compactar 01, 02 y 04: menos relleno, etiquetas y campos más bajos */
+#tab-ideas > .card.idea-01, #tab-ideas > .card.idea-02, #tab-ideas > .card.idea-04 { padding: 6px 10px !important; }
+#tab-ideas > .card.idea-01 h2, #tab-ideas > .card.idea-02 h2, #tab-ideas > .card.idea-04 h2 { font-size: 1rem; margin: 0; }
+#tab-ideas > .card.idea-01 .desc, #tab-ideas > .card.idea-02 .desc, #tab-ideas > .card.idea-04 .desc { margin: 0 0 4px; font-size: 0.8rem; line-height: 1.3; }
+#tab-ideas > .card.idea-01 label, #tab-ideas > .card.idea-02 label, #tab-ideas > .card.idea-04 label { font-size: 0.78rem; margin: 0 0 1px; line-height: 1.2; }
+#tab-ideas > .card.idea-01 input, #tab-ideas > .card.idea-01 select, #tab-ideas > .card.idea-02 input, #tab-ideas > .card.idea-02 select, #tab-ideas > .card.idea-04 input, #tab-ideas > .card.idea-04 select { padding: 3px 6px !important; font-size: 0.85rem; }
+#tab-ideas > .card.idea-02 .chip-btn { padding: 1px 6px; font-size: 0.74rem; }
+#tab-ideas > .card.idea-02 .row, #tab-ideas > .card.idea-04 .row { margin: 4px 0 0; gap: 6px; }
+#tab-ideas > .card.idea-02 > div, #tab-ideas > .card.idea-04 > div { margin-bottom: 4px; }
+#tab-ideas > .card.idea-04 .grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 4px 8px !important; margin-bottom: 4px; }
+#tab-ideas > .card.idea-04 .grid3 > div { margin: 0; }
+#tab-ideas > .card.idea-04 .btn, #tab-ideas > .card.idea-01 .btn { padding: 3px 8px; font-size: 0.8rem; }
 #cardReferencias h3 { font-size: 0.95rem; }
 #siguientePasoBar { display: none !important; }
 #busyLog { display: none !important; }
@@ -656,7 +668,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V319</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V320</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -8117,7 +8129,7 @@ function colocarCabeceraFinal() {
   });
   // Marca los bloques 01, 02 y 03 de Idea para verlos juntos
   const tI = $i("tab-ideas");
-  if (tI) [...tI.querySelectorAll(":scope > .card")].forEach(c => { const h = c.querySelector("h2"); if (h && /^0[123]\./.test(h.textContent.trim())) c.classList.add("idea-col"); if (h && /^01\./.test(h.textContent.trim())) c.classList.add("idea-01"); if (h && /^02\./.test(h.textContent.trim())) c.classList.add("idea-02"); });
+  if (tI) [...tI.querySelectorAll(":scope > .card")].forEach(c => { const h = c.querySelector("h2"); if (h && /^0[123]\./.test(h.textContent.trim())) c.classList.add("idea-col"); if (h && /^01\./.test(h.textContent.trim())) c.classList.add("idea-01"); if (h && /^02\./.test(h.textContent.trim())) c.classList.add("idea-02"); if (h && /^04\./.test(h.textContent.trim())) c.classList.add("idea-04"); });
   // El bloque 03 (Libros de referencia) pasa a su propia tarjeta, a la derecha del 02
   const h3ref = $i("refsTitleHeading");
   const bloque3 = h3ref && h3ref.parentNode;
