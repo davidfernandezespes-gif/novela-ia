@@ -713,7 +713,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V349</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V350</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -1706,6 +1706,7 @@ function loadStore() {
   CUR_BOOK = DB_BOOKS.libros.find(x => x.id === DB_BOOKS.activo) || DB_BOOKS.libros[0];
   MS_AUDIT_DATA = (CUR_BOOK && CUR_BOOK.auditData) || null;
   migrateBigCovers();
+  try { repararFormatoCapitulos(); } catch (e) { console.warn("No pude reparar el formato", e); }
 }
 
 // Cambio de libro: si hay trabajos, pregunta y espera a que terminen
@@ -2732,6 +2733,27 @@ function hayEscaletaOTexto(b) {
 function confirmarModificarBiblia(que) {
   if (!hayEscaletaOTexto(CUR_BOOK)) return true;
   return window.confirm("Este libro ya tiene escaleta o capítulos escritos. Si cambias " + que + ", los capítulos pueden dejar de encajar con la historia.\n\n¿Seguro que quieres cambiarlo?");
+}
+// V350: detecta capítulos con un renglón por frase (párrafos muy cortos) y los reagrupa solo
+function esFormatoRoto(t) {
+  const txt = String(t || "");
+  const ps = (txt.includes("\n\n") ? txt.split(/\n\s*\n/) : txt.split("\n")).map(x => x.trim()).filter(Boolean);
+  if (ps.length < 8) return false;
+  const palabras = ps.reduce((a, p) => a + p.split(/\s+/).length, 0);
+  return palabras / ps.length < 22;
+}
+function repararFormatoCapitulos() {
+  let arreglados = 0;
+  (DB_BOOKS.libros || []).forEach(b => {
+    (b.capitulos || []).forEach(c => {
+      if (c && c.texto && esFormatoRoto(c.texto)) {
+        const nuevo = ordenarParrafos(c.texto);
+        if (nuevo !== c.texto) { c.texto = nuevo; c.resumenLen = -1; arreglados++; }
+      }
+    });
+  });
+  if (arreglados) { saveStore(); console.info("Formato reparado en " + arreglados + " capítulo(s)."); }
+  return arreglados;
 }
 // V349: el texto de capítulo se agrupa en párrafos de hasta 4 renglones; los diálogos con raya van aparte
 function ordenarParrafos(t) {
