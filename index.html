@@ -585,7 +585,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V277</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V278</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">1 · Idea</button>
     <button data-tab="biblia">2 · Biblia</button>
@@ -7748,7 +7748,7 @@ setInterval(comprobarVersionNueva, 60000);
   if (!main || document.getElementById("siguientePasoBar")) return;
   const bar = document.createElement("div");
   bar.id = "siguientePasoBar";
-  bar.style.cssText = "position:sticky;bottom:0;z-index:20;display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:16px;padding:10px 14px;border-top:2px solid #2563eb;background:#eff6ff;border-radius:10px;box-shadow:0 -2px 10px rgba(15,23,42,.08)";
+  bar.style.cssText = "position:fixed;right:14px;bottom:64px;width:250px;z-index:70;display:none;flex-direction:column;align-items:stretch;gap:8px;padding:10px 12px;border:2px solid #2563eb;background:#eff6ff;border-radius:12px;box-shadow:0 8px 24px rgba(15,23,42,.18)";
   main.appendChild(bar);
   function pintar() {
     if (!CUR_BOOK) { bar.style.display = "none"; return; }
