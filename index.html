@@ -713,7 +713,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V360</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V361</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -5969,44 +5969,51 @@ async function executeSingleAuditPass(targetBook) {
 }
 
 async function executeFixAllPendingOnce(targetBook) {
+  // V361: un solo aviso por capítulo: todos sus fallos se corrigen en una sola llamada y con un mensaje corto
   const b = targetBook || CUR_BOOK;
   const aud = (b && b.auditData) || ((CUR_BOOK && CUR_BOOK.id === (b && b.id)) ? MS_AUDIT_DATA : null);
   if (!b || !aud || !Array.isArray(aud.fallos)) return { fixed: 0, errors: 0 };
   const isViewing = !!(CUR_BOOK && CUR_BOOK.id === b.id);
-  const pending = aud.fallos.filter(f => !f.resuelto);
+  const grupos = new Map();
+  aud.fallos.forEach(f => {
+    if (f.resuelto) return;
+    const n = Math.max(1, +(f.capitulo) || 1);
+    if (!grupos.has(n)) grupos.set(n, []);
+    grupos.get(n).push(f);
+  });
+  const total = [...grupos.values()].reduce((a, g) => a + g.length, 0);
   let fixed = 0;
   let errors = 0;
-  for (let i = 0; i < aud.fallos.length; i++) {
-    const f = aud.fallos[i];
-    if (f.resuelto) continue;
-    const capNum = Math.max(1, +(f.capitulo) || 1);
-    while (b.capitulos.length < capNum) {
-      b.capitulos.push({ titulo: "", texto: "", resumen: "", resumenLen: -1 });
-    }
+  const SISTEMA_FIX = "Eres un corrector de novelas en español. Devuelves solo el capítulo completo corregido, sin comentarios ni explicaciones, manteniendo la trama, el tono y los personajes.";
+  for (const [capNum, fallos] of grupos) {
+    while (b.capitulos.length < capNum) b.capitulos.push({ titulo: "", texto: "", resumen: "", resumenLen: -1 });
     const idx = capNum - 1;
     const cap = b.capitulos[idx];
     const isEmpty = !cap.texto || !cap.texto.trim();
-    if (isViewing) setMsFixAllStatus("Corrigiendo (" + (fixed + errors + 1) + "/" + pending.length + ") · Cap. " + capNum + ": " + String(f.problema || "").slice(0, 80) + "...", false);
-    const prevTxt = idx > 0 && b.capitulos[idx - 1] && b.capitulos[idx - 1].texto ? b.capitulos[idx - 1].texto.slice(-1400) : "";
+    if (isViewing) setMsFixAllStatus("Corrigiendo Cap. " + capNum + " (" + fallos.length + " fallo(s)) · " + (fixed + errors) + "/" + total + " hechos", false);
+    const prevTxt = idx > 0 && b.capitulos[idx - 1] && b.capitulos[idx - 1].texto ? b.capitulos[idx - 1].texto.slice(-900) : "";
     const sc = (b.escenas || []).find(e => +(e.capitulo) === capNum);
+    const lista = fallos.map((f, k) => (k + 1) + ". " + (f.problema || "")).join("\n");
     const promptFix = isEmpty
-      ? "Escribe el Capítulo " + capNum + " en español con continuidad total con la historia. Problema detectado: " + JSON.stringify(f.problema || "") + ". " + (sc ? "Escena prevista: " + (sc.titulo || "") + " - " + (sc.que || "") + ". " : "") + "Canon:\n" + (b.canon || "") + "\nSinopsis:\n" + ((b.bible && b.bible.sinopsis) || "") + (prevTxt ? "\nFinal anterior:\n" + JSON.stringify(prevTxt) : "")
-      : "Repara este fallo de continuidad en el Capítulo " + capNum + " en español manteniendo el resto de la escena y la trama: " + JSON.stringify(f.problema || "") + ". Canon:\n" + (b.canon || "") + (prevTxt ? "\nFinal anterior:\n" + JSON.stringify(prevTxt) : "") + "\nCAPÍTULO ACTUAL:\n" + JSON.stringify(cap.texto);
-    const out = await runPrompt(promptFix, "strict").catch(() => "");
+      ? "Escribe el Capítulo " + capNum + " en español con continuidad total con la historia." + (sc ? " Escena prevista: " + (sc.titulo || "") + " - " + (sc.que || "") + "." : "") + "\nCanon:\n" + (b.canon || "") + (prevTxt ? "\nFinal anterior:\n" + prevTxt : "") + "\nProblemas a evitar:\n" + lista
+      : "Corrige estos fallos de continuidad del Capítulo " + capNum + " manteniendo el resto de la escena:\n" + lista + "\nCanon:\n" + (b.canon || "") + (prevTxt ? "\nFinal anterior:\n" + prevTxt : "") + "\nCAPÍTULO ACTUAL:\n" + cap.texto;
+    const out = await runPrompt(promptFix, "strict", SISTEMA_FIX).catch(() => "");
     if (out && out.trim()) {
       cap.texto = ordenarParrafos(out.trim());
       if (!cap.titulo) cap.titulo = (sc && sc.titulo) || ("Capítulo " + capNum);
       cap.resumenLen = -1;
-      f.resuelto = true;
-      if (!Array.isArray(b.resolvedAuditIssues)) b.resolvedAuditIssues = [];
-      b.resolvedAuditIssues.push("Cap. " + capNum + ": " + (f.problema || ""));
+      fallos.forEach(f => {
+        f.resuelto = true;
+        if (!Array.isArray(b.resolvedAuditIssues)) b.resolvedAuditIssues = [];
+        b.resolvedAuditIssues.push("Cap. " + capNum + ": " + (f.problema || ""));
+        fixed++;
+      });
       b.auditData = aud;
       if (isViewing) MS_AUDIT_DATA = aud;
-      fixed++;
       saveSpecificBook(b, true);
       if (isViewing) renderMsAuditFindings();
     } else {
-      errors++;
+      errors += fallos.length;
     }
   }
   return { fixed, errors };
