@@ -585,7 +585,7 @@ textarea { resize: vertical; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V288</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V287</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">1 · Idea</button>
     <button data-tab="biblia">2 · Biblia</button>
@@ -7105,20 +7105,6 @@ async function bootDisk() {
 loadStore();
 renderAll();
 bootDisk();
-// ===== Cabecera en 3 líneas: pestañas y botones de acción en la misma fila =====
-(function unirFilaTabsYAcciones() {
-  const tabs = document.getElementById("topTabs");
-  const cent = tabs && tabs.closest(".top-centro");
-  const acc = cent && cent.parentNode && cent.parentNode.querySelector(":scope > .row");
-  if (!cent || !acc) return;
-  const linea = document.createElement("div");
-  linea.id = "topLineaTabs";
-  linea.style.cssText = "display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:nowrap;justify-content:space-between";
-  tabs.style.cssText = "flex-shrink:1;min-width:0;overflow-x:auto;flex-wrap:nowrap";
-  acc.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:nowrap;justify-content:flex-end;max-width:none;flex-shrink:0;margin:0";
-  linea.append(tabs, acc);
-  cent.append(linea);
-})();
 // ===== Controles del motor en la barra superior (se mueven, siguen siendo los mismos botones) =====
 (function moverControlesMotorArriba() {
   const barra = document.querySelector(".topbar");
