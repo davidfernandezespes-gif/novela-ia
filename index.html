@@ -697,7 +697,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V334</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V335</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -8344,6 +8344,39 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
     });
     box.querySelector("#bibCerrar").onclick = () => bg.remove();
     bg.onclick = e => { if (e.target === bg) bg.remove(); };
+  };
+})();
+// ===== Géneros, subgéneros y temáticas desde la biblioteca: marca en la pestaña Idea lo que indican los libros analizados =====
+(function generosDesdeBiblioteca() {
+  const btnDame = document.getElementById("btnGen6Ideas");
+  if (!btnDame) return;
+  const b = document.createElement("button");
+  b.type = "button"; b.id = "btnGenerosBiblioteca"; b.className = "btn sm";
+  b.textContent = "🏷 Géneros de la biblioteca";
+  b.title = "Marca los géneros, subgéneros y temáticas LGBTQ+ que aparecen en las referencias de la biblioteca";
+  btnDame.after(b);
+  b.onclick = () => {
+    if (!CUR_BOOK) return;
+    let bib = [];
+    try { bib = JSON.parse(localStorage.getItem("nIA_studio_v5:refs_biblioteca") || "[]") || []; } catch (e) { bib = []; }
+    const temas = bib.map(r => String(r.tema || "").toLowerCase()).filter(Boolean);
+    if (!temas.length) { mostrarEnBarra("Ningún libro de la biblioteca tiene temática todavía. Analízalos primero."); return; }
+    const contiene = (texto, opcion) => {
+      const o = opcion.toLowerCase();
+      const partes = o.split(/[\s\/()+-]+/).filter(x => x.length > 3);
+      return texto.includes(o) || (partes.length && partes.every(p => texto.includes(p)));
+    };
+    let nuevos = 0;
+    const añadir = (lista, valor) => { if (!lista.includes(valor)) { lista.push(valor); nuevos++; } };
+    Object.keys(GENEROS_MAP).forEach(g => {
+      if (temas.some(t => contiene(t, g))) añadir(UI_STATE.gen, g);
+      GENEROS_MAP[g].forEach(sg => { if (temas.some(t => contiene(t, sg))) añadir(UI_STATE.subgen, sg); });
+    });
+    LGBT_OPTS.forEach(op => { if (op !== "Heterosexual" && temas.some(t => contiene(t, op))) añadir(UI_STATE.lgbt, op); });
+    CUR_BOOK.bible.genero = [...UI_STATE.gen]; CUR_BOOK.bible.subgenero = [...UI_STATE.subgen];
+    CUR_BOOK.bible.lgbtTipos = [...UI_STATE.lgbt];
+    saveStore(); renderIdeasPage();
+    mostrarEnBarra(nuevos ? "Añadidos " + nuevos + " géneros, subgéneros o temáticas desde la biblioteca." : "La biblioteca no añade nada nuevo a este libro.");
   };
 })();
 </script>
