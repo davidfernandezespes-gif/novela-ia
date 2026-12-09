@@ -715,7 +715,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V399</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V400</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -2973,13 +2973,13 @@ async function callOpenAICompatible(engine, prompt, temp, signal, system) {
   let cargados = [];
   try {
     const r2 = await fetch(base + "/api/v0/models", { signal });
-    if (r2.ok) { const d2 = await r2.json(); cargados = (Array.isArray(d2.data) ? d2.data : []).filter(m => m && m.state === "loaded").map(m => m.id).filter(id => models.includes(id)); }
+    if (r2.ok) { const d2 = await r2.json(); cargados = (Array.isArray(d2.data) ? d2.data : []).filter(m => m && m.state === "loaded").map(m => m.id).filter(id => models.includes(id) && isChat(id)); }
   } catch (e) { if (e.name === "AbortError") throw e; }
   cargados.forEach(id => { if (!candidates.includes(id)) candidates.push(id); });
-  if (models.includes(engine.model) && !candidates.includes(engine.model)) candidates.push(engine.model);
+  if (models.includes(engine.model) && isChat(engine.model) && !candidates.includes(engine.model)) candidates.push(engine.model);
   // Resto de modelos: del más completo al menos completo (si uno falla, se prueba el siguiente)
   models.filter(isChat).sort((a, b) => scoreForWriting({ id: b }) - scoreForWriting({ id: a })).forEach(id => { if (!candidates.includes(id)) candidates.push(id); });
-  if (!candidates.length) candidates.push(models[0]);
+  if (!candidates.length) candidates.push(models.find(isChat) || models[0]);
   const runtimeErrors = []; let ultimoErrorLocal = "";
   for (const model of candidates) {
     let res;
