@@ -752,7 +752,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V444</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V445</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -9030,8 +9030,10 @@ function pintarVistaBiblioteca(force) {
   if (!lib.length) html += '<div class="muted" style="font-size:.84rem">Todavía no hay libros. Sube uno o varios: cada uno se clasifica solo con título, autor, género, subgénero y temática.</div>';
   [...grupos.keys()].sort().forEach(g => {
     const libros = new Set(); grupos.get(g).forEach(arr => arr.forEach(x => libros.add(x)));
-    html += '<details open style="margin-top:6px"><summary style="cursor:pointer;font-weight:600">' + esTxt(g) + ' · ' + libros.size + ' libro(s)</summary>' +
-      '<div style="margin:4px 0 6px"><button type="button" class="btn sm" data-act="guia" data-g="' + esTxt(g) + '">🧠 Guía de «' + esTxt(g) + '»</button></div>';
+    // Cerrados por defecto; se recuerda cuáles abres tú para que no se cierren al marcar un libro
+    const abierto = window.__refsAbiertos && window.__refsAbiertos.has(g) ? " open" : "";
+    html += '<details' + abierto + ' data-g="' + esTxt(g) + '" style="margin-top:6px"><summary style="cursor:pointer;font-weight:600">' + esTxt(g) + ' · ' + libros.size + ' libro(s)</summary>' +
+      '<div style="margin:4px 0 6px"><button type="button" class="btn sm" data-act="guia" data-g="' + esTxt(g) + '" title="Crea un prompt de escritura que une la esencia de todos los libros de este género">✍️ Prompt de escritura de «' + esTxt(g) + '»</button></div>';
     [...grupos.get(g).keys()].sort().forEach(sg => {
       if (sg !== "sin subgénero") html += '<div style="margin:4px 0 0 10px;font-size:.86rem;font-weight:600">' + esTxt(sg) + ' · ' + grupos.get(g).get(sg).length + '</div>';
       html += '<div style="margin-left:10px">' + grupos.get(g).get(sg).map(fila).join("") + '</div>';
@@ -9042,6 +9044,12 @@ function pintarVistaBiblioteca(force) {
 }
 (function vistaBibliotecaRefs() {
   const estado = t => { const e = document.getElementById("refsVistaEstado"); if (e) e.textContent = t; };
+  window.__refsAbiertos = window.__refsAbiertos || new Set();
+  document.addEventListener("toggle", e => {
+    const d = e.target;
+    if (!d || d.tagName !== "DETAILS" || !d.closest || !d.closest("#refsVistaBiblioteca") || !d.dataset.g) return;
+    if (d.open) window.__refsAbiertos.add(d.dataset.g); else window.__refsAbiertos.delete(d.dataset.g);
+  }, true);
   document.addEventListener("change", e => {
     const t = e.target;
     if (t && t.matches && t.matches('#refsVistaBiblioteca input[type="checkbox"]')) {
