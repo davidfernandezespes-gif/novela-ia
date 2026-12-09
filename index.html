@@ -747,7 +747,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V421</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V422</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -2619,7 +2619,7 @@ function faltasLibro(b) {
   const completos = caps.filter(c => c && c.texto && c.texto.trim() && cuenta(c.texto) >= umbral && /[.!?…»"”)]\s*$/.test(c.texto.trim())).length;
   const pend = Math.max(0, total - completos);
   if (pend > 0) f.push({ label: "Redactar " + pend + " cap.", btn: "btnAutoWriteBook", det: "Faltan " + pend + " de " + total + " capítulos por redactar." });
-  else if (!(b.pipelineJob && b.pipelineJob.status === "completed")) f.push({ label: "Revisión final", btn: "btnRunAllThreeTotal", det: "Todos los capítulos están escritos. Falta la revisión final del libro." });
+  // V422: la revisión final ya no es un paso manual: se ejecuta sola al terminar el último capítulo
   return f;
 }
 function ejecutarFalta(b, btnId) {
@@ -3612,7 +3612,7 @@ function renderPublishPage() {
 document.querySelectorAll("#topTabs button").forEach(b => b.onclick = () => switchPage(b.dataset.tab));
 // Botones «← Anterior» en cada pestaña del flujo, arriba y abajo (el flujo sigue el orden de las pestañas)
 (function(){
-  const ORDEN = ["ideas", "biblia", "capitulos", "manuscrito", "publicar", "lector"];
+  const ORDEN = ["ideas", "biblia", "capitulos", "publicar", "lector"];
   const NOMBRES = { ideas: "Ideas", biblia: "Biblia", capitulos: "Capítulos", manuscrito: "Manuscrito", publicar: "Publicar", lector: "Lector" };
   ORDEN.forEach((id, i) => {
     if (i === 0) return;
@@ -4718,6 +4718,70 @@ function montarDiarioBox() {
   });
 }
 setInterval(() => { try { montarDiarioBox(); renderDiarioBox(); } catch (e) {} }, 1500);
+// V422: la pestaña Revisar desaparece; su estado se muestra dentro de Escribir y no hay botón manual
+(function () {
+  const sec = document.getElementById("tab-capitulos");
+  const card = document.getElementById("msMasterPipelineCard");
+  const btnManual = document.getElementById("btnRunAllThreeTotal");
+  const navRev = document.querySelector('#topTabs button[data-tab="manuscrito"]');
+  if (navRev) navRev.style.display = "none";
+  const revSec = document.getElementById("tab-manuscrito");
+  if (revSec) revSec.style.display = "none";
+  if (btnManual) btnManual.style.display = "none";
+  if (sec && card) { const titulo = card.querySelector("strong"); if (titulo) titulo.textContent = "Revisión automática del libro"; sec.insertBefore(card, sec.children[1] || null); }
+  const st = document.getElementById("msMasterPipelineSummary");
+  if (st) st.textContent = "Se ejecuta sola al terminar el último capítulo: continuidad, RAE y lector 0, repetido hasta que no quede ningún fallo.";
+})();
+
+// ===== Revisión automática: al terminar el último capítulo se revisa sola, sin botón =====
+const REV_AUTO_MAX_RONDAS = 4;
+let REV_AUTO_EN_CURSO = false;
+function capitulosTotales(b) { return Math.max(1, b.numCaps || (b.capitulos || []).length || 1); }
+function libroCompleto(b) {
+  const n = capitulosTotales(b);
+  for (let i = 0; i < n; i++) { const c = (b.capitulos || [])[i]; if (!c || !c.texto || !c.texto.trim()) return false; }
+  return true;
+}
+function firmaTextos(b) { return JSON.stringify((b.capitulos || []).map(c => (c && c.texto) || "")); }
+async function revisarAlTerminar(b) {
+  if (!b || REV_AUTO_EN_CURSO || !libroCompleto(b)) return;
+  if (b.revisionFirma === firmaTextos(b)) return;   // ya revisado tal cual
+  REV_AUTO_EN_CURSO = true;
+  const op = beginCancellableOp("Revisión automática");
+  try {
+    for (let ronda = 1; ronda <= REV_AUTO_MAX_RONDAS; ronda++) {
+      if (isOpCancelled(op)) break;
+      const antes = firmaTextos(b);
+      setBusyDetail("revisión automática · ronda " + ronda + " de " + REV_AUTO_MAX_RONDAS);
+      mostrarEnBarra("Revisión automática · ronda " + ronda + " de " + REV_AUTO_MAX_RONDAS + ": continuidad, RAE y lector 0.");
+      await runUnifiedTotalPipeline(false, b);
+      let job = getBookPipelineJob(b);
+      // Si una llamada falla (sin IA, JSON roto), espera y reanuda la misma tarea hasta terminar o cancelar
+      let esperas = 0;
+      while (job.status === "paused" && !isOpCancelled(op) && esperas < 500) {
+        esperas++;
+        await new Promise(r => setTimeout(r, 60000));
+        if (isOpCancelled(op)) break;
+        await runUnifiedTotalPipeline(true, b);
+        job = getBookPipelineJob(b);
+      }
+      if (isOpCancelled(op)) break;
+      const pendientes = ((b.auditData && b.auditData.fallos) || []).filter(f => !f.resuelto).length;
+      if (firmaTextos(b) === antes && pendientes === 0 && job.status === "completed") {
+        b.revisionFirma = firmaTextos(b);
+        saveSpecificBook(b, true);
+        mostrarEnBarra("✓ Revisión automática terminada: sin fallos de continuidad, RAE ni lector 0.");
+        break;
+      }
+      if (ronda === REV_AUTO_MAX_RONDAS) mostrarEnBarra("Revisión automática: tras " + ronda + " rondas todavía hay cambios o fallos. Revisa el texto o pulsa «Continuar tarea guardada».");
+    }
+  } catch (e) {
+    if (!((e && e.name === "AbortError") || isOpCancelled(op))) mostrarEnBarra("Revisión automática parada: " + ((e && e.message) || e));
+  } finally {
+    REV_AUTO_EN_CURSO = false;
+    endCancellableOp(op);
+  }
+}
 
 async function draftChapterByIndex(idx, keepFacts, bookOverride = null) {
   const targetBook = bookOverride || CUR_BOOK;
@@ -4796,6 +4860,7 @@ async function draftChapterByIndex(idx, keepFacts, bookOverride = null) {
       btnDraft.textContent = origDraftTxt || ("✨ Redactar capítulo " + (idx + 1));
     }
   }
+  if (targetBook.capitulos[idx] && targetBook.capitulos[idx].texto && libroCompleto(targetBook)) await revisarAlTerminar(targetBook);
 }
 $("#btnMsDraft").onclick = async () => {
   const op = typeof beginCancellableOp === "function" ? beginCancellableOp("Redactar capítulo") : 0;
@@ -6005,6 +6070,7 @@ $("#btnAutoWriteBook").onclick = async () => {
   const total = Math.max(1, CUR_BOOK.numCaps || CUR_BOOK.capitulos.length || 10);
   if (!CUR_BOOK.escenas || !CUR_BOOK.escenas.length) { (window.__origOutlineClick && window.__origOutlineClick()); }
   for (let i = 0; i < total; i++) { if (CUR_BOOK.capitulos[i] && CUR_BOOK.capitulos[i].texto && CUR_BOOK.capitulos[i].texto.trim()) continue; await draftChapterByIndex(i, false); }
+  if (libroCompleto(CUR_BOOK)) await revisarAlTerminar(CUR_BOOK);
 };
 $("#btnEscSaveVer").onclick = () => {
   if (!(CUR_BOOK.escenas || []).length) { showBannerError("No hay escaleta que guardar."); return; }
@@ -6140,7 +6206,7 @@ async function runBookAdaptation(rewriteChapters) {
   CUR_BOOK = newBook;
   saveStore();
   renderAll();
-  switchPage(rewriteChapters ? "manuscrito" : "biblia");
+  switchPage(rewriteChapters ? "capitulos" : "biblia");
 }
 $("#btnAdaptRewriteFullBook").onclick = () => runBookAdaptation(true);
 $("#btnAdaptOnlyBibleCanonFirst").onclick = () => runBookAdaptation(false);
