@@ -752,7 +752,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V445</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V446</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -2427,6 +2427,7 @@ async function crearGuiasGenero(onEstado) {
   if (!lib.length) throw new Error("La biblioteca está vacía.");
   const sinTema = lib.filter(x => !temasDeLibro(x).length && (x.ficha || x.voz));
   for (let i = 0; i < sinTema.length; i++) {
+    await esperarHuecoLibre(() => false, () => onEstado("Guías en pausa: hay libros nuevos en marcha."));
     const x = sinTema[i];
     onEstado("Clasificando " + (i + 1) + "/" + sinTema.length + ": " + x.nombre);
     const t = await runPrompt("Indica género y subgénero de este libro según su huella de estilo: una sola línea con 3 a 5 palabras clave separadas por comas. Solo esa línea.\n" + (x.ficha || x.voz), "quick", SIS).catch(() => "");
@@ -2438,6 +2439,7 @@ async function crearGuiasGenero(onEstado) {
   const guias = guiasLeer();
   const terminos = [...mapa.keys()];
   for (let t = 0; t < terminos.length; t++) {
+    await esperarHuecoLibre(() => false, () => onEstado("Guías en pausa: hay libros nuevos en marcha."));
     const k = terminos[t];
     const lista = mapa.get(k).filter(x => x.ficha || x.voz);
     if (!lista.length) continue;
@@ -2626,6 +2628,14 @@ function faltasLibro(b) {
   // La revisión final se ejecuta sola al terminar el último capítulo; si no consta como hecha sobre el texto actual, se señala como falta
   if (pend === 0 && !libroTerminado(b)) f.push({ label: "Revisión final", btn: "btnRunAllThreeTotal", det: "Falta la revisión final (auditoría, RAE y lector 0) sobre el texto actual. Pulsa para lanzarla." });
   return f;
+}
+// Trabajo de biblioteca en segundo plano: espera a que no haya libros nuevos en marcha o en cola (prioridad a lo que escribes)
+async function esperarHuecoLibre(parado, aviso) {
+  let avisado = false;
+  while ((JOB_RUNNING || JOB_QUEUE.length) && !parado()) {
+    if (!avisado && aviso) { aviso(); avisado = true; }
+    await new Promise(r => setTimeout(r, 4000));
+  }
 }
 function ejecutarFalta(b, btnId) {
   if (!b) return;
@@ -9085,6 +9095,8 @@ function pintarVistaBiblioteca(force) {
       try {
         for (let i = 0; i < pend.length; i++) {
           if (window.__clasif.parar || isOpCancelled(op)) break;
+          await esperarHuecoLibre(() => window.__clasif.parar || isOpCancelled(op), () => estado("Clasificación en pausa: hay libros nuevos en marcha."));
+          if (window.__clasif.parar || isOpCancelled(op)) break;
           const x = pend[i];
           estado("Clasificando " + (i + 1) + "/" + pend.length + " · " + limpiarTituloRef(x.nombre) + " · " + ok + " con éxito");
           setBusyDetail("clasificando " + (i + 1) + "/" + pend.length);
@@ -9339,6 +9351,8 @@ function abrirFichaLibro(id) {
     if (btnLote) btnLote.textContent = "⏹ Parar lote";
     let fallidos = 0;
     for (let i = 0; i < files.length; i++) {
+      if (LOTE.parar || isOpCancelled(opLote)) break;
+      await esperarHuecoLibre(() => LOTE.parar || isOpCancelled(opLote), () => mostrarEnBarra("Análisis de carpeta en pausa: hay libros nuevos en marcha. Sigue cuando haya un hueco."));
       if (LOTE.parar || isOpCancelled(opLote)) break;
       const f = files[i];
       const fila = filas[i];
