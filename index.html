@@ -752,7 +752,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V438</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V439</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -7378,8 +7378,11 @@ function encolarFaltasDeLibro(b) {
 function revisarTodosLosLibros() {
   // Un solo clic: revisa todos los libros y pone en Pendientes todo lo que les falte, sin ventanas intermedias
   const libros = DB_BOOKS.libros.map(b => (CUR_BOOK && b.id === CUR_BOOK.id) ? CUR_BOOK : b);
+  // Orden de trabajo: primero el libro al que menos le queda (el que antes termina), luego el siguiente; a igual falta, alfabético
+  const porFaltan = b => 100 - bookProgressPct(b);
+  const enOrden = libros.slice().sort((a, b) => (porFaltan(a) - porFaltan(b)) || String(a.titulo || "").localeCompare(String(b.titulo || ""), "es", { sensitivity: "base" }));
   let n = 0, librosConPasos = 0;
-  libros.forEach(b => {
+  enOrden.forEach(b => {
     const k = encolarFaltasDeLibro(b);
     if (k) { n += k; librosConPasos++; }
   });
