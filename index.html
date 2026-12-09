@@ -748,7 +748,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V426</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V428</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -840,7 +840,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
         </div>
         <div class="card idea-col" id="cardReferencias">
           <div style="margin:0">
-          <h3 id="refsTitleHeading" style="font-size:1rem;margin:0 0 4px">03. Libros de referencia (0/4)</h3>
+          <h3 id="refsTitleHeading" style="font-size:1rem;margin:0 0 4px">1. Libros de referencia (0/4)</h3>
           <p class="desc">Extrae una huella de estilo compacta (~80 palabras) para imitar tu voz sin reenviar libros enteros en cada capítulo.</p>
           <div class="row">
             <select id="refKindSelect" style="width:auto">
@@ -855,7 +855,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
           </div>
         </div>
         <div class="card">
-          <h2>04. Inspirar, continuar o adaptar un libro existente</h2>
+          <h2>2. Inspirar, continuar o adaptar un libro existente</h2>
           <p class="desc" style="margin:2px 0 6px">Usa una referencia, otro de tus libros o sube uno para continuarlo, abrir su final, idear un Libro 2 o cambiar género, LGBTQ+ o intensidad.</p>
           <div class="grid3">
             <div>
@@ -2480,7 +2480,7 @@ function librosNutrientes(book) {
 function pintarRefsAuto() {
   if (!CUR_BOOK) return;
   const titulo = document.getElementById("refsTitleHeading");
-  if (titulo) titulo.textContent = "03. Libros de referencia (" + (CUR_BOOK.refs || []).length + "/4) · nutrido por " + librosNutrientes(CUR_BOOK).size + " libro(s) de la biblioteca";
+  if (titulo) titulo.textContent = "1. Libros de referencia (" + (CUR_BOOK.refs || []).length + "/4) · nutrido por " + librosNutrientes(CUR_BOOK).size + " libro(s) de la biblioteca";
   let caja = document.getElementById("refsAutoBox");
   if (!caja) {
     caja = document.createElement("div");
@@ -3243,7 +3243,7 @@ function renderIdeasPage() {
   $("#ideasCapsInput").value = CUR_BOOK.numCaps || 30;
   if (typeof pintarRecomendacionCaps === "function") pintarRecomendacionCaps();
   $("#ideasIntensitySelect").value = CUR_BOOK.bible.intensidad || "sutil";
-  $("#refsTitleHeading").textContent = `03. Libros de referencia (${(CUR_BOOK.refs || []).length}/4)`;
+  $("#refsTitleHeading").textContent = `1. Libros de referencia (${(CUR_BOOK.refs || []).length}/4)`;
   $("#refsItemsBox").innerHTML = (CUR_BOOK.refs || []).map(r => `<div class="info-box"><strong>${esc(r.nombre)}</strong> (${esc(r.tipo)}): ${esc(r.voz || "")}</div>`).join("");
   pintarRefsAuto();
 
@@ -8952,6 +8952,159 @@ function colocarCabeceraFinal() {
 }
 colocarCabeceraFinal();
 window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
+// ===== Ficha de cada libro de referencia: título, autor, género, subgénero y temática =====
+async function clasificarLibroRef(x, texto) {
+  const SIS = "Eres un bibliotecario. Devuelves solo JSON válido en español.";
+  const muestra = String(texto || x.ficha || x.voz || "").slice(0, 4000);
+  const raw = await runPrompt('Identifica este libro (título, autor, género, subgénero y temática). Si no estás seguro del autor o del título exacto, deduce lo más probable del texto y del nombre del archivo ("' + x.nombre + '"). Devuelve SOLO JSON: {"titulo":"...","autor":"...","genero":["..."],"subgenero":["..."],"tematica":["..."]}, con 1 a 3 valores por lista, en minúsculas y en español.\n\nTEXTO:\n' + muestra, "quick", SIS).catch(() => "");
+  let o = null;
+  try { o = parseLooseJsonObject(raw); } catch (e) { o = null; }
+  if (!o || typeof o !== "object") return false;
+  const lista = v => (Array.isArray(v) ? v : String(v || "").split(/[,;]/)).map(t => String(t).trim().toLowerCase()).filter(Boolean).slice(0, 3);
+  x.titulo = String(o.titulo || x.nombre).trim();
+  x.autor = String(o.autor || "").trim();
+  x.genero = lista(o.genero); x.subgenero = lista(o.subgenero); x.tematica = lista(o.tematica);
+  x.tema = [...x.genero, ...x.subgenero, ...x.tematica].join(", ");
+  return true;
+}
+// Guía de un grupo de libros (género, subgénero o selección libre): lotes de 10 y unión final
+async function crearGuiaConLibros(nombre, lista) {
+  const SIS = "Eres un analista literario. Respondes en español, de forma concreta, sin citar frases ni nombres propios.";
+  const partes = [];
+  for (let c = 0; c < lista.length; c += 10) {
+    const grupo = lista.slice(c, c + 10);
+    const r = await runPrompt("Estas son huellas de estilo de libros del grupo «" + nombre + "». Extrae las REGLAS que estos libros comparten, como instrucciones directas para un autor (empieza cada regla con «Haz», «Evita» o «Usa»). Cubre voz y punto de vista, ritmo de frases, diálogos, léxico, tono del género y cómo abrir y cerrar escenas. Sin nombres de libros ni frases citadas.\n\n" + grupo.map(x => x.voz || x.ficha || "").join("\n---\n"), "strict", SIS).catch(() => "");
+    if (r && r.trim()) partes.push(r.trim());
+  }
+  if (!partes.length) throw new Error("La IA no devolvió reglas para «" + nombre + "».");
+  let guia = partes.join("\n");
+  if (partes.length > 1) {
+    const u = await runPrompt("Une estas reglas de un mismo grupo en una guía de escritura de unas 250 palabras, en instrucciones directas y con énfasis en las reglas repetidas. Termina con «EVITA:» y tres prohibiciones, y con «RECURSOS:» y tres recursos. Sin nombres ni frases citadas.\n\n" + partes.join("\n---\n"), "strict", SIS).catch(() => "");
+    if (u && u.trim()) guia = u.trim();
+  }
+  const guias = guiasLeer();
+  guias[normTerm(nombre)] = { guia: guia.trim(), libros: lista.map(x => x.nombre), n: lista.length, fecha: Date.now(), grupo: nombre };
+  guiasGuardar(guias);
+}
+// Vista de la biblioteca agrupada por género → subgénero, con selección para una guía grupal
+let REFS_SEL = new Set();
+let VISTA_FIRMA = "";
+const esTxt = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function pintarVistaBiblioteca(force) {
+  const cont = document.getElementById("refsVistaBiblioteca");
+  if (!cont) return;
+  const lib = libroLista();
+  const firma = JSON.stringify(lib.map(x => [x.id, x.titulo, x.autor, x.genero, x.subgenero, x.tematica, x.tema]));
+  if (!force && firma === VISTA_FIRMA) return;
+  VISTA_FIRMA = firma;
+  const sinFicha = lib.filter(x => !(x.genero && x.genero.length)).length;
+  const grupos = new Map();   // género → subgénero → libros
+  lib.forEach(x => {
+    (x.genero && x.genero.length ? x.genero : ["sin género"]).forEach(g => {
+      if (!grupos.has(g)) grupos.set(g, new Map());
+      (x.subgenero && x.subgenero.length ? x.subgenero : ["sin subgénero"]).forEach(sg => {
+        const m = grupos.get(g);
+        if (!m.has(sg)) m.set(sg, []);
+        if (!m.get(sg).includes(x)) m.get(sg).push(x);
+      });
+    });
+  });
+  const fila = x => {
+    const tags = [...(x.tematica || [])].map(t => '<span class="pill" style="font-size:.72rem">' + esTxt(t) + '</span>').join(" ");
+    return '<div style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line,#e5e7eb)">' +
+      '<input type="checkbox" data-id="' + esTxt(x.id) + '"' + (REFS_SEL.has(x.id) ? " checked" : "") + ' style="margin-top:4px">' +
+      '<div style="flex:1;min-width:0"><div><b>' + esTxt(x.titulo || x.nombre) + '</b>' + (x.autor ? ' <span class="muted">· ' + esTxt(x.autor) + '</span>' : "") + '</div>' +
+      '<div style="font-size:.78rem;color:var(--muted)">' + esTxt((x.genero || []).join(", ") || "sin clasificar") + (x.subgenero && x.subgenero.length ? " / " + esTxt(x.subgenero.join(", ")) : "") + '</div>' +
+      (tags ? '<div style="margin-top:2px">' + tags + '</div>' : "") + '</div>' +
+      '<button type="button" class="btn sm" data-act="editar" data-id="' + esTxt(x.id) + '" title="Corregir título, autor, género, subgénero o temática">✏️</button></div>';
+  };
+  let html = '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0">' +
+    '<strong style="font-size:.9rem">Biblioteca por género (' + lib.length + ' libro(s))</strong>' +
+    (sinFicha ? '<button type="button" class="btn sm" data-act="clasificar">🏷️ Clasificar ' + sinFicha + ' sin ficha</button>' : "") +
+    '<button type="button" class="btn sm primary" data-act="grupal">🧠 Guía grupal con seleccionados (' + REFS_SEL.size + ')</button>' +
+    '<span id="refsVistaEstado" class="muted" style="font-size:.8rem"></span></div>';
+  if (!lib.length) html += '<div class="muted" style="font-size:.84rem">Todavía no hay libros. Sube uno o varios: cada uno se clasifica solo con título, autor, género, subgénero y temática.</div>';
+  [...grupos.keys()].sort().forEach(g => {
+    const libros = new Set(); grupos.get(g).forEach(arr => arr.forEach(x => libros.add(x)));
+    html += '<details open style="margin-top:6px"><summary style="cursor:pointer;font-weight:600">' + esTxt(g) + ' · ' + libros.size + ' libro(s)</summary>' +
+      '<div style="margin:4px 0 6px"><button type="button" class="btn sm" data-act="guia" data-g="' + esTxt(g) + '">🧠 Guía de «' + esTxt(g) + '»</button></div>';
+    [...grupos.get(g).keys()].sort().forEach(sg => {
+      if (sg !== "sin subgénero") html += '<div style="margin:4px 0 0 10px;font-size:.86rem;font-weight:600">' + esTxt(sg) + ' · ' + grupos.get(g).get(sg).length + '</div>';
+      html += '<div style="margin-left:10px">' + grupos.get(g).get(sg).map(fila).join("") + '</div>';
+    });
+    html += '</details>';
+  });
+  cont.innerHTML = html;
+}
+(function vistaBibliotecaRefs() {
+  const estado = t => { const e = document.getElementById("refsVistaEstado"); if (e) e.textContent = t; };
+  document.addEventListener("change", e => {
+    const t = e.target;
+    if (t && t.matches && t.matches('#refsVistaBiblioteca input[type="checkbox"]')) {
+      if (t.checked) REFS_SEL.add(t.dataset.id); else REFS_SEL.delete(t.dataset.id);
+      pintarVistaBiblioteca(true);
+    }
+  });
+  document.addEventListener("click", async e => {
+    const b = e.target && e.target.closest ? e.target.closest('#refsVistaBiblioteca button[data-act]') : null;
+    if (!b) return;
+    const act = b.dataset.act;
+    const lib = libroLista();
+    if (act === "editar") {
+      const x = lib.find(y => y.id === b.dataset.id); if (!x) return;
+      const v = window.prompt("Título | Autor | Género | Subgénero | Temática (separa géneros y temáticas con comas)", [x.titulo || x.nombre, x.autor || "", (x.genero || []).join(", "), (x.subgenero || []).join(", "), (x.tematica || []).join(", ")].join(" | "));
+      if (v == null) return;
+      const p = v.split("|").map(t => t.trim());
+      const l = t => (t || "").split(",").map(z => z.trim().toLowerCase()).filter(Boolean);
+      x.titulo = p[0] || x.nombre; x.autor = p[1] || ""; x.genero = l(p[2]); x.subgenero = l(p[3]); x.tematica = l(p[4]);
+      x.tema = [...x.genero, ...x.subgenero, ...x.tematica].join(", ");
+      window.bibliotecaGuardar(); pintarVistaBiblioteca(true);
+      return;
+    }
+    if (act === "clasificar") {
+      const pend = lib.filter(x => !(x.genero && x.genero.length));
+      let ok = 0;
+      for (let i = 0; i < pend.length; i++) {
+        estado("Clasificando " + (i + 1) + "/" + pend.length + ": " + pend[i].nombre + "...");
+        if (await clasificarLibroRef(pend[i], null).catch(() => false)) ok++;
+      }
+      window.bibliotecaGuardar(); pintarVistaBiblioteca(true);
+      estado("✓ Clasificados " + ok + " de " + pend.length + ".");
+      return;
+    }
+    let lista = [], nombre = "";
+    if (act === "guia") { nombre = b.dataset.g; lista = lib.filter(x => (x.genero || []).includes(nombre) || (nombre === "sin género" && !(x.genero && x.genero.length))); }
+    if (act === "grupal") {
+      lista = lib.filter(x => REFS_SEL.has(x.id));
+      if (!lista.length) { estado("Marca primero los libros que quieres en la guía."); return; }
+      nombre = window.prompt("Nombre de la guía grupal:", lista.map(x => (x.genero || [])[0] || "").filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" + ") || "grupo") || "";
+      nombre = nombre.trim(); if (!nombre) return;
+    }
+    if (!lista.length) { estado("No hay libros en este grupo."); return; }
+    const op = beginCancellableOp("Guía de referencia");
+    b.disabled = true;
+    try {
+      estado("Creando la guía «" + nombre + "» con " + lista.length + " libro(s)...");
+      await crearGuiaConLibros(nombre, lista);
+      estado("✓ Guía «" + nombre + "» creada con " + lista.length + " libro(s).");
+    } catch (err) {
+      estado((isOpCancelled(op) ? "Guía cancelada." : "No se pudo crear la guía: " + ((err && err.message) || err)));
+    } finally {
+      endCancellableOp(op); b.disabled = false;
+    }
+  });
+  setInterval(() => {
+    try {
+      const card = document.getElementById("cardReferencias");
+      if (card && !document.getElementById("refsVistaBiblioteca")) {
+        const d = document.createElement("div"); d.id = "refsVistaBiblioteca"; d.style.cssText = "margin-top:10px";
+        card.appendChild(d);
+      }
+      pintarVistaBiblioteca(false);
+    } catch (e) {}
+  }, 1500);
+})();
+
 // ===== Biblioteca de referencias compartida: se guarda en este navegador y sirve para todos los libros =====
 (function bibliotecaReferencias() {
   const KEY = "nIA_studio_v5:refs_biblioteca";
@@ -9086,7 +9239,9 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
         const txt = await extraerTexto(f);
         if (!txt || txt.trim().length < 500) throw new Error("no se pudo leer texto del archivo");
         const huella = await analizarEstiloLibro(txt, f.name);
-        lib.push({ id: nid(), nombre: nombreSinExt, tipo: "estilo", tema: window.__ultimoTema || "", voz: huella, ficha: huella });
+        const nuevoRef = { id: nid(), nombre: nombreSinExt, tipo: "estilo", tema: window.__ultimoTema || "", voz: huella, ficha: huella };
+        lib.push(nuevoRef);
+        await clasificarLibroRef(nuevoRef, txt).catch(() => false);   // título, autor, género, subgénero y temática
         subidos[claveTitulo(nombreSinExt)] = { nombre: nombreSinExt, fecha: Date.now() }; guardarSub();
         guardarLib(); pintarInfo();
         fila.ms = Date.now() - fila.t0;
