@@ -747,7 +747,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V419</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V420</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -4626,6 +4626,52 @@ function pintarMsDraftStatus() {
   box.textContent = msg;
 }
 
+// ===== Diario de la novela: resumen acumulado de cada capítulo que recibe la siguiente escritura =====
+const DIARIO_MAX_CHARS = 6000;
+function diarioTexto(book, hastaIdx) {
+  const d = (book && book.diario) || {};
+  const lineas = Object.keys(d).map(k => +k).filter(n => !isNaN(n) && (hastaIdx === undefined || n <= hastaIdx)).sort((a, b) => a - b)
+    .map(n => "Cap. " + n + ": " + String(d[n] || "").trim()).filter(l => l.length > 8);
+  let txt = lineas.join("\n");
+  if (txt.length > DIARIO_MAX_CHARS) txt = "..." + txt.slice(-DIARIO_MAX_CHARS);
+  return txt;
+}
+async function actualizarDiarioCapitulo(book, idx) {
+  const cap = book.capitulos[idx];
+  if (!cap || !cap.texto || !cap.texto.trim()) return;
+  const r = await runPrompt("Resume el Capítulo " + (idx + 1) + " en español en 120 a 160 palabras, solo con hechos: qué pasa, dónde está cada personaje al final, heridas, objetos y pactos, y qué queda abierto. Sin introducción ni comentarios.\n\"\"\"" + cap.texto.slice(0, 9000) + "\"\"\"", "strict");
+  const limpio = String(r || "").replace(/\s+/g, " ").trim();
+  if (limpio.length < 40) return;
+  book.diario = book.diario || {};
+  book.diario[idx + 1] = limpio;
+}
+function renderDiarioBox() {
+  const ta = document.getElementById("diarioNovelaTa");
+  if (!ta || !CUR_BOOK) return;
+  if (document.activeElement === ta) return;
+  ta.value = diarioTexto(CUR_BOOK);
+}
+function montarDiarioBox() {
+  if (document.getElementById("diarioNovelaBox")) return;
+  const area = document.getElementById("msTextArea");
+  if (!area) return;
+  const det = document.createElement("details");
+  det.id = "diarioNovelaBox"; det.style.cssText = "margin:6px 0 10px";
+  det.innerHTML = '<summary style="cursor:pointer;font-size:.86rem;font-weight:600">📓 Diario de la novela (lo que la IA recuerda de los capítulos anteriores)</summary>' +
+    '<div class="muted" style="font-size:.78rem;margin:4px 0">Se crea solo al terminar cada capítulo. Puedes corregirlo: cada línea «Cap. N: …» es el resumen que recibe la IA al escribir el siguiente capítulo.</div>' +
+    '<textarea id="diarioNovelaTa" rows="6" style="width:100%;font-size:.84rem"></textarea>';
+  area.parentElement.insertBefore(det, area);
+  const ta = det.querySelector("#diarioNovelaTa");
+  ta.addEventListener("change", () => {
+    if (!CUR_BOOK) return;
+    const nuevo = {};
+    ta.value.split("\n").forEach(l => { const m = l.match(/^\s*Cap\.\s*(\d+)\s*:\s*(.+)$/i); if (m) nuevo[+m[1]] = m[2].trim(); });
+    CUR_BOOK.diario = nuevo;
+    saveStore();
+  });
+}
+setInterval(() => { try { montarDiarioBox(); renderDiarioBox(); } catch (e) {} }, 1500);
+
 async function draftChapterByIndex(idx, keepFacts, bookOverride = null) {
   const targetBook = bookOverride || CUR_BOOK;
   if (!targetBook) { setMsDraftStatus("No hay libro abierto para redactar.", true); return; }
@@ -4654,7 +4700,7 @@ async function draftChapterByIndex(idx, keepFacts, bookOverride = null) {
   const exigenciaPal = " EXTENSIÓN OBLIGATORIA: al menos " + minCap + " palabras (ideal entre " + minCap + " y " + maxCap + "). Un capítulo más corto no sirve: si la escena se queda corta, amplíala con acción, diálogo y detalle concreto, sin repetir ni rellenar.";
   const basePrompt = keepFacts
     ? "Reescribe el capítulo " + (idx + 1) + " (\"" + resolvedTitle + "\") conservando exactamente los mismos hechos, personajes y sucesos. Ajusta el registro del lenguaje a las reglas de LENGUAJE del sistema:\n\"\"\"" + (existingCap.texto || "") + "\"\"\""
-    : "Escribe el capítulo " + (idx + 1) + " (\"" + resolvedTitle + "\") en español. " + buildBookStyleDirective(targetBook) + " " + (planDesc ? "Plan: " + planDesc + ". " : "") + "Canon: " + (targetBook.canon || "") + ". Sinopsis: " + (targetBook.bible.sinopsis || targetBook.bible.braindump || "") + ". " + (prevTxt ? "Final anterior:\n" + prevTxt : "") + exigenciaPal;
+    : "Escribe el capítulo " + (idx + 1) + " (\"" + resolvedTitle + "\") en español. " + buildBookStyleDirective(targetBook) + " " + (planDesc ? "Plan: " + planDesc + ". " : "") + "Canon: " + (targetBook.canon || "") + ". Sinopsis: " + (targetBook.bible.sinopsis || targetBook.bible.braindump || "") + ". " + (diarioTexto(targetBook, idx) ? "Lo que ya ha pasado en la novela (diario):\n" + diarioTexto(targetBook, idx) + "\n" : "") + (prevTxt ? "Final anterior:\n" + prevTxt : "") + exigenciaPal;
 
   try {
     // Se pasa la Biblia del libro que se redacta, no la que esté en pantalla en ese momento
@@ -4680,6 +4726,7 @@ async function draftChapterByIndex(idx, keepFacts, bookOverride = null) {
       targetBook.capitulos[idx].texto = ordenarParrafos(txt.trim());
       targetBook.capitulos[idx].resumenLen = -1;
       saveSpecificBook(targetBook, true);
+      try { setBusyDetail("actualizando diario tras capítulo " + (idx + 1)); await actualizarDiarioCapitulo(targetBook, idx); saveSpecificBook(targetBook, true); } catch (eDiario) {}
       if (VIEW_BOOK && VIEW_BOOK.id === targetBook.id) {
         $("#msChapterSel").value = String(idx + 1);
         VIEW_BOOK._activeCapIdx = idx;
