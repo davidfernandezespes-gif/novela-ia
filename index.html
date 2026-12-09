@@ -715,7 +715,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V389</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V390</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -6740,8 +6740,12 @@ document.addEventListener("click", e => {
 }, true);
 function refrescarBotonesIA() {
   const ocupado = !!(JOB_RUNNING || ACTIVE_OP_ID > 0);
+  if (!ocupado) window.IA_BTN_ID = null;   // nada en marcha: ningún botón debe quedarse en «Trabajando»
   document.querySelectorAll('button[data-ia="1"]').forEach(b => {
-    const activo = ocupado && b.id && b.id === window.IA_BTN_ID;
+    // Solo el botón que de verdad lanzó el trabajo en marcha
+    const activo = ocupado && b.id && (
+      (JOB_RUNNING && JOB_RUNNING.btnId === b.id) ||
+      (ACTIVE_OP_ID > 0 && b.id === window.IA_BTN_ID));
     if (activo) {
       if (b.dataset.label === undefined) b.dataset.label = b.textContent;
       b.textContent = "⏳ Trabajando…"; b.disabled = true; b.setAttribute("aria-busy", "true");
@@ -6750,6 +6754,7 @@ function refrescarBotonesIA() {
     }
   });
 }
+setInterval(() => { try { refrescarBotonesIA(); } catch (e) {} }, 1000);
 function renderBusyBar() {
   refrescarBotonesIA();
   const bar = $("#busyBar"); if (!bar) return;
