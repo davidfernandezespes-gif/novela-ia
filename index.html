@@ -752,7 +752,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V440</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V441</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -9248,7 +9248,10 @@ function abrirFichaLibro(id) {
   // Lote: sube varios libros de una vez a la biblioteca (cada uno se analiza entero)
   const inpLote = document.getElementById("inpRefLoteBib");
   document.getElementById("btnRefLoteBib").onclick = () => inpLote.click();
-  document.getElementById("btnRefCarpetaBib").onclick = () => document.getElementById("inpRefCarpetaBib").click();
+  document.getElementById("btnRefCarpetaBib").onclick = () => {
+    if (window.__loteEnMarcha) { window.__loteEnMarcha.parar = true; mostrarEnBarra("Parando el lote… se guarda lo ya analizado."); return; }
+    document.getElementById("inpRefCarpetaBib").click();
+  };
   const btnGuias = document.getElementById("btnRefGuiasGenero");
   btnGuias.onclick = async () => {
     if (btnGuias.disabled) return;
@@ -9278,6 +9281,7 @@ function abrirFichaLibro(id) {
   };
   // Procesa un lote de archivos (de la selección múltiple o de una carpeta entera con sus subcarpetas)
   const procesarLote = async (todos) => {
+    if (window.__loteEnMarcha) { mostrarEnBarra("Ya hay un lote en marcha. Pulsa «⏹ Parar lote» si quieres detenerlo."); return; }
     let files = todos.filter(f => /\.(txt|md|epub|pdf|docx)$/i.test(f.name) && !/^\./.test(f.name));
     if (!files.length) { pintarLote("No hay libros (.txt, .md, .epub, .pdf, .docx) en lo elegido.", []); return; }
     // Pasada rápida solo por título: fuera los que ya están en la biblioteca y los repetidos dentro del lote (p. ej. .epub y .pdf del mismo libro)
@@ -9303,8 +9307,14 @@ function abrirFichaLibro(id) {
       return "Lote: " + hechos + " de " + files.length + " procesados · quedan " + quedan + eta + (media ? " · media " + Math.round(media / 1000) + " s por libro" : "") + (omitidos ? " · " + omitidos + " omitido(s) por título repetido o ya subido" : "");
     };
     pintarLote(titulo(), filas);
+    // Trabajo en segundo plano: se puede seguir usando la app; se para con «⏹ Parar lote» o con «Cancelar»
+    const LOTE = window.__loteEnMarcha = { parar: false };
+    const opLote = beginCancellableOp("Lote de biblioteca");
+    const btnLote = document.getElementById("btnRefCarpetaBib");
+    if (btnLote) btnLote.textContent = "⏹ Parar lote";
     let fallidos = 0;
     for (let i = 0; i < files.length; i++) {
+      if (LOTE.parar || isOpCancelled(opLote)) break;
       const f = files[i];
       const fila = filas[i];
       const nombreSinExt = f.name.replace(/\.[^.]+$/, "");
@@ -9326,6 +9336,15 @@ function abrirFichaLibro(id) {
         fila.icono = "⚠️"; fila.nota = "no guardado: " + (err && err.message ? err.message : "error desconocido") + ". Comprueba que LM Studio esté encendido y con modelo cargado.";
       }
       pintarLote(titulo(), filas);
+    }
+    const parado = LOTE.parar || isOpCancelled(opLote);
+    const guardados = filas.filter(x => x.icono === "✅").length;
+    endCancellableOp(opLote); window.__loteEnMarcha = null;
+    if (btnLote) btnLote.textContent = "🗂 Subir carpeta (con subcarpetas)";
+    if (parado) {
+      pintarLote("Lote parado: " + guardados + " de " + files.length + " guardados. Vuelve a elegir la misma carpeta para seguir: lo ya guardado se salta.", filas);
+      mostrarEnBarra("Lote parado. Lo ya guardado se conserva.");
+      return;
     }
     pintarLote("Lote terminado: " + (files.length - fallidos) + " de " + files.length + " guardados" + (fallidos ? " (" + fallidos + " con error)" : ""), filas);
     mostrarEnBarra("Lote terminado.");
