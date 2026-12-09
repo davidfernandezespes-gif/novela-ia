@@ -715,7 +715,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V406</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V407</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -6423,7 +6423,10 @@ function renderMasterPipelineUI() {
     stBox.style.background = "var(--warn-bg)";
     stBox.style.color = "var(--danger)";
     const errJson = /JSON|Expected|Unexpected|position/i.test(job.lastError || "");
-    const aviso = errJson
+    const cancelada = /Cancelado por el usuario/i.test(job.lastError || "");
+    const aviso = cancelada
+      ? "Lo cancelaste tú, así que <b>no se reanuda sola</b>. Pulsa «Continuar tarea guardada» cuando quieras seguir."
+      : errJson
       ? "La IA sí respondió, pero el texto no salió como JSON válido, así que el ciclo se paró. No es falta de IA: esperar no lo arregla. Lo reintento cada 5 minutos con la misma petición, y puede volver a fallar hasta que la respuesta salga bien."
       : "Se reanudará <b>sola</b> en cuanto vuelva a haber IA (compruebo cada 5 minutos, sin límite de intentos).";
     stBox.innerHTML = "<b>Tarea guardada a medias en «" + esc(b.titulo) + "»</b> (etapa: <code>" + esc(job.stage) + "</code>, ronda " + (job.auditRound || 1) + ", cap. " + ((job.capCursor || 0) + 1) + "). Motivo: " + esc(job.lastError || "Interrumpido / sin IA") + ". " + aviso;
