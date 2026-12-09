@@ -713,7 +713,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V376</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V377</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -2327,14 +2327,56 @@ function buildSystemPrompt(book) {
   if (b.voz && String(b.voz).trim()) parts.push("# VOZ DEL AUTOR\n" + String(b.voz).trim());
   parts.push("# LENGUAJE\n" + (LENGUAJE_RULES[b.lenguaje] || LENGUAJE_RULES.natural));
   if (AI_CFG.estilo && String(AI_CFG.estilo).trim()) parts.push("# FORMA DE ESCRIBIR DEL AUTOR (obligatoria en toda la prosa)\n" + String(AI_CFG.estilo).trim());
-  const refs = book && Array.isArray(book.refs) ? book.refs : [];
-  if (refs.length) parts.push("# ADN ESTILÍSTICO DE REFERENCIA (imita la forma, nunca copies frases ni tramas)\n" + refs.map(r => "- " + r.nombre + " (" + r.tipo + "): " + (r.ficha || r.voz || "")).join("\n"));
+  const refsManuales = book && Array.isArray(book.refs) ? book.refs : [];
+  const refs = [...refsManuales, ...refsAutoNombres(book).map(x => Object.assign({}, x, { auto: true }))];
+  if (refs.length) parts.push("# ADN ESTILÍSTICO DE REFERENCIA (imita la forma, nunca copies frases ni tramas)\n" + refs.map(r => "- " + r.nombre + " (" + r.tipo + (r.auto ? ", elegido por género/temática" : "") + "): " + (r.ficha || r.voz || "")).join("\n"));
   if (book && book.canon && String(book.canon).trim()) parts.push("# CANON (obligatorio, no contradecir)\n" + String(book.canon).trim());
   parts.push("# PROSA\nShow, don't tell: muestra las emociones en acciones y objetos concretos. Ritmo irregular: alterna frases secas con periodos largos.\n" + ANTI_IA);
   parts.push("# SALIDA\nEntrega directamente la prosa, sin saludos, introducciones, notas ni comentarios. Si la instrucción pide JSON, un esquema o una lista, responde solo con eso, exactamente en el formato pedido.");
   return parts.join("\n\n");
 }
 
+// Elige hasta 3 libros de la biblioteca cuya temática coincida con el género o subgénero del libro
+function refsAutoParaBook(book) {
+  const lib = typeof window.bibliotecaLista === "function" ? window.bibliotecaLista() : [];
+  if (!book || !lib.length) return [];
+  const norm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const bi = book.bible || {};
+  const terminos = [...(bi.genero || []), ...(bi.subgenero || [])].map(norm).filter(t => t.length > 2);
+  if (!terminos.length) return [];
+  return lib
+    .map(x => { const tema = norm(x.tema); return { x, p: tema ? terminos.filter(t => tema.includes(t)).length : 0 }; })
+    .filter(o => o.p > 0)
+    .sort((a, b) => b.p - a.p)
+    .slice(0, 3)
+    .map(o => o.x);
+}
+// Nombres de los libros de la biblioteca que se usan automáticamente en el prompt de este libro
+function refsAutoNombres(book) {
+  const manuales = (book && Array.isArray(book.refs)) ? book.refs : [];
+  return refsAutoParaBook(book).filter(x => !manuales.some(r => r.nombre === x.nombre));
+}
+function pintarRefsAuto() {
+  if (!CUR_BOOK) return;
+  let caja = document.getElementById("refsAutoBox");
+  if (!caja) {
+    caja = document.createElement("div");
+    caja.id = "refsAutoBox";
+    caja.className = "info-box";
+    caja.style.marginTop = "6px";
+    const ref = document.getElementById("refsItemsBox");
+    if (ref) ref.after(caja);
+  }
+  const usados = refsAutoNombres(CUR_BOOK);
+  const bi = CUR_BOOK.bible || {};
+  if (!((bi.genero || []).length || (bi.subgenero || []).length)) {
+    caja.textContent = "Sin género ni subgénero en la Biblia: no se eligen libros de la biblioteca automáticamente.";
+  } else if (!usados.length) {
+    caja.textContent = "Ningún libro de la biblioteca coincide con el género o subgénero de este libro.";
+  } else {
+    caja.innerHTML = "<strong>Nutre el prompt con:</strong> " + usados.map(x => esc(x.nombre)).join(", ") + " (elegidos por género y temática).";
+  }
+}
 function buildPlanRules(book) {
   const b = (book && book.bible) || {};
   const gens = [...(b.genero || []), ...(b.subgenero || [])];
@@ -3073,6 +3115,7 @@ function renderIdeasPage() {
   $("#ideasIntensitySelect").value = CUR_BOOK.bible.intensidad || "sutil";
   $("#refsTitleHeading").textContent = `03. Libros de referencia (${(CUR_BOOK.refs || []).length}/4)`;
   $("#refsItemsBox").innerHTML = (CUR_BOOK.refs || []).map(r => `<div class="info-box"><strong>${esc(r.nombre)}</strong> (${esc(r.tipo)}): ${esc(r.voz || "")}</div>`).join("");
+  pintarRefsAuto();
 
   const gRow = $("#ideasGenresRow");
   gRow.innerHTML = "";
@@ -8415,6 +8458,7 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
   const KEY = "nIA_studio_v5:refs_biblioteca";
   let lib = [];
   try { lib = JSON.parse(localStorage.getItem(KEY) || "[]") || []; } catch (e) { lib = []; }
+  window.bibliotecaLista = () => lib;   // para elegir referencias por género y temática
   const guardarLib = () => { try { localStorage.setItem(KEY, JSON.stringify(lib)); } catch (e) {} };
   const bloque = document.getElementById("refsItemsBox");
   if (!bloque) return;
@@ -8449,7 +8493,7 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
       loteBox.appendChild(r);
     });
   };
-  const pintarInfo = () => { document.getElementById("refsBibInfo").textContent = lib.length ? ("Biblioteca: " + lib.length + " referencia(s)") : "Biblioteca vacía"; };
+  const pintarInfo = () => { document.getElementById("refsBibInfo").textContent = lib.length ? ("Biblioteca: " + lib.length + " referencia(s)") : "Biblioteca vacía"; if (typeof pintarRefsAuto === "function") pintarRefsAuto(); };
   pintarInfo();
   document.getElementById("btnRefGuardarBib").onclick = () => {
     const refs = (CUR_BOOK && CUR_BOOK.refs) || [];
