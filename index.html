@@ -748,7 +748,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V429</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V430</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -8963,6 +8963,20 @@ function colocarCabeceraFinal() {
 colocarCabeceraFinal();
 window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
 // ===== Ficha de cada libro de referencia: título, autor, género, subgénero y temática =====
+function limpiarTituloRef(n) {
+  let t = String(n || "").replace(/\.[^.]+$/, "");
+  t = t.replace(/^[a-z0-9-]+\.(info|com|net|org|es|io|co)[-_ ]+/i, "");
+  t = t.replace(/[_-]+/g, " ").replace(/\b[0-9a-f]{12,}\b/gi, "").replace(/\s+/g, " ").trim();
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : String(n || "");
+}
+// Libros antiguos que ya tenían una temática en texto libre: se pasan a género sin usar la IA
+function pasarTemaAGenero(x) {
+  if (x.genero && x.genero.length) return false;
+  const ts = String(x.tema || "").split(",").map(t => t.trim().toLowerCase()).filter(t => t && t.length <= 40);
+  if (!ts.length) return false;
+  x.genero = ts.slice(0, 2); x.subgenero = ts.slice(2, 4); x.tematica = ts.slice(4, 7);
+  return true;
+}
 async function clasificarLibroRef(x, texto) {
   const SIS = "Eres un bibliotecario. Devuelves solo JSON válido en español.";
   const muestra = String(texto || x.ficha || x.voz || "").slice(0, 4000);
@@ -8971,7 +8985,7 @@ async function clasificarLibroRef(x, texto) {
   try { o = parseLooseJsonObject(raw); } catch (e) { o = null; }
   if (!o || typeof o !== "object") return false;
   const lista = v => (Array.isArray(v) ? v : String(v || "").split(/[,;]/)).map(t => String(t).trim().toLowerCase()).filter(Boolean).slice(0, 3);
-  x.titulo = String(o.titulo || x.nombre).trim();
+  x.titulo = String(o.titulo || limpiarTituloRef(x.nombre)).trim();
   x.autor = String(o.autor || "").trim();
   x.genero = lista(o.genero); x.subgenero = lista(o.subgenero); x.tematica = lista(o.tematica);
   x.tema = [...x.genero, ...x.subgenero, ...x.tematica].join(", ");
@@ -9007,6 +9021,9 @@ function pintarVistaBiblioteca(force) {
   const firma = JSON.stringify(lib.map(x => [x.id, x.titulo, x.autor, x.genero, x.subgenero, x.tematica, x.tema]));
   if (!force && firma === VISTA_FIRMA) return;
   VISTA_FIRMA = firma;
+  let cambios = false;
+  lib.forEach(x => { if (pasarTemaAGenero(x)) cambios = true; });
+  if (cambios && typeof window.bibliotecaGuardar === "function") window.bibliotecaGuardar();
   const sinFicha = lib.filter(x => !(x.genero && x.genero.length)).length;
   const grupos = new Map();   // género → subgénero → libros
   lib.forEach(x => {
@@ -9020,6 +9037,7 @@ function pintarVistaBiblioteca(force) {
     });
   });
   const fila = x => {
+    x = Object.assign({}, x, { titulo: x.titulo || limpiarTituloRef(x.nombre) });
     const tags = [...(x.tematica || [])].map(t => '<span class="pill" style="font-size:.72rem">' + esTxt(t) + '</span>').join(" ");
     return '<div style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line,#e5e7eb)">' +
       '<input type="checkbox" data-id="' + esTxt(x.id) + '"' + (REFS_SEL.has(x.id) ? " checked" : "") + ' style="margin-top:4px">' +
@@ -9030,7 +9048,7 @@ function pintarVistaBiblioteca(force) {
   };
   let html = '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0">' +
     '<strong style="font-size:.9rem">Biblioteca por género (' + lib.length + ' libro(s))</strong>' +
-    (sinFicha ? '<button type="button" class="btn sm" data-act="clasificar">🏷️ Clasificar ' + sinFicha + ' sin ficha</button>' : "") +
+    (sinFicha || window.__clasif ? '<button type="button" class="btn sm" data-act="clasificar">' + (window.__clasif ? "⏹ Parar clasificación" : "🏷️ Clasificar " + sinFicha + " sin ficha") + '</button>' : "") +
     '<button type="button" class="btn sm primary" data-act="grupal">🧠 Guía grupal con seleccionados (' + REFS_SEL.size + ')</button>' +
     '<span id="refsVistaEstado" class="muted" style="font-size:.8rem"></span></div>';
   if (!lib.length) html += '<div class="muted" style="font-size:.84rem">Todavía no hay libros. Sube uno o varios: cada uno se clasifica solo con título, autor, género, subgénero y temática.</div>';
@@ -9072,14 +9090,32 @@ function pintarVistaBiblioteca(force) {
       return;
     }
     if (act === "clasificar") {
+      if (window.__clasif) { window.__clasif.parar = true; estado("Parando… se guarda lo ya clasificado."); return; }
+      const rapidos = lib.filter(pasarTemaAGenero).length;
       const pend = lib.filter(x => !(x.genero && x.genero.length));
-      let ok = 0;
-      for (let i = 0; i < pend.length; i++) {
-        estado("Clasificando " + (i + 1) + "/" + pend.length + ": " + pend[i].nombre + "...");
-        if (await clasificarLibroRef(pend[i], null).catch(() => false)) ok++;
-      }
       window.bibliotecaGuardar(); pintarVistaBiblioteca(true);
-      estado("✓ Clasificados " + ok + " de " + pend.length + ".");
+      if (!pend.length) { estado("✓ Todos los libros ya tienen género." + (rapidos ? " (" + rapidos + " tomados de la temática anterior)" : "")); return; }
+      const op = beginCancellableOp("Clasificar biblioteca");
+      window.__clasif = { parar: false };
+      let ok = 0, hecho = 0;
+      try {
+        for (let i = 0; i < pend.length; i++) {
+          if (window.__clasif.parar || isOpCancelled(op)) break;
+          const x = pend[i];
+          estado("Clasificando " + (i + 1) + "/" + pend.length + " · " + limpiarTituloRef(x.nombre) + " · " + ok + " con éxito");
+          setBusyDetail("clasificando " + (i + 1) + "/" + pend.length);
+          if (await clasificarLibroRef(x, null).catch(() => false)) ok++;
+          hecho++;
+          if (hecho % 5 === 0) { window.bibliotecaGuardar(); pintarVistaBiblioteca(true); }
+        }
+      } finally {
+        window.bibliotecaGuardar();
+        window.__clasif = null;
+        endCancellableOp(op);
+        pintarVistaBiblioteca(true);
+        const quedan = lib.filter(x => !(x.genero && x.genero.length)).length;
+        estado((window.__clasif ? "" : "") + "Clasificados " + ok + " de " + hecho + " revisados. Quedan " + quedan + " sin género" + (quedan ? " · pulsa de nuevo para seguir" : "") + ".");
+      }
       return;
     }
     let lista = [], nombre = "";
