@@ -713,7 +713,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V378</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V379</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -2423,7 +2423,9 @@ function pintarRefsAuto() {
       lineas.push("<strong>«" + esc(k) + "»</strong> · " + g.n + " libro(s): " + g.libros.map(n => esc(n)).join(", ") + aviso);
     });
   });
-  caja.innerHTML = "<strong>Guías que nutren el prompt:</strong><br>" + lineas.join("<br>");
+  const nombresUsados = new Set();
+  terms.forEach(t => Object.keys(guias).filter(k => k.includes(t) || t.includes(k)).forEach(k => (guias[k].libros || []).forEach(n => nombresUsados.add(n))));
+  caja.innerHTML = "<strong>Nutriéndose de " + nombresUsados.size + " libro(s) distintos</strong> en las guías de este libro:<br>" + lineas.join("<br>");
 }
 function buildPlanRules(book) {
   const b = (book && book.bible) || {};
@@ -8509,6 +8511,13 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
   window.bibliotecaLista = () => lib;   // para elegir referencias por género y temática
   window.bibliotecaGuardar = () => { try { localStorage.setItem(KEY, JSON.stringify(lib)); } catch (e) {} };
   const guardarLib = () => { try { localStorage.setItem(KEY, JSON.stringify(lib)); } catch (e) {} };
+  // Registro de archivos ya subidos (por título): así no se vuelven a analizar aunque no estén en la biblioteca
+  const KEY_SUB = "nIA_studio_v5:subidos";
+  const claveTitulo = n => String(n).replace(/\.[^.]+$/, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  let subidos = {};
+  try { subidos = JSON.parse(localStorage.getItem(KEY_SUB) || "{}") || {}; } catch (e) { subidos = {}; }
+  lib.forEach(x => { const k = claveTitulo(x.nombre); if (!subidos[k]) subidos[k] = { nombre: x.nombre, fecha: 0 }; });
+  const guardarSub = () => { try { localStorage.setItem(KEY_SUB, JSON.stringify(subidos)); } catch (e) {} };
   const bloque = document.getElementById("refsItemsBox");
   if (!bloque) return;
   const barra = document.createElement("div");
@@ -8542,7 +8551,7 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
       loteBox.appendChild(r);
     });
   };
-  const pintarInfo = () => { document.getElementById("refsBibInfo").textContent = lib.length ? ("Biblioteca: " + lib.length + " referencia(s)") : "Biblioteca vacía"; if (typeof pintarRefsAuto === "function") pintarRefsAuto(); };
+  const pintarInfo = () => { document.getElementById("refsBibInfo").textContent = lib.length ? ("Biblioteca: " + lib.length + " referencia(s) · subidos registrados: " + Object.keys(subidos).length) : "Biblioteca vacía"; if (typeof pintarRefsAuto === "function") pintarRefsAuto(); };
   pintarInfo();
   document.getElementById("btnRefGuardarBib").onclick = () => {
     const refs = (CUR_BOOK && CUR_BOOK.refs) || [];
@@ -8585,8 +8594,8 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
     let files = [...(e.target.files || [])]; e.target.value = "";
     if (!files.length) return;
     // Pasada rápida solo por título: fuera los que ya están en la biblioteca y los repetidos dentro del lote (p. ej. .epub y .pdf del mismo libro)
-    const clave = n => String(n).replace(/\.[^.]+$/, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-    const enLib = new Set(lib.map(x => clave(x.nombre)));
+    const clave = claveTitulo;
+    const enLib = new Set([...lib.map(x => clave(x.nombre)), ...Object.keys(subidos)]);
     const vistos = new Set();
     const unicos = [];
     let omitidos = 0;
@@ -8619,6 +8628,7 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
         if (!txt || txt.trim().length < 500) throw new Error("no se pudo leer texto del archivo");
         const huella = await analizarEstiloLibro(txt, f.name);
         lib.push({ id: nid(), nombre: nombreSinExt, tipo: "estilo", tema: window.__ultimoTema || "", voz: huella, ficha: huella });
+        subidos[claveTitulo(nombreSinExt)] = { nombre: nombreSinExt, fecha: Date.now() }; guardarSub();
         guardarLib(); pintarInfo();
         fila.ms = Date.now() - fila.t0;
         fila.icono = "✅"; fila.nota = "guardado" + (window.__ultimoTema ? " · temática: " + window.__ultimoTema : "");
