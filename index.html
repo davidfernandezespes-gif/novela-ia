@@ -576,6 +576,18 @@ textarea { resize: vertical; }
 #tab-biblia textarea#bibleBraindumpTa { height: 84px; }
 #tab-biblia .estilo-grid + * { margin-top: 6px; }
 @media (max-width: 900px) { #tab-biblia .estilo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Compactación global: menos huecos vacíos en toda la app */
+.page-tab { padding-top: 8px !important; padding-bottom: 8px !important; }
+.card { padding: 10px 12px !important; margin-bottom: 8px !important; }
+.card h2, .card h3 { margin: 0 0 4px !important; }
+.card > * + * { margin-top: 6px; }
+.desc, .muted { margin-top: 2px !important; margin-bottom: 2px !important; }
+label { margin-bottom: 2px; }
+.row { gap: 6px !important; }
+textarea { min-height: 0; }
+.btn { padding-top: 5px !important; padding-bottom: 5px !important; }
+div:empty, p:empty { display: none !important; }
 </style>
 <style>
 .muneco{position:fixed;left:12px;bottom:70px;width:min(340px,calc(100vw - 24px));z-index:60;background:var(--surface);border:2px solid var(--primary);border-radius:16px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
@@ -735,7 +747,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V409</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V410</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
