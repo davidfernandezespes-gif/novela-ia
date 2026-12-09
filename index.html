@@ -752,7 +752,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V449</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V450</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -845,7 +845,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
         </div>
         <div class="card idea-col" id="cardReferencias">
           <div style="margin:0">
-          <h3 id="refsTitleHeading" style="font-size:1rem;margin:0 0 4px">1. Libros de referencia (0/4)</h3>
+          <h3 id="refsTitleHeading" style="font-size:1rem;margin:0 0 4px">1. Libros de referencia (0/20)</h3>
           <p class="desc">Extrae una huella de estilo compacta (~80 palabras) para imitar tu voz sin reenviar libros enteros en cada capítulo.</p>
           <div class="row">
             <select id="refKindSelect" style="width:auto">
@@ -2378,7 +2378,7 @@ function buildSystemPrompt(book) {
   parts.push("# LENGUAJE\n" + (LENGUAJE_RULES[b.lenguaje] || LENGUAJE_RULES.natural));
   if (AI_CFG.estilo && String(AI_CFG.estilo).trim()) parts.push("# FORMA DE ESCRIBIR DEL AUTOR (obligatoria en toda la prosa)\n" + String(AI_CFG.estilo).trim());
   const refsManuales = book && Array.isArray(book.refs) ? book.refs : [];
-  if (refsManuales.length) parts.push("# ADN ESTILÍSTICO DE REFERENCIA (imita la forma, nunca copies frases ni tramas)\n" + refsManuales.map(r => "- " + r.nombre + " (" + r.tipo + "): " + (r.ficha || r.voz || "")).join("\n"));
+  if (refsManuales.length) parts.push("# ADN ESTILÍSTICO DE REFERENCIA (imita la forma, nunca copies frases ni tramas)\n" + refsManuales.slice(0, 20).map(r => "- " + r.nombre + " (" + r.tipo + "): " + String(r.ficha || r.voz || "").slice(0, 600)).join("\n"));
   const guiasUsadas = guiasParaBook(book);
   if (guiasUsadas.length) parts.push("# GUÍAS DE GÉNERO Y SUBGÉNERO (obligatorio: aplica estas reglas en toda la prosa; salen de toda la biblioteca)\n" + guiasUsadas.slice(0, 3).map(g => "- " + g.k + ": " + String(g.guia).slice(0, 1200)).join("\n"));
   if (book && book.canon && String(book.canon).trim()) parts.push("# CANON (obligatorio, no contradecir)\n" + String(book.canon).trim());
@@ -2474,7 +2474,7 @@ function librosNutrientes(book) {
 function pintarRefsAuto() {
   if (!CUR_BOOK) return;
   const titulo = document.getElementById("refsTitleHeading");
-  if (titulo) titulo.textContent = "1. Libros de referencia (" + (CUR_BOOK.refs || []).length + "/4) · nutrido por " + librosNutrientes(CUR_BOOK).size + " libro(s) de la biblioteca";
+  if (titulo) titulo.textContent = "1. Libros de referencia (" + (CUR_BOOK.refs || []).length + "/20) · nutrido por " + librosNutrientes(CUR_BOOK).size + " libro(s) de la biblioteca";
   let caja = document.getElementById("refsAutoBox");
   if (!caja) {
     caja = document.createElement("div");
@@ -3254,7 +3254,7 @@ function renderIdeasPage() {
   $("#ideasCapsInput").value = CUR_BOOK.numCaps || 30;
   if (typeof pintarRecomendacionCaps === "function") pintarRecomendacionCaps();
   $("#ideasIntensitySelect").value = CUR_BOOK.bible.intensidad || "sutil";
-  $("#refsTitleHeading").textContent = `1. Libros de referencia (${(CUR_BOOK.refs || []).length}/4)`;
+  $("#refsTitleHeading").textContent = `1. Libros de referencia (${(CUR_BOOK.refs || []).length}/20)`;
   $("#refsItemsBox").innerHTML = (CUR_BOOK.refs || []).map(r => `<div class="info-box"><strong>${esc(r.nombre)}</strong> (${esc(r.tipo)}): ${esc(r.voz || "")}</div>`).join("");
   pintarRefsAuto();
 
@@ -5943,7 +5943,7 @@ $("#inpRefFile").onchange = async e => {
   const files = [...(e.target.files || [])]; e.target.value = ""; if (!files.length) return;
   if (!Array.isArray(CUR_BOOK.refs)) CUR_BOOK.refs = []; const kind = $("#refKindSelect").value || "estilo";
   for (const f of files) {
-    if (CUR_BOOK.refs.length >= 4) break;
+    if (CUR_BOOK.refs.length >= 20) break;
     const txt = await extraerTexto(f).catch(() => "");
     const huella = await analizarEstiloLibro(txt, f.name).catch(() => txt.slice(0, 220));
     CUR_BOOK.refs.push({ id: nid(), nombre: f.name.replace(/\.[^.]+$/, ""), tipo: kind, tema: window.__ultimoTema || "", voz: huella, ficha: huella });
@@ -6127,7 +6127,7 @@ $("#btnLibro2").onclick = () => {
     sinopsis: "", braindump: "Libro " + orden + " de «" + (src.titulo || "") + "», del mismo universo. Sinopsis del libro anterior: " + String((src.bible && src.bible.sinopsis) || "").slice(0, 1500)
   });
   nb.canon = src.canon || "";
-  nb.refs = (copia.refs || []).slice(0, 4);
+  nb.refs = (copia.refs || []).slice(0, 20);
   nb.serie = { de: src.id, titulo: src.titulo || "", orden };
   IDEAS_GENERADAS.length = 0; BASE_IDEAS_SNAP = null; guardarIdeas();
   DB_BOOKS.libros.push(nb);
@@ -9140,7 +9140,7 @@ function pintarVistaBiblioteca(force) {
       const genero = [...new Set(sel.flatMap(x => x.genero || []))].slice(0, 4);
       const subgenero = [...new Set(sel.flatMap(x => x.subgenero || []))].slice(0, 6);
       const tematica = [...new Set(sel.flatMap(x => x.tematica || []))].slice(0, 8);
-      const refsSel = sel.slice(0, 4).map(x => ({ id: nid(), nombre: x.nombre, tipo: "estilo", tema: x.tema || "", voz: x.voz || x.ficha || "", ficha: x.ficha || x.voz || "" }));
+      const refsSel = sel.slice(0, 20).map(x => ({ id: nid(), nombre: x.nombre, tipo: "estilo", tema: x.tema || "", voz: x.voz || x.ficha || "", ficha: x.ficha || x.voz || "" }));
       const nb = makeBook(nombre, { numCaps: 30, genero, subgenero, refs: refsSel, braindump: "Inspirado en: " + sel.map(x => x.titulo || x.nombre).join("; ") + (tematica.length ? ". Temáticas: " + tematica.join(", ") : "") });
       // Igual que «+ Nuevo libro»: un libro nuevo empieza sin ideas de otro libro
       IDEAS_GENERADAS.length = 0; BASE_IDEAS_SNAP = null; guardarIdeas();
@@ -9482,7 +9482,7 @@ function abrirFichaLibro(id) {
       const b = document.createElement("button");
       b.type = "button"; b.className = "btn sm"; b.textContent = ya ? "Ya está" : "Añadir"; b.disabled = ya;
       b.onclick = () => {
-        if (CUR_BOOK.refs.length >= 4) { mostrarEnBarra("Máximo 4 referencias por libro."); return; }
+        if (CUR_BOOK.refs.length >= 20) { mostrarEnBarra("Máximo 20 referencias por libro."); return; }
         CUR_BOOK.refs.push(JSON.parse(JSON.stringify(r)));
         saveStore(); renderIdeasPage();
         b.textContent = "Ya está"; b.disabled = true;
