@@ -748,7 +748,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V431</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V432</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1994,7 +1994,7 @@ function tipoObraLabel(b) {
   const f = b && b.bible && b.bible.formato;
   return TIPO_OBRA_LABEL[f] || "Sin tipo";
 }
-// ===== Barra lateral: grupos desplegables y libros ordenables (arrastrar o ▲▼) =====
+// ===== Barra lateral: grupos desplegables; libros ordenados solos por avance =====
 const SIDEBAR_UI_KEY = "nIA_studio_v5:sidebar_ui";
 let SIDEBAR_UI = null;
 function sidebarUI() {
@@ -2008,24 +2008,9 @@ function sidebarUI() {
 }
 function sidebarGuardarUI() { try { localStorage.setItem(SIDEBAR_UI_KEY, JSON.stringify(sidebarUI())); } catch (e) {} }
 function ordenarLibrosSidebar(f, libros) {
-  const ord = sidebarUI().orden[f] || [];
-  const pos = id => { const i = ord.indexOf(id); return i < 0 ? 1e9 : i; };
-  // Automático: primero el que más avance lleva (100 % arriba); a igual avance, el orden manual
-  return libros.slice().sort((a, b) => (bookProgressPct(b) - bookProgressPct(a)) || (pos(a.id) - pos(b.id)));
-}
-function sidebarFijarOrden(f, ids) { sidebarUI().orden[f] = ids; sidebarGuardarUI(); renderSidebar(); }
-function sidebarMoverA(f, libros, idMover, idAntesDe) {
-  const ids = libros.map(b => b.id).filter(x => x !== idMover);
-  const i = idAntesDe ? ids.indexOf(idAntesDe) : -1;
-  ids.splice(i < 0 ? ids.length : i, 0, idMover);
-  sidebarFijarOrden(f, ids);
-}
-function sidebarMoverDelta(f, libros, id, delta) {
-  const ids = libros.map(b => b.id);
-  const i = ids.indexOf(id), j = i + delta;
-  if (i < 0 || j < 0 || j >= ids.length) return;
-  [ids[i], ids[j]] = [ids[j], ids[i]];
-  sidebarFijarOrden(f, ids);
+  // Automático: del que más avance lleva (100 % arriba) al que menos; a igual avance, orden alfabético por título
+  const tit = b => String(b.titulo || "");
+  return libros.slice().sort((a, b) => (bookProgressPct(b) - bookProgressPct(a)) || tit(a).localeCompare(tit(b), "es", { sensitivity: "base" }));
 }
 // Se reordena sola cuando cambia el avance de algún libro (sin esperar a guardar ni a pulsar nada)
 setInterval(() => {
@@ -2098,37 +2083,18 @@ function renderSidebar() {
     cab.onclick = () => { ui.colapsados[f] = abierto; sidebarGuardarUI(); renderSidebar(); };
     stack.appendChild(cab);
     if (!abierto) return;
-    libros.forEach((b, idx) => {
+    libros.forEach(b => {
       const wrap = document.createElement("div");
-      wrap.draggable = true;
       wrap.style.cssText = "margin-bottom:6px";
       wrap.appendChild(tarjeta(b));
       const barra = document.createElement("div");
       barra.style.cssText = "display:flex;gap:4px;justify-content:space-between;align-items:center;margin-top:2px";
-      const flechas = document.createElement("div");
-      flechas.style.cssText = "display:flex;gap:4px";
-      [["▲", "Subir", -1, idx === 0], ["▼", "Bajar", 1, idx === libros.length - 1]].forEach(([txt, tip, delta, sinMas]) => {
-        const bt = document.createElement("button");
-        bt.type = "button"; bt.className = "btn sm"; bt.textContent = txt; bt.title = tip; bt.disabled = sinMas;
-        bt.style.cssText = "padding:0 8px;font-size:.75rem";
-        bt.onclick = e => { e.stopPropagation(); sidebarMoverDelta(f, libros, b.id, delta); };
-        flechas.appendChild(bt);
-      });
-      barra.appendChild(flechas);
       const equis = document.createElement("button");
       equis.type = "button"; equis.className = "btn sm"; equis.textContent = "✕"; equis.title = "Eliminar este libro";
       equis.style.cssText = "padding:0 8px;font-size:.75rem;color:#b91c1c";
       equis.onclick = e => { e.stopPropagation(); borrarLibroSidebar(b); };
       barra.appendChild(equis);
       wrap.appendChild(barra);
-      wrap.ondragstart = e => { e.dataTransfer.setData("text/plain", b.id); wrap.style.opacity = ".5"; };
-      wrap.ondragend = () => { wrap.style.opacity = ""; };
-      wrap.ondragover = e => e.preventDefault();
-      wrap.ondrop = e => {
-        e.preventDefault();
-        const desde = e.dataTransfer.getData("text/plain");
-        if (desde && desde !== b.id && libros.some(x => x.id === desde)) sidebarMoverA(f, libros, desde, b.id);
-      };
       stack.appendChild(wrap);
     });
   });
