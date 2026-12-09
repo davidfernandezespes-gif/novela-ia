@@ -713,7 +713,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V373</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V374</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -6857,7 +6857,10 @@ function encolarFaltasDeLibro(b) {
   return n;
 }
 function revisarTodosLosLibros() {
-  const filas = DB_BOOKS.libros.map(b => ({ b, faltas: faltasLibro(b) }));
+  // Usa la versión viva del libro abierto (CUR_BOOK), que puede llevar cambios aún no copiados a la lista
+  const libros = DB_BOOKS.libros.map(b => (CUR_BOOK && b.id === CUR_BOOK.id) ? CUR_BOOK : b);
+  const filas = libros.map(b => ({ b, faltas: faltasLibro(b) }));
+  renderSidebar();   // refresca las tarjetas de la izquierda con lo que falta ahora mismo
   const completos = filas.filter(f => !f.faltas.length).length;
   const bg = document.createElement("div");
   bg.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px";
@@ -6876,18 +6879,18 @@ function revisarTodosLosLibros() {
     + (filas.some(f => f.faltas.length) ? '<button type="button" class="btn primary sm" id="rlTodos">▶ Continuar todos los libros</button>' : '')
     + '</div></div>';
   document.body.appendChild(bg);
-  bg.querySelector("#rlCerrar").onclick = () => bg.remove();
+  bg.querySelector("#rlCerrar").onclick = () => { bg.remove(); renderSidebar(); };
   const todos = bg.querySelector("#rlTodos");
   if (todos) todos.onclick = () => {
     let n = 0;
     filas.forEach(f => { if (f.faltas.length) n += encolarFaltasDeLibro(f.b); });
-    bg.remove();
+    bg.remove(); renderSidebar();
     mostrarEnBarra(n ? "✓ " + n + " paso(s) añadidos a Pendientes. Revisa el progreso en 📋 Pendientes." : "No hay pasos nuevos que añadir.");
   };
   bg.querySelectorAll("[data-cont]").forEach(btn => btn.onclick = () => {
     const f = filas[+btn.dataset.cont];
     const n = encolarFaltasDeLibro(f.b);
-    bg.remove();
+    bg.remove(); renderSidebar();
     mostrarEnBarra(n ? "✓ " + n + " paso(s) de «" + f.b.titulo + "» añadidos a Pendientes." : "Este libro ya tiene sus pasos en cola.");
   });
 }
