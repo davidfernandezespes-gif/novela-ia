@@ -747,7 +747,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V411</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V412</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -7836,6 +7836,18 @@ bootDisk();
   if (id === "btnGenChaptersOutline") window.__origOutlineClick = orig; // uso interno sin pasar por la cola (evita bloqueo)
   el.onclick = () => enqueueJob(label, () => orig(), id);
 });
+
+// Cualquier botón de IA que aún no pasa por la cola entra en Pendientes (y en la barra) al pulsarlo
+const COLA_SIN_ENVOLVER = new Set(["btnPersonajesSinFotos"]);   // estos ya encolan por dentro
+document.addEventListener("click", e => {
+  const b = e.target && e.target.closest ? e.target.closest("button") : null;
+  if (!b || !b.id || !b.dataset.ia || typeof b.onclick !== "function") return;
+  if (JOB_HANDLERS[b.id] || COLA_SIN_ENVOLVER.has(b.id) || b.disabled) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const etiqueta = (b.dataset.label || b.textContent || b.id).replace(/\s+/g, " ").trim();
+  const libro = CUR_BOOK ? CUR_BOOK.id : null;
+  enqueueJob(etiqueta, () => { const r = b.onclick.call(b, new MouseEvent("click")); return r; }, b.id, libro);
+}, true);
 
 // ===== Revisión al arrancar: detecta datos que no cuadran y deja elegir qué corregir =====
 function diagnosticarLibros() {
