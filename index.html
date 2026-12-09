@@ -752,7 +752,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V446</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V447</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -9036,6 +9036,8 @@ function pintarVistaBiblioteca(force) {
     '<strong style="font-size:.9rem">Biblioteca por género (' + lib.length + ' libro(s))</strong>' +
     (sinFicha || window.__clasif ? '<button type="button" class="btn sm" data-act="clasificar">' + (window.__clasif ? "⏹ Parar clasificación" : "🏷️ Clasificar " + sinFicha + " sin ficha") + '</button>' : "") +
     '<button type="button" class="btn sm primary" data-act="grupal">🧠 Guía grupal con seleccionados (' + REFS_SEL.size + ')</button>' +
+    '<button type="button" class="btn sm" data-act="cambiar" title="Cambia género, subgénero y temática de todos los marcados">✏️ Cambiar género de seleccionados (' + REFS_SEL.size + ')</button>' +
+    '<button type="button" class="btn sm" data-act="nuevoLibro" title="Crea un libro nuevo con el género de los marcados: sus guías se aplican solas">📘 Nuevo libro desde seleccionados</button>' +
     '<span id="refsVistaEstado" class="muted" style="font-size:.8rem"></span></div>';
   if (!lib.length) html += '<div class="muted" style="font-size:.84rem">Todavía no hay libros. Sube uno o varios: cada uno se clasifica solo con título, autor, género, subgénero y temática.</div>';
   [...grupos.keys()].sort().forEach(g => {
@@ -9081,6 +9083,44 @@ function pintarVistaBiblioteca(force) {
       x.titulo = p[0] || x.nombre; x.autor = p[1] || ""; x.genero = l(p[2]); x.subgenero = l(p[3]); x.tematica = l(p[4]);
       x.tema = [...x.genero, ...x.subgenero, ...x.tematica].join(", ");
       window.bibliotecaGuardar(); pintarVistaBiblioteca(true);
+      return;
+    }
+    if (act === "cambiar") {
+      if (!REFS_SEL.size) { estado("Marca primero los libros."); return; }
+      const v = window.prompt("Género | Subgénero | Temática para " + REFS_SEL.size + " libro(s), separados por comas. Deja vacío lo que no quieras cambiar.", "");
+      if (v == null) return;
+      const p = v.split("|").map(t => t.trim());
+      const l = t => (t || "").split(",").map(z => z.trim().toLowerCase()).filter(Boolean);
+      const g = l(p[0]), sg = l(p[1]), tm = l(p[2]);
+      lib.forEach(x => {
+        if (!REFS_SEL.has(x.id)) return;
+        if (g.length) x.genero = g;
+        if (sg.length) x.subgenero = sg;
+        if (tm.length) x.tematica = tm;
+        x.tema = [...(x.genero || []), ...(x.subgenero || []), ...(x.tematica || [])].join(", ");
+      });
+      window.bibliotecaGuardar(); pintarVistaBiblioteca(true);
+      estado("✓ Género cambiado en " + REFS_SEL.size + " libro(s).");
+      return;
+    }
+    if (act === "nuevoLibro") {
+      const sel = lib.filter(x => REFS_SEL.has(x.id));
+      if (!sel.length) { estado("Marca primero los libros de referencia."); return; }
+      const nombre = (window.prompt("Título del nuevo libro:", "Libro " + (DB_BOOKS.libros.length + 1)) || "").trim();
+      if (!nombre) return;
+      const genero = [...new Set(sel.flatMap(x => x.genero || []))].slice(0, 4);
+      const subgenero = [...new Set(sel.flatMap(x => x.subgenero || []))].slice(0, 6);
+      const tematica = [...new Set(sel.flatMap(x => x.tematica || []))].slice(0, 8);
+      const nb = makeBook(nombre, { numCaps: 30, genero, subgenero, braindump: "Inspirado en: " + sel.map(x => x.titulo || x.nombre).join("; ") + (tematica.length ? ". Temáticas: " + tematica.join(", ") : "") });
+      // Igual que «+ Nuevo libro»: un libro nuevo empieza sin ideas de otro libro
+      IDEAS_GENERADAS.length = 0; BASE_IDEAS_SNAP = null; guardarIdeas();
+      const listaIdeas = $("#ideasGeneratedList"); if (listaIdeas) listaIdeas.innerHTML = "";
+      DB_BOOKS.libros.push(nb);
+      CUR_BOOK = nb;
+      saveStore();
+      renderAll();
+      switchPage("ideas");
+      mostrarEnBarra("✓ «" + nombre + "» creado con el género de los libros marcados. Sus guías se aplican solas al escribir.");
       return;
     }
     if (act === "clasificar") {
