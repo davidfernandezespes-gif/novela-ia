@@ -748,7 +748,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V430</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V431</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -2010,7 +2010,8 @@ function sidebarGuardarUI() { try { localStorage.setItem(SIDEBAR_UI_KEY, JSON.st
 function ordenarLibrosSidebar(f, libros) {
   const ord = sidebarUI().orden[f] || [];
   const pos = id => { const i = ord.indexOf(id); return i < 0 ? 1e9 : i; };
-  return libros.slice().sort((a, b) => pos(a.id) - pos(b.id));
+  // Automático: primero el que más avance lleva (100 % arriba); a igual avance, el orden manual
+  return libros.slice().sort((a, b) => (bookProgressPct(b) - bookProgressPct(a)) || (pos(a.id) - pos(b.id)));
 }
 function sidebarFijarOrden(f, ids) { sidebarUI().orden[f] = ids; sidebarGuardarUI(); renderSidebar(); }
 function sidebarMoverA(f, libros, idMover, idAntesDe) {
@@ -2026,6 +2027,13 @@ function sidebarMoverDelta(f, libros, id, delta) {
   [ids[i], ids[j]] = [ids[j], ids[i]];
   sidebarFijarOrden(f, ids);
 }
+// Se reordena sola cuando cambia el avance de algún libro (sin esperar a guardar ni a pulsar nada)
+setInterval(() => {
+  try {
+    const sig = (DB_BOOKS.libros || []).map(b => b.id + ":" + Math.round(bookProgressPct(b) || 0)).join("|");
+    if (sig !== window.__sideSig) { window.__sideSig = sig; renderSidebar(); }
+  } catch (e) {}
+}, 2000);
 function renderSidebar() {
   $("#sidebarBookTotal").textContent = String(DB_BOOKS.libros.length);
   const stack = $("#sidebarBookStack");
