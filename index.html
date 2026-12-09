@@ -747,7 +747,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V424</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V425</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -7036,10 +7036,12 @@ let PENDING_SWITCH = null; // id del libro al que cambiar cuando termine la cola
 function jobBookTitle(id) { const b = DB_BOOKS.libros.find(x => x.id === id); return b ? b.titulo : "libro"; }
 // Botones que lanzan IA: muestran «⏳ Trabajando…» mientras hay un trabajo en marcha
 const IA_ICONOS = /[✨🧠🔄🔎⚡🪄📘📖✍️✏️💡📚🎭🧩🖋🛠]/u;
+const NO_ES_IA = new Set(["btnLibrosDesplegable", "btnCerrarLibros"]);
 window.IA_BTN_ID = null;
 document.addEventListener("click", e => {
   const b = e.target && e.target.closest ? e.target.closest("button") : null;
   if (!b) return;
+  if (NO_ES_IA.has(b.id)) return;   // botones de navegación con emoji 📚: nunca son trabajos de IA
   if (b.dataset.ia === undefined && IA_ICONOS.test(b.textContent || "")) b.dataset.ia = "1";
   if (b.dataset.ia === "1" && b.id) window.IA_BTN_ID = b.id;
 }, true);
@@ -7048,6 +7050,7 @@ function refrescarBotonesIA() {
   const ocupado = !!(JOB_RUNNING || ACTIVE_OP_ID > 0);
   if (!ocupado) window.IA_BTN_ID = null;   // nada en marcha: ningún botón debe quedarse en «Trabajando»
   document.querySelectorAll('button[data-ia="1"]').forEach(b => {
+    if (NO_ES_IA.has(b.id)) { if (b.dataset.label !== undefined) { b.textContent = b.dataset.label; delete b.dataset.label; } b.disabled = false; return; }
     // Solo el botón que de verdad lanzó el trabajo en marcha
     // Algunos botones solo lanzan otro (la Biblia llama a «Escribir → Escaleta»): cuenta el trabajo del botón real
     const idTrabajo = IA_BOTON_TRABAJO[b.id] || b.id;
