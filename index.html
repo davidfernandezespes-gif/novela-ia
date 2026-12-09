@@ -715,7 +715,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V388</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V389</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -9286,6 +9286,162 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = (CUR_BOOK.titulo || "comic") + "-comic.json"; a.click();
   }
 
+
+  // ---- Ilustración de viñetas (Gemini) y exportación CBZ ----
+  const GEMINI_IMG_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent";
+  function dataUrlAPartes(dataUrl) {
+    const i = String(dataUrl).indexOf(",");
+    const mime = (String(dataUrl).slice(0, i).match(/data:(.*?);/) || [])[1] || "image/jpeg";
+    return { inlineData: { mimeType: mime, data: String(dataUrl).slice(i + 1) } };
+  }
+  async function ilustrarViñeta(prompt, fotos) {
+    const k = (AI_CFG.geminiKeys || []).find(x => /^AIza/.test(x));
+    if (!k) throw new Error("Falta una clave de Gemini (AIza…) en la configuración.");
+    const partes = (fotos || []).map(r => dataUrlAPartes(r.dataUrl)).concat([{ text: prompt }]);
+    const res = await fetch(GEMINI_IMG_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": k },
+      body: JSON.stringify({ contents: [{ role: "user", parts: partes }], generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "4:3" } } })
+    });
+    if (!res.ok) throw new Error("Gemini respondió " + res.status);
+    const d = await res.json();
+    const part = (((d.candidates || [])[0] || {}).content || {}).parts?.find(x => x.inlineData);
+    if (!part) throw new Error("Gemini no devolvió imagen");
+    return await shrinkImage("data:" + (part.inlineData.mimeType || "image/png") + ";base64," + part.inlineData.data, 640, 0.72);
+  }
+  async function ilustrarComic() {
+    if (!CUR_BOOK || !(CUR_BOOK.comic || []).length) { mostrarEnBarra("Primero crea el cómic por páginas."); return; }
+    const btn = document.getElementById("btnIlustrarComic");
+    const pendientes = [];
+    CUR_BOOK.comic.forEach(p => (p.vinetas || []).forEach(v => { if (!v.imagenDataUrl) pendientes.push({ p, v }); }));
+    if (!pendientes.length) { mostrarEnBarra("Todas las viñetas ya están ilustradas."); return; }
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ Ilustrando…"; }
+    let hechas = 0, fallos = 0, ultimo = "";
+    try {
+      for (let n = 0; n < pendientes.length; n++) {
+        const { p, v } = pendientes[n];
+        mostrarEnBarra("Ilustrando viñeta " + (n + 1) + " de " + pendientes.length + "…");
+        const fotos = ((CUR_BOOK.refsVisuales || []).filter(r => r.dataUrl && (p.adjuntos || []).includes(r.nombre))).slice(0, 3);
+        const estilo = p.estilo || "cómic";
+        const prompt = "Ilustración de cómic, " + estilo + ". Escena: " + (v.imagen || "") +
+          (fotos.length ? ". Las imágenes adjuntas son los personajes: mantén exactamente su aspecto." : "") +
+          ". Sin texto, letras ni bocadillos dentro de la imagen.";
+        try {
+          v.imagenDataUrl = await ilustrarViñeta(prompt, fotos);
+          hechas++;
+        } catch (e) {
+          fallos++; ultimo = e.message || String(e);
+          if (/clave de Gemini/.test(ultimo)) break;
+        }
+        try { saveStore(); } catch (e) { ultimo = "No cabe más en el almacenamiento del navegador: " + (e.message || e); break; }
+      }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "🎨 Ilustrar viñetas con IA"; }
+    }
+    mostrarEnBarra("Viñetas ilustradas: " + hechas + (fallos ? ". Fallaron " + fallos + (ultimo ? " (" + ultimo + ")" : "") : "."));
+    pintarComic();
+  }
+
+  const CRC_TABLA = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; } return t; })();
+  function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_TABLA[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  // ZIP sin compresión (método 0), válido como CBZ
+  function hacerZip(archivos) {
+    const enc = new TextEncoder(), partes = [], central = [];
+    let offset = 0;
+    archivos.forEach(a => {
+      const nombre = enc.encode(a.nombre), datos = a.datos, crc = crc32(datos);
+      const cab = new DataView(new ArrayBuffer(30));
+      cab.setUint32(0, 0x04034b50, true); cab.setUint16(4, 20, true); cab.setUint16(6, 0x0800, true); cab.setUint16(8, 0, true);
+      cab.setUint16(10, 0, true); cab.setUint16(12, 0x21, true);
+      cab.setUint32(14, crc, true); cab.setUint32(18, datos.length, true); cab.setUint32(22, datos.length, true);
+      cab.setUint16(26, nombre.length, true); cab.setUint16(28, 0, true);
+      partes.push(new Uint8Array(cab.buffer), nombre, datos);
+      const cd = new DataView(new ArrayBuffer(46));
+      cd.setUint32(0, 0x02014b50, true); cd.setUint16(4, 20, true); cd.setUint16(6, 20, true); cd.setUint16(8, 0x0800, true);
+      cd.setUint16(10, 0, true); cd.setUint16(12, 0, true); cd.setUint16(14, 0x21, true); cd.setUint32(16, crc, true);
+      cd.setUint32(20, datos.length, true); cd.setUint32(24, datos.length, true); cd.setUint16(28, nombre.length, true);
+      cd.setUint32(42, offset, true);
+      central.push(new Uint8Array(cd.buffer), nombre);
+      offset += 30 + nombre.length + datos.length;
+    });
+    const cdTam = central.reduce((s, x) => s + x.length, 0);
+    const fin = new DataView(new ArrayBuffer(22));
+    fin.setUint32(0, 0x06054b50, true); fin.setUint16(8, archivos.length, true); fin.setUint16(10, archivos.length, true);
+    fin.setUint32(12, cdTam, true); fin.setUint32(16, offset, true);
+    return new Blob([...partes, ...central, new Uint8Array(fin.buffer)], { type: "application/vnd.comicbook+zip" });
+  }
+  function cargarImagen(src) {
+    return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("imagen no válida")); im.src = src; });
+  }
+  function lineasTexto(ctx, texto, ancho, maxLineas) {
+    const palabras = String(texto || "").split(/\s+/).filter(Boolean), lineas = []; let cur = "";
+    palabras.forEach(w => { const prueba = cur ? cur + " " + w : w; if (ctx.measureText(prueba).width > ancho && cur) { lineas.push(cur); cur = w; } else cur = prueba; });
+    if (cur) lineas.push(cur);
+    if (lineas.length > maxLineas) { lineas.length = maxLineas; lineas[maxLineas - 1] = lineas[maxLineas - 1].replace(/\s*\S*$/, "") + "…"; }
+    return lineas;
+  }
+  // Una página = viñetas apiladas, cada una con su ilustración y su texto debajo
+  async function renderPaginaJpeg(p) {
+    const W = 1000, IMG_H = 520, PIE = 150, M = 16;
+    const bloques = [];
+    const medir = document.createElement("canvas").getContext("2d");
+    medir.font = "22px sans-serif";
+    (p.vinetas || []).forEach(v => {
+      const txt = [v.narrador ? "📦 " + v.narrador : "", v.dialogo ? "💬 " + v.dialogo : ""].filter(Boolean).join("\n");
+      const partes = txt.split("\n").flatMap(l => lineasTexto(medir, l, W - 2 * M - 20, 3));
+      bloques.push({ v, partes });
+    });
+    const alto = bloques.reduce((s, b) => s + IMG_H + PIE + M, M);
+    const c = document.createElement("canvas"); c.width = W; c.height = alto;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, alto);
+    let y = M;
+    for (const b of bloques) {
+      ctx.strokeStyle = "#111"; ctx.lineWidth = 4;
+      if (b.v.imagenDataUrl) {
+        const im = await cargarImagen(b.v.imagenDataUrl);
+        const k = Math.max((W - 2 * M) / im.width, IMG_H / im.height);
+        const sw = (W - 2 * M) / k, sh = IMG_H / k;
+        ctx.save(); ctx.beginPath(); ctx.rect(M, y, W - 2 * M, IMG_H); ctx.clip();
+        ctx.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, M, y, W - 2 * M, IMG_H);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = "#f3f4f6"; ctx.fillRect(M, y, W - 2 * M, IMG_H);
+        ctx.fillStyle = "#6b7280"; ctx.font = "italic 24px sans-serif";
+        ctx.fillText("(viñeta sin ilustrar)", M + 20, y + 40);
+        ctx.font = "20px sans-serif"; ctx.fillText(lineasTexto(ctx, b.v.imagen || "", W - 2 * M - 40, 6).join(" ").slice(0, 200), M + 20, y + 80);
+      }
+      ctx.strokeRect(M, y, W - 2 * M, IMG_H);
+      ctx.fillStyle = "#111"; ctx.font = "22px sans-serif";
+      b.partes.forEach((l, i) => ctx.fillText(l, M + 10, y + IMG_H + 34 + i * 30));
+      y += IMG_H + PIE + M;
+    }
+    return await new Promise(res => c.toBlob(res, "image/jpeg", 0.85));
+  }
+  async function exportarComicCBZ() {
+    const pags = (CUR_BOOK && CUR_BOOK.comic) || [];
+    if (!pags.length) { mostrarEnBarra("Primero crea el cómic."); return; }
+    const btn = document.getElementById("btnExportCbz");
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ Preparando .cbz…"; }
+    try {
+      const archivos = [];
+      for (let i = 0; i < pags.length; i++) {
+        mostrarEnBarra("Maquetando página " + (i + 1) + " de " + pags.length + "…");
+        const blob = await renderPaginaJpeg(pags[i]);
+        archivos.push({ nombre: "pagina-" + String(i + 1).padStart(3, "0") + ".jpg", datos: new Uint8Array(await blob.arrayBuffer()) });
+      }
+      const zip = hacerZip(archivos);
+      const nombre = (String(CUR_BOOK.titulo || "comic").replace(/[^\p{L}\p{N} ._-]/gu, "").trim() || "comic") + ".cbz";
+      const a = document.createElement("a"); a.href = URL.createObjectURL(zip); a.download = nombre; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      mostrarEnBarra("Cómic exportado: " + pags.length + " páginas en " + nombre + ".");
+    } catch (e) {
+      mostrarEnBarra("No pude exportar el .cbz: " + (e.message || e));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "⬇ Descargar cómic (.cbz)"; }
+    }
+  }
+
   const ref = document.getElementById("btnPaginasCuento") || document.getElementById("btnVistaLectura");
   if (ref && !document.getElementById("bloqueComic")) {
     const bloque = document.createElement("div");
@@ -9298,11 +9454,15 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
       '<label style="font-size:.84rem">Estilo del cómic</label> <select id="estiloComicSel">' + opts + '</select>' +
       '<div class="row" style="gap:8px;margin-top:6px">' +
       '<button type="button" class="btn sm primary" id="btnComicPaginas">🦸 Crear cómic por páginas</button>' +
-      '<button type="button" class="btn sm" id="btnExportComic">⬇ Descargar cómic (.json)</button></div>' +
+      '<button type="button" class="btn sm" id="btnIlustrarComic" title="Genera una ilustración por viñeta con Gemini, usando las fotos de referencia de sus personajes">🎨 Ilustrar viñetas con IA</button>' +
+      '<button type="button" class="btn sm" id="btnExportCbz">⬇ Descargar cómic (.cbz)</button>' +
+      '<button type="button" class="btn sm" id="btnExportComic">⬇ Copia de guion (.json)</button></div>' +
       '<div id="cajaComic" style="margin-top:8px"></div>';
     ref.parentElement.parentElement.insertBefore(bloque, ref.parentElement.nextSibling);
     document.getElementById("btnComicPaginas").onclick = generarComic;
     document.getElementById("btnExportComic").onclick = exportarComic;
+    document.getElementById("btnExportCbz").onclick = exportarComicCBZ;
+    document.getElementById("btnIlustrarComic").onclick = ilustrarComic;
     const sel = document.getElementById("estiloComicSel");
     sel.addEventListener("change", () => { if (CUR_BOOK) { CUR_BOOK.pub = CUR_BOOK.pub || {}; CUR_BOOK.pub.estiloComic = sel.value; saveStore(); } });
     const aplicar = () => {
