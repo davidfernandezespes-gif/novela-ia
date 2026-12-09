@@ -747,7 +747,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V414</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V415</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -9452,6 +9452,53 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
       if (btn) { btn.disabled = false; btn.textContent = "🦸 Crear cómic por páginas"; }
     }
   }
+  // ---- Prompts listos para copiar en otra IA de imagen ----
+  function fichasPara(textos) {
+    const t = String(textos || "").toLowerCase();
+    const refs = (CUR_BOOK && CUR_BOOK.refsVisuales) || [];
+    const bib = (CUR_BOOK && CUR_BOOK.bible && CUR_BOOK.bible.personajes) || [];
+    const nombres = new Set();
+    refs.forEach(r => { if (r && r.nombre && t.includes(r.nombre.toLowerCase())) nombres.add(r.nombre); });
+    bib.forEach(x => { if (x && x.nombre && t.includes(x.nombre.toLowerCase())) nombres.add(x.nombre); });
+    return [...nombres].map(n => {
+      const r = refs.find(x => x && x.nombre === n);
+      const b = bib.find(x => x && x.nombre === n);
+      const aspecto = (r && r.descripcion) || (b && b.descripcion) || "sin descripción";
+      return "- " + n + ": " + aspecto + (r && r.dataUrl ? " (tienes también su foto de referencia: mantén ese aspecto)" : "");
+    }).join("\n");
+  }
+  function promptVineta(p, v, k) {
+    const fichas = fichasPara((v.imagen || "") + " " + (v.dialogo || "") + " " + (v.narrador || ""));
+    return [
+      "Ilustración de una viñeta de cómic (" + (CUR_BOOK.titulo || "") + ", " + (p.titulo || "") + ", página " + p.pagina + ", viñeta " + (k + 1) + ").",
+      "ESTILO: " + (p.estilo || "cómic") + ".",
+      fichas ? "PERSONAJES (aspecto fijo, idéntico en todas las viñetas):\n" + fichas : "",
+      "ESCENA: " + (v.imagen || ""),
+      "Si hay texto: bocadillo con «" + (v.dialogo || "") + "»" + (v.narrador ? "; recuadro de narrador con «" + v.narrador + "»" : "") + ". Escribe el texto exactamente así, en español.",
+      "Formato: viñeta rectangular horizontal, sin marcos extra ni marca de agua."
+    ].filter(Boolean).join("\n");
+  }
+  function promptPagina(p) {
+    const textos = (p.vinetas || []).map(v => (v.imagen || "") + " " + (v.dialogo || "") + " " + (v.narrador || "")).join(" ");
+    const fichas = fichasPara(textos);
+    const lineas = (p.vinetas || []).map((v, k) =>
+      "Viñeta " + (k + 1) + ": " + (v.imagen || "") +
+      (v.dialogo ? "\n   Bocadillo: «" + v.dialogo + "»" : "") +
+      (v.narrador ? "\n   Recuadro de narrador: «" + v.narrador + "»" : ""));
+    return [
+      "Página " + p.pagina + " de «" + (CUR_BOOK.titulo || "") + "» (" + (p.titulo || "") + ").",
+      "ESTILO: " + (p.estilo || "cómic") + ".",
+      fichas ? "PERSONAJES (aspecto fijo, idéntico en toda la página):\n" + fichas : "",
+      "DISEÑO: página de cómic con " + (p.vinetas || []).length + " viñetas, leídas de arriba abajo, de izquierda a derecha.",
+      lineas.join("\n"),
+      "Escribe los textos exactamente como aparecen, en español. Sin marcas de agua ni texto extra."
+    ].filter(Boolean).join("\n");
+  }
+  async function copiarPrompt(txt) {
+    try { await navigator.clipboard.writeText(txt); mostrarEnBarra("Prompt copiado. Pégalo en tu IA de imagen."); }
+    catch (e) { window.prompt("Copia este prompt:", txt); }
+  }
+
   function pintarComic() {
     const caja = document.getElementById("cajaComic");
     if (!caja) return;
@@ -9461,13 +9508,15 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
     pags.forEach(p => {
       const d = document.createElement("div");
       d.style.cssText = "border:1px solid #e5e7eb;border-radius:8px;padding:8px 10px;margin:6px 0;background:#fff;font-size:.84rem";
-      d.innerHTML = '<div style="font-weight:600">Página ' + p.pagina + ' · ' + String(p.titulo).replace(/</g, "&lt;") + '</div>';
+      d.innerHTML = '<div style="font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap">Página ' + p.pagina + ' · ' + String(p.titulo).replace(/</g, "&lt;") + '<button type="button" class="btn sm" data-a="copiarPag">📋 Copiar prompt de la página</button></div>';
+      d.querySelector('[data-a="copiarPag"]').onclick = () => copiarPrompt(promptPagina(p));
       (p.vinetas || []).forEach((v, k) => {
         const f = document.createElement("div");
         f.style.cssText = "margin:6px 0 0 8px;padding-left:8px;border-left:3px solid #fb923c";
-        f.innerHTML = '<div style="color:#9a3412">Viñeta ' + (k + 1) + ' 🎨 ' + String(v.imagen || "").replace(/</g, "&lt;") + '</div>' +
+        f.innerHTML = '<div style="color:#9a3412;display:flex;gap:6px;align-items:center;flex-wrap:wrap">Viñeta ' + (k + 1) + ' 🎨 ' + String(v.imagen || "").replace(/</g, "&lt;") + ' <button type="button" class="btn sm" data-a="copiarVin">📋 Prompt de esta viñeta</button></div>' +
           (v.narrador ? '<div>📦 ' + String(v.narrador).replace(/</g, "&lt;") + '</div>' : "") +
           (v.dialogo ? '<div>💬 ' + String(v.dialogo).replace(/</g, "&lt;") + '</div>' : "");
+        f.querySelector('[data-a="copiarVin"]').onclick = () => copiarPrompt(promptVineta(p, v, k));
         d.appendChild(f);
       });
       if (p.adjuntos && p.adjuntos.length) { const adj = document.createElement("div"); adj.style.cssText = "color:#047857;font-size:.8rem;margin-top:4px"; adj.textContent = "📎 Adjuntar la imagen de: " + p.adjuntos.join(", "); d.appendChild(adj); }
