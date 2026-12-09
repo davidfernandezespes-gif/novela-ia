@@ -715,7 +715,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V401</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V402</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -2972,7 +2972,7 @@ async function callOpenAICompatible(engine, prompt, temp, signal, system) {
   }
   if (!models.length) throw new Error(`${engine.label} está activo pero no tiene ningún modelo cargado. Carga uno y vuelve a intentarlo.`);
   // Candidatos: primero el elegido; si LM Studio no puede usar uno (motor/runtime no instalado), se prueba el siguiente
-  const isChat = id => !/embed|rerank|bge|nomic/i.test(id);
+  const isChat = id => !/embed|phonon|rerank|bge|nomic/i.test(id);
   const candidates = [];
   // Primero los modelos que LM Studio tiene ya cargados (así no se intenta cargar uno que falla)
   let cargados = [];
@@ -3047,7 +3047,7 @@ async function callOpenAICompatible(engine, prompt, temp, signal, system) {
       text = cleanModelText(((j.choices || [])[0] || {}).message?.content || "");
     }
     if (!text) throw new Error(`${engine.label} devolvió una respuesta vacía (¿se quedó sin contexto el modelo?).`);
-    if (model !== engine.model && engine.onModel) { engine.onModel(model); setAutoStatus("Cambiado a " + model + " porque " + engine.model + " no respondió."); }
+    if (model !== engine.model && engine.onModel && !/embed|phonon|rerank|bge|nomic/i.test(model)) { engine.onModel(model); setAutoStatus("Cambiado a " + model + " porque " + engine.model + " no respondió."); }
     // La etiqueta del motor muestra siempre el modelo que acaba de responder
     AI_CFG.lastUsedModel = model;
     try {
