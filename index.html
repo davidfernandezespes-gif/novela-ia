@@ -747,7 +747,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V412</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V413</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -9726,6 +9726,42 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
   }
 
   function guardar() { if (CUR_BOOK) { CUR_BOOK.refsVisuales = CUR_BOOK.refsVisuales || []; saveStore(); } }
+  // Prompt completo y listo para pegar en otra IA de imagen
+  const ESTILO_TXT = {
+    manga: "manga en blanco y negro con tramas de tinta, líneas de velocidad y expresiones marcadas",
+    americano: "cómic americano de superhéroes, color saturado, sombras fuertes, contornos gruesos",
+    franco: "cómic franco-belga de línea clara, colores planos y uniformes, fondos detallados",
+    europeo: "cómic europeo realista, pintura digital con luces suaves y anatomía cuidada",
+    caricatura: "caricatura cómica, cabezas algo grandes, trazo grueso y colores vivos",
+    acuarela: "cómic ilustrado en acuarela, trazo suave y colores pastel"
+  };
+  function promptPersonaje(r) {
+    const bib = ((CUR_BOOK && CUR_BOOK.bible && CUR_BOOK.bible.personajes) || []).find(x => x && x.nombre && x.nombre.toLowerCase() === String(r.nombre).toLowerCase());
+    const estilo = ESTILO_TXT[(CUR_BOOK && CUR_BOOK.pub && CUR_BOOK.pub.estiloComic) || "manga"] || ESTILO_TXT.manga;
+    const aspecto = r.descripcion || (bib && bib.descripcion) || "sin descripción todavía";
+    const papel = (bib && bib.descripcion) || "";
+    return [
+      "Quiero una ficha visual de referencia del personaje «" + r.nombre + "» para un cómic.",
+      "",
+      "ESTILO: " + estilo + ".",
+      "",
+      "ASPECTO FIJO (mantenerlo exactamente en cada imagen): " + aspecto,
+      papel ? "\nPERSONALIDAD Y PAPEL EN LA HISTORIA (para la expresión y la postura): " + papel : "",
+      "",
+      "IMAGEN QUE NECESITO:",
+      "- Un solo personaje, cuerpo entero, de frente con un ligero giro a 3/4.",
+      "- Fondo blanco liso, iluminación uniforme y sin sombras de fondo.",
+      "- Sin texto, letras, bocadillos ni marcas de agua.",
+      "- Vestuario, peinado, rasgos y edad aparente idénticos en todas las viñetas.",
+      "- Expresión neutra en esta ficha; el resto de expresiones se harán después.",
+      "",
+      "NO cambies la edad, el color del pelo, la complexión ni el vestuario."
+    ].filter(l => l !== "").join("\n");
+  }
+  async function copiarTexto(txt) {
+    try { await navigator.clipboard.writeText(txt); mostrarEnBarra("Prompt copiado. Pégalo en tu otra IA de imagen."); }
+    catch (e) { window.prompt("Copia este prompt:", txt); }
+  }
   function pintar() {
     const caja = document.getElementById("listaRefsVisuales");
     if (!caja || !CUR_BOOK) return;
@@ -9749,6 +9785,10 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
         else mostrarEnBarra("Este modelo no puede ver imágenes. Escribe la descripción a mano en el cuadro.");
       };
       d.querySelector('[data-a="borrar"]').onclick = () => { CUR_BOOK.refsVisuales.splice(i, 1); guardar(); pintar(); };
+      const btnCopia = document.createElement("button");
+      btnCopia.type = "button"; btnCopia.className = "btn sm"; btnCopia.textContent = "📋 Copiar prompt";
+      btnCopia.onclick = () => copiarTexto(promptPersonaje(r));
+      d.querySelector(".row").insertBefore(btnCopia, d.querySelector('[data-a="borrar"]'));
       caja.appendChild(d);
     });
   }
