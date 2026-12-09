@@ -715,7 +715,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V384</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V385</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -2332,7 +2332,7 @@ function buildSystemPrompt(book) {
   const refsManuales = book && Array.isArray(book.refs) ? book.refs : [];
   if (refsManuales.length) parts.push("# ADN ESTILÍSTICO DE REFERENCIA (imita la forma, nunca copies frases ni tramas)\n" + refsManuales.map(r => "- " + r.nombre + " (" + r.tipo + "): " + (r.ficha || r.voz || "")).join("\n"));
   const guiasUsadas = guiasParaBook(book);
-  if (guiasUsadas.length) parts.push("# GUÍAS DE GÉNERO Y SUBGÉNERO (obligatorio: aplica estas reglas en toda la prosa; salen de toda la biblioteca)\n" + guiasUsadas.map(g => "- " + g.k + ": " + g.guia).join("\n"));
+  if (guiasUsadas.length) parts.push("# GUÍAS DE GÉNERO Y SUBGÉNERO (obligatorio: aplica estas reglas en toda la prosa; salen de toda la biblioteca)\n" + guiasUsadas.slice(0, 3).map(g => "- " + g.k + ": " + String(g.guia).slice(0, 1200)).join("\n"));
   if (book && book.canon && String(book.canon).trim()) parts.push("# CANON (obligatorio, no contradecir)\n" + String(book.canon).trim());
   parts.push("# PROSA\nShow, don't tell: muestra las emociones en acciones y objetos concretos. Ritmo irregular: alterna frases secas con periodos largos.\n" + ANTI_IA);
   parts.push("# SALIDA\nEntrega directamente la prosa, sin saludos, introducciones, notas ni comentarios. Si la instrucción pide JSON, un esquema o una lista, responde solo con eso, exactamente en el formato pedido.");
@@ -4339,8 +4339,9 @@ async function extractBibleNow(resetFirst, attempt = 1) {
     "Analiza estas notas y devuelve SOLO JSON válido {\"sinopsis\":\"...\",\"mundo\":\"...\",\"canon\":\"...\",\"personajes\":[{\"nombre\":\"...\",\"descripcion\":\"...\"}]}.\n" +
     "Usa exactamente los personajes, géneros y relaciones que aparecen en las NOTAS. No inventes personajes ni parejas que no estén en ellas.\n" +
     npjHint + "\n" + orientationBlock(CUR_BOOK.bible, false) + fix + "\nNOTAS:\n" + JSON.stringify(src.slice(0, 10000));
-  const raw = await runPrompt(prompt, "default").catch(() => "");
-  if (!raw) { st.textContent = "No hubo respuesta del modelo. Revisa LM Studio."; return; }
+  let raw = "", motivo = "";
+  try { raw = await runPrompt(prompt, "default"); } catch (e) { motivo = e && e.message ? e.message : String(e); }
+  if (!raw) { st.textContent = "No hubo respuesta del modelo" + (motivo ? " (" + motivo.slice(0, 220) + ")" : "") + ". Revisa LM Studio."; return; }
   let obj = null;
   try { const s0 = raw.indexOf("{"), e0 = raw.lastIndexOf("}"); obj = JSON.parse(raw.slice(s0, e0 + 1)); }
   catch (err) { st.textContent = "No se pudo interpretar la respuesta JSON."; return; }
