@@ -747,7 +747,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V410</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V411</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -9750,17 +9750,15 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
     b.style.cssText = "margin-top:12px;padding-top:10px;border-top:1px solid var(--line,#e5e7eb)";
     b.innerHTML = '<strong style="font-size:.92rem">Referencias visuales</strong>' +
       '<div class="muted" style="font-size:.8rem;margin:4px 0 8px">Sube una foto de cada personaje o mascota. La app usa su descripción en todos los prompts y adjunta la foto a cada imagen donde aparece su nombre.</div>' +
-      '<div class="row" style="gap:8px"><input type="file" id="inpRefsVisuales" accept="image/*" multiple style="display:none"><button type="button" class="btn sm primary" id="btnRefsVisuales">📷 Subir fotos</button><button type="button" class="btn sm" id="btnPersonajesSinFotos" title="La IA describe el aspecto de cada personaje de la Biblia">🧑‍🎨 Crear personajes sin fotos</button></div>' +
+      '<div class="row" style="gap:8px"><input type="file" id="inpRefsVisuales" accept="image/*" multiple style="display:none"><button type="button" class="btn sm primary" id="btnRefsVisuales">📷 Subir fotos</button><button type="button" class="btn sm" id="btnPersonajesSinFotos" title="La IA describe el aspecto de cada personaje de la Biblia">✨ Crear personajes sin fotos</button></div>' +
       '<div class="muted" style="font-size:.78rem;margin-top:4px">Sin fotos tienes dos opciones: pulsa «Crear personajes sin fotos» y la IA describe a cada personaje para los prompts, o no pulses nada y los prompts se crean solo con el texto de la Biblia.</div>' +
       '<div id="listaRefsVisuales" style="margin-top:8px"></div>';
     ref.parentElement.parentElement.insertBefore(b, ref.parentElement.nextSibling);
     const inp = b.querySelector("#inpRefsVisuales");
-    b.querySelector("#btnPersonajesSinFotos").onclick = async () => {
-      if (!CUR_BOOK) return;
+    // Va por la cola (aparece en Pendientes y en la barra), igual que el resto de tareas de IA
+    const crearSinFotos = async () => {
       const pers = (CUR_BOOK.bible && CUR_BOOK.bible.personajes) || [];
       if (!pers.length) { mostrarEnBarra("La Biblia no tiene personajes. Extráelos primero en Biblia."); return; }
-      const btn = b.querySelector("#btnPersonajesSinFotos"); const orig = btn.textContent;
-      btn.disabled = true; btn.textContent = "⏳ Creando personajes…";
       try {
         const lista = pers.map(x => "- " + x.nombre + ": " + String(x.descripcion || "").slice(0, 400)).join("\n");
         const raw = await runPrompt("Para cada personaje de esta lista, describe su aspecto visual en unas 40 palabras (edad aparente, rasgos del rostro, pelo, complexión, ropa típica y un rasgo distintivo fijo). Devuelve SOLO un JSON: [{\"nombre\":\"...\",\"descripcion\":\"...\"}].\n\nPERSONAJES:\n" + lista, "strict", "Eres un ilustrador que escribe fichas visuales. Solo JSON válido en español.", { maxTokens: 1500 });
@@ -9778,7 +9776,10 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
         guardar(); pintar();
         mostrarEnBarra("✓ " + n + " personaje(s) con descripción visual, sin foto.");
       } catch (err) { mostrarEnBarra("No se pudieron crear los personajes: " + (err.message || err)); }
-      finally { btn.disabled = false; btn.textContent = orig; }
+    };
+    b.querySelector("#btnPersonajesSinFotos").onclick = () => {
+      if (!CUR_BOOK) return;
+      enqueueJob("Crear personajes sin fotos · " + CUR_BOOK.titulo, crearSinFotos, "btnPersonajesSinFotos", CUR_BOOK.id);
     };
     b.querySelector("#btnRefsVisuales").onclick = () => inp.click();
     inp.onchange = async e => {
