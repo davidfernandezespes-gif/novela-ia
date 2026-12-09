@@ -715,7 +715,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V385</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V386</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -4340,7 +4340,9 @@ async function extractBibleNow(resetFirst, attempt = 1) {
     "Usa exactamente los personajes, géneros y relaciones que aparecen en las NOTAS. No inventes personajes ni parejas que no estén en ellas.\n" +
     npjHint + "\n" + orientationBlock(CUR_BOOK.bible, false) + fix + "\nNOTAS:\n" + JSON.stringify(src.slice(0, 10000));
   let raw = "", motivo = "";
-  try { raw = await runPrompt(prompt, "default"); } catch (e) { motivo = e && e.message ? e.message : String(e); }
+  // Sistema corto y salida acotada: el prompt de estilo completo hacía esta extracción muy lenta
+  const SIS_BIBLIA = "Eres un editor literario. Devuelves solo JSON válido en español, sin texto fuera del JSON.";
+  try { raw = await runPrompt(prompt, "default", SIS_BIBLIA, { maxTokens: 2500 }); } catch (e) { motivo = e && e.message ? e.message : String(e); }
   if (!raw) { st.textContent = "No hubo respuesta del modelo" + (motivo ? " (" + motivo.slice(0, 220) + ")" : "") + ". Revisa LM Studio."; return; }
   let obj = null;
   try { const s0 = raw.indexOf("{"), e0 = raw.lastIndexOf("}"); obj = JSON.parse(raw.slice(s0, e0 + 1)); }
