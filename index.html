@@ -747,7 +747,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V415</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V416</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -9701,6 +9701,7 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
       '<button type="button" class="btn sm" id="btnIlustrarComic" title="Genera una ilustración por viñeta con Gemini, usando las fotos de referencia de sus personajes">🎨 Ilustrar viñetas con IA</button>' +
       '<button type="button" class="btn sm" id="btnExportCbz">⬇ Descargar cómic (.cbz)</button>' +
       '<button type="button" class="btn sm" id="btnExportComic">⬇ Copia de guion (.json)</button></div>' +
+      '<div id="avisoComicFormato" class="muted" style="font-size:.8rem;margin-top:6px;color:#9a3412">Este libro no tiene formato Cómic: el bloque sirve para libros de cómic. Cambia el formato en Biblia para usarlo.</div>' +
       '<div id="cajaComic" style="margin-top:8px"></div>';
     ref.parentElement.parentElement.insertBefore(bloque, ref.parentElement.nextSibling);
     document.getElementById("btnComicPaginas").onclick = generarComic;
@@ -9711,7 +9712,10 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
     sel.addEventListener("change", () => { if (CUR_BOOK) { CUR_BOOK.pub = CUR_BOOK.pub || {}; CUR_BOOK.pub.estiloComic = sel.value; saveStore(); } });
     const aplicar = () => {
       if (!CUR_BOOK) return;
-      bloque.style.display = (CUR_BOOK.bible && CUR_BOOK.bible.formato === "comic") ? "" : "none";
+      const esComic = !!(CUR_BOOK.bible && CUR_BOOK.bible.formato === "comic");
+      bloque.style.display = "";
+      const av = document.getElementById("avisoComicFormato");
+      if (av) av.style.display = esComic ? "none" : "";
       sel.value = (CUR_BOOK.pub && CUR_BOOK.pub.estiloComic) || "manga";
       pintarComic();
     };
