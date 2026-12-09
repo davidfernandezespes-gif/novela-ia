@@ -715,7 +715,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V400</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V401</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -1696,6 +1696,11 @@ function saveStore() {
 
 function loadStore() {
   try { Object.assign(AI_CFG, JSON.parse(localStorage.getItem(LS_AI) || "{}")); } catch (e) {}
+  // Un modelo de embeddings (phonon) guardado por error no sirve para escribir: vuelve al modelo de texto
+  const MODELO_TEXTO_DEFECTO = "google/gemma-4-12b-qat";
+  if (/embed|phonon|rerank|bge|nomic/i.test(String(AI_CFG.localModel || ""))) AI_CFG.localModel = MODELO_TEXTO_DEFECTO;
+  if (AI_CFG.models && /embed|phonon|rerank|bge|nomic/i.test(String(AI_CFG.models.lmstudio || ""))) AI_CFG.models.lmstudio = MODELO_TEXTO_DEFECTO;
+  if (/embed|phonon|rerank|bge|nomic/i.test(String(AI_CFG.ultimo || ""))) AI_CFG.ultimo = "";
   let idxData = null;
   try { idxData = JSON.parse(localStorage.getItem(LS_IDX) || "null"); } catch (e) {}
   const list = [];
