@@ -752,7 +752,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V448</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V449</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -887,6 +887,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
           <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <input type="text" id="srcBookExtraInput" placeholder="Pedido extra opcional (ej: ambientado 5 años después, tono más oscuro...)" style="flex:1;min-width:220px">
             <button type="button" class="btn primary" id="btnGenIdeasFromSrc" style="white-space:nowrap">Dame ideas de este libro</button>
+            <button type="button" class="btn" id="btnLibro2" style="white-space:nowrap" title="Crea un libro nuevo del mismo universo: copia biblia, personajes, canon y huellas del libro de origen, enlazado con él">📘 Crear Libro 2 de este libro</button>
           </div>
           <div id="srcBookAdaptPanel" style="display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)">
             <div>
@@ -6110,6 +6111,32 @@ $("#btnGenIdeasFromSrc").onclick = async () => {
     (Array.isArray(arr) ? arr : []).slice(0, 6).forEach(item => box.appendChild(ideaSeleccionable(item)));
   } catch (err) { box.innerHTML = `<div class="info-box">${esc(raw.slice(0, 300))}</div>`; }
 };
+$("#btnLibro2").onclick = () => {
+  const src = DB_BOOKS.libros.find(x => x.id === $("#srcBookSelect").value);
+  if (!src) { showBannerError("Elige primero el libro de origen en «Libro de origen»."); return; }
+  const enSerie = DB_BOOKS.libros.filter(x => x.serie && x.serie.de === src.id).length;
+  const orden = enSerie + 2;
+  const nombre = (window.prompt("Título del libro " + orden + " de «" + (src.titulo || "") + "»:", (src.titulo || "Libro") + " · Libro " + orden) || "").trim();
+  if (!nombre) return;
+  const copia = JSON.parse(JSON.stringify(src));
+  const nb = makeBook(nombre, { numCaps: src.numCaps || 30, formato: (src.bible && src.bible.formato) || "novela" });
+  nb.bible = Object.assign(nb.bible, {
+    genero: copia.bible.genero || [], subgenero: copia.bible.subgenero || [], lgbt: !!copia.bible.lgbt, lgbtTipos: copia.bible.lgbtTipos || [],
+    lgbtOtro: copia.bible.lgbtOtro || "", intensidad: copia.bible.intensidad || "sutil", pov: copia.bible.pov, tiempo: copia.bible.tiempo,
+    lenguaje: copia.bible.lenguaje, mundo: copia.bible.mundo || "", personajes: copia.bible.personajes || [], voz: copia.bible.voz || "",
+    sinopsis: "", braindump: "Libro " + orden + " de «" + (src.titulo || "") + "», del mismo universo. Sinopsis del libro anterior: " + String((src.bible && src.bible.sinopsis) || "").slice(0, 1500)
+  });
+  nb.canon = src.canon || "";
+  nb.refs = (copia.refs || []).slice(0, 4);
+  nb.serie = { de: src.id, titulo: src.titulo || "", orden };
+  IDEAS_GENERADAS.length = 0; BASE_IDEAS_SNAP = null; guardarIdeas();
+  DB_BOOKS.libros.push(nb);
+  CUR_BOOK = nb;
+  saveStore();
+  renderAll();
+  switchPage("biblia");
+  mostrarEnBarra("✓ «" + nombre + "» creado como libro " + orden + ", enlazado con «" + (src.titulo || "") + "». Personajes, mundo y canon copiados: revísalos en la Biblia.");
+};
 $("#btnAutoWriteBook").onclick = async () => {
   const total = Math.max(1, CUR_BOOK.numCaps || CUR_BOOK.capitulos.length || 10);
   if (!CUR_BOOK.escenas || !CUR_BOOK.escenas.length) { (window.__origOutlineClick && window.__origOutlineClick()); }
@@ -9113,7 +9140,8 @@ function pintarVistaBiblioteca(force) {
       const genero = [...new Set(sel.flatMap(x => x.genero || []))].slice(0, 4);
       const subgenero = [...new Set(sel.flatMap(x => x.subgenero || []))].slice(0, 6);
       const tematica = [...new Set(sel.flatMap(x => x.tematica || []))].slice(0, 8);
-      const nb = makeBook(nombre, { numCaps: 30, genero, subgenero, braindump: "Inspirado en: " + sel.map(x => x.titulo || x.nombre).join("; ") + (tematica.length ? ". Temáticas: " + tematica.join(", ") : "") });
+      const refsSel = sel.slice(0, 4).map(x => ({ id: nid(), nombre: x.nombre, tipo: "estilo", tema: x.tema || "", voz: x.voz || x.ficha || "", ficha: x.ficha || x.voz || "" }));
+      const nb = makeBook(nombre, { numCaps: 30, genero, subgenero, refs: refsSel, braindump: "Inspirado en: " + sel.map(x => x.titulo || x.nombre).join("; ") + (tematica.length ? ". Temáticas: " + tematica.join(", ") : "") });
       // Igual que «+ Nuevo libro»: un libro nuevo empieza sin ideas de otro libro
       IDEAS_GENERADAS.length = 0; BASE_IDEAS_SNAP = null; guardarIdeas();
       const listaIdeas = $("#ideasGeneratedList"); if (listaIdeas) listaIdeas.innerHTML = "";
