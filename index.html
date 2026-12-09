@@ -748,7 +748,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V436</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V437</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -7372,45 +7372,18 @@ function encolarFaltasDeLibro(b) {
   return n;
 }
 function revisarTodosLosLibros() {
-  // Usa la versión viva del libro abierto (CUR_BOOK), que puede llevar cambios aún no copiados a la lista
+  // Un solo clic: revisa todos los libros y pone en Pendientes todo lo que les falte, sin ventanas intermedias
   const libros = DB_BOOKS.libros.map(b => (CUR_BOOK && b.id === CUR_BOOK.id) ? CUR_BOOK : b);
-  const filas = libros.map(b => ({ b, faltas: faltasLibro(b) }));
-  renderSidebar();   // refresca las tarjetas de la izquierda con lo que falta ahora mismo
-  const completos = filas.filter(f => !f.faltas.length).length;
-  const bg = document.createElement("div");
-  bg.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px";
-  const lista = filas.map((f, i) => {
-    const estado = f.faltas.length
-      ? '<ul style="margin:6px 0 0 18px;padding:0;font-size:.9rem;color:#92400e">' + f.faltas.map(x => '<li>' + esc(x.det) + '</li>').join("") + '</ul>'
-        + '<div style="margin-top:6px"><button type="button" class="btn sm" data-cont="' + i + '">▶ Continuar este libro</button></div>'
-      : '<div style="color:#15803d;font-size:.9rem;margin-top:4px">✓ Completo</div>';
-    return '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:8px"><b>' + esc(f.b.titulo || "Sin título") + '</b>' + estado + '</div>';
-  }).join("");
-  bg.innerHTML = '<div style="background:#fff;color:#0f172a;border-radius:12px;max-width:620px;width:100%;max-height:85vh;overflow:auto;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,.3)">'
-    + '<h3 style="margin:0 0 6px">Revisión de libros</h3>'
-    + '<p style="margin:0 0 12px;font-size:.95rem">' + completos + ' de ' + filas.length + ' libros completos.</p>'
-    + (lista || '<p>No hay libros todavía.</p>')
-    + '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn sm" id="rlRecargar" title="Vuelve a calcular lo que falta con los datos actuales">🔄 Recargar</button><button type="button" class="btn sm" id="rlCerrar">Cerrar</button>'
-    + (filas.some(f => f.faltas.length) ? '<button type="button" class="btn primary sm" id="rlTodos">▶ Continuar todos los libros</button>' : '')
-    + '</div></div>';
-  document.body.appendChild(bg);
-  const cerrarRevision = () => { bg.remove(); renderSidebar(); };
-  bg.onclick = e => { if (e.target === bg) cerrarRevision(); };   // tocar fuera de la ventana la cierra
-  bg.querySelector("#rlCerrar").onclick = cerrarRevision;
-  bg.querySelector("#rlRecargar").onclick = () => { bg.remove(); revisarTodosLosLibros(); };   // vuelve a calcular con los datos actuales
-  const todos = bg.querySelector("#rlTodos");
-  if (todos) todos.onclick = () => {
-    let n = 0;
-    filas.forEach(f => { if (f.faltas.length) n += encolarFaltasDeLibro(f.b); });
-    bg.remove(); renderSidebar();
-    mostrarEnBarra(n ? "✓ " + n + " paso(s) añadidos a Pendientes. Revisa el progreso en 📋 Pendientes." : "No hay pasos nuevos que añadir.");
-  };
-  bg.querySelectorAll("[data-cont]").forEach(btn => btn.onclick = () => {
-    const f = filas[+btn.dataset.cont];
-    const n = encolarFaltasDeLibro(f.b);
-    bg.remove(); renderSidebar();
-    mostrarEnBarra(n ? "✓ " + n + " paso(s) de «" + f.b.titulo + "» añadidos a Pendientes." : "Este libro ya tiene sus pasos en cola.");
+  let n = 0, librosConPasos = 0;
+  libros.forEach(b => {
+    const k = encolarFaltasDeLibro(b);
+    if (k) { n += k; librosConPasos++; }
   });
+  renderSidebar();
+  const completos = libros.filter(b => !faltasLibro(b).length).length;
+  mostrarEnBarra(n
+    ? "✓ " + n + " paso(s) en " + librosConPasos + " libro(s) añadidos a Pendientes (" + completos + " de " + libros.length + " ya completos). Progreso en 📋 Pendientes."
+    : "✓ Todos los libros están completos (" + completos + " de " + libros.length + "). No hay pasos que añadir.");
 }
 $("#btnRevisarLibros").onclick = revisarTodosLosLibros;
 setInterval(vigilarCola, 300000);
