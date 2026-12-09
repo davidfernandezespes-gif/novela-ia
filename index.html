@@ -713,7 +713,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V380</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V381</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -2340,7 +2340,21 @@ function buildSystemPrompt(book) {
 // ===== Guías por género, subgénero y temática (usa TODOS los libros de la biblioteca) =====
 const GUIAS_KEY = "nIA_studio_v5:guias_genero";
 function guiasLeer() { try { return JSON.parse(localStorage.getItem(GUIAS_KEY) || "{}") || {}; } catch (e) { return {}; } }
-function guiasGuardar(g) { try { localStorage.setItem(GUIAS_KEY, JSON.stringify(g)); } catch (e) {} }
+function guiasGuardar(g) { try { localStorage.setItem(GUIAS_KEY, JSON.stringify(g)); } catch (e) {} scheduleRefsDiskSave(); }
+// Archivo «_biblioteca_referencias.json» dentro de la carpeta de libros (junto a los libros y _indice.json)
+const REFS_FILE = "_biblioteca_referencias.json";
+let REFS_TIMER = null;
+function scheduleRefsDiskSave() {
+  if (!DIR_HANDLE || FILE_PENDING) return;
+  clearTimeout(REFS_TIMER);
+  REFS_TIMER = setTimeout(() => {
+    DISK_QUEUE = DISK_QUEUE.then(async () => {
+      if (!DIR_HANDLE || FILE_PENDING || typeof window.bibliotecaPayload !== "function") return;
+      try { await writeFileIn(REFS_FILE, JSON.stringify(window.bibliotecaPayload(), null, 1)); }
+      catch (e) { console.warn("No se pudo guardar la biblioteca en la carpeta: " + e.message); }
+    }).catch(() => {});
+  }, 800);
+}
 function normTerm(t) { return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
 function libroLista() { return typeof window.bibliotecaLista === "function" ? window.bibliotecaLista() : []; }
 function temasDeLibro(x) { return String(x.tema || "").split(/[,;·\n]/).map(normTerm).filter(t => t.length > 2 && t.length < 60); }
@@ -7469,15 +7483,19 @@ async function readBookFileHandle(fh) {
 // Carga todos los libros de la carpeta. Si está vacía y hay un guardado antiguo de un solo archivo, lo migra.
 async function connectFolder(legacyLibros = null) {
   const libros = [], nombres = {};
-  let indice = null;
+  let indice = null, refsDoc = null;
   for await (const [name, fh] of DIR_HANDLE.entries()) {
     if (fh.kind !== "file" || !name.endsWith(".json")) continue;
     if (name === "_indice.json") { try { indice = JSON.parse(await (await fh.getFile()).text()); } catch (e) {} continue; }
+    if (name === REFS_FILE) { try { refsDoc = JSON.parse(await (await fh.getFile()).text()); } catch (e) {} continue; }
     try { const b = await readBookFileHandle(fh); libros.push(b); nombres[b.id] = name; }
     catch (e) { console.warn("Archivo ignorado: " + name + " (" + e.message + ")"); }
   }
   BOOK_FILE_NAMES = nombres;
   FILE_PENDING = false; DIRTY = false;
+  // La biblioteca de referencias: si hay archivo en la carpeta, manda; si no, se crea con lo que hay en el navegador
+  if (refsDoc && typeof window.bibliotecaCargar === "function") window.bibliotecaCargar(refsDoc);
+  else scheduleRefsDiskSave();
   if (libros.length) {
     const orden = indice && Array.isArray(indice.orden) ? indice.orden : [];
     const pos = id => (orden.indexOf(id) >= 0 ? orden.indexOf(id) : 9999);
@@ -8517,15 +8535,25 @@ window.addEventListener("load", () => setTimeout(colocarCabeceraFinal, 0));
   let lib = [];
   try { lib = JSON.parse(localStorage.getItem(KEY) || "[]") || []; } catch (e) { lib = []; }
   window.bibliotecaLista = () => lib;   // para elegir referencias por género y temática
-  window.bibliotecaGuardar = () => { try { localStorage.setItem(KEY, JSON.stringify(lib)); } catch (e) {} };
-  const guardarLib = () => { try { localStorage.setItem(KEY, JSON.stringify(lib)); } catch (e) {} };
+  window.bibliotecaGuardar = () => { try { localStorage.setItem(KEY, JSON.stringify(lib)); } catch (e) {} scheduleRefsDiskSave(); };
+  const guardarLib = () => { try { localStorage.setItem(KEY, JSON.stringify(lib)); } catch (e) {} scheduleRefsDiskSave(); };
   // Registro de archivos ya subidos (por título): así no se vuelven a analizar aunque no estén en la biblioteca
   const KEY_SUB = "nIA_studio_v5:subidos";
   const claveTitulo = n => String(n).replace(/\.[^.]+$/, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   let subidos = {};
   try { subidos = JSON.parse(localStorage.getItem(KEY_SUB) || "{}") || {}; } catch (e) { subidos = {}; }
   lib.forEach(x => { const k = claveTitulo(x.nombre); if (!subidos[k]) subidos[k] = { nombre: x.nombre, fecha: 0 }; });
-  const guardarSub = () => { try { localStorage.setItem(KEY_SUB, JSON.stringify(subidos)); } catch (e) {} };
+  const guardarSub = () => { try { localStorage.setItem(KEY_SUB, JSON.stringify(subidos)); } catch (e) {} scheduleRefsDiskSave(); };
+  // Exporta/importa la biblioteca completa (biblioteca + registro de subidos + guías) al archivo de la carpeta
+  window.bibliotecaPayload = () => ({ version: 1, biblioteca: lib, subidos, guias: guiasLeer() });
+  window.bibliotecaCargar = d => {
+    if (!d || typeof d !== "object") return;
+    lib.length = 0;
+    (Array.isArray(d.biblioteca) ? d.biblioteca : []).forEach(x => lib.push(x));
+    subidos = d.subidos && typeof d.subidos === "object" ? d.subidos : {};
+    try { localStorage.setItem(KEY, JSON.stringify(lib)); localStorage.setItem(KEY_SUB, JSON.stringify(subidos)); localStorage.setItem(GUIAS_KEY, JSON.stringify(d.guias || {})); } catch (e) {}
+    pintarInfo();
+  };
   const bloque = document.getElementById("refsItemsBox");
   if (!bloque) return;
   const barra = document.createElement("div");
