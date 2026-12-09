@@ -715,7 +715,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V393</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V394</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -6751,14 +6751,17 @@ document.addEventListener("click", e => {
   if (b.dataset.ia === undefined && IA_ICONOS.test(b.textContent || "")) b.dataset.ia = "1";
   if (b.dataset.ia === "1" && b.id) window.IA_BTN_ID = b.id;
 }, true);
+const IA_BOTON_TRABAJO = { btnBibliaHacerEscaleta: "btnGenChaptersOutline" };
 function refrescarBotonesIA() {
   const ocupado = !!(JOB_RUNNING || ACTIVE_OP_ID > 0);
   if (!ocupado) window.IA_BTN_ID = null;   // nada en marcha: ningún botón debe quedarse en «Trabajando»
   document.querySelectorAll('button[data-ia="1"]').forEach(b => {
     // Solo el botón que de verdad lanzó el trabajo en marcha
+    // Algunos botones solo lanzan otro (la Biblia llama a «Escribir → Escaleta»): cuenta el trabajo del botón real
+    const idTrabajo = IA_BOTON_TRABAJO[b.id] || b.id;
     const activo = ocupado && b.id && (
-      (JOB_RUNNING && JOB_RUNNING.btnId === b.id) ||
-      (ACTIVE_OP_ID > 0 && b.id === window.IA_BTN_ID));
+      (JOB_RUNNING && JOB_RUNNING.btnId === idTrabajo) ||
+      (ACTIVE_OP_ID > 0 && (b.id === window.IA_BTN_ID || idTrabajo === window.IA_BTN_ID)));
     if (activo) {
       if (b.dataset.label === undefined) b.dataset.label = b.textContent;
       b.textContent = "⏳ Trabajando…"; b.disabled = true; b.setAttribute("aria-busy", "true");
@@ -6768,13 +6771,19 @@ function refrescarBotonesIA() {
         c.textContent = "✖ Cancelar"; c.style.marginLeft = "6px";
         c.onclick = cancelarTrabajoIA;
         b.insertAdjacentElement("afterend", c);
+        const det = document.createElement("span");
+        det.id = "iaDetalle_" + b.id; det.className = "muted"; det.style.cssText = "margin-left:8px;font-size:.84rem";
+        c.insertAdjacentElement("afterend", det);
       }
+      const det = document.getElementById("iaDetalle_" + b.id);
+      if (det) det.textContent = (BUSY_DETAIL || "").slice(0, 120);
     } else if (b.dataset.label !== undefined) {
       b.textContent = b.dataset.label; delete b.dataset.label; b.disabled = false; b.removeAttribute("aria-busy");
     }
   });
-  document.querySelectorAll('[id^="iaCancelar_"]').forEach(c => {
-    const origen = document.getElementById(c.id.slice("iaCancelar_".length));
+  document.querySelectorAll('[id^="iaCancelar_"], [id^="iaDetalle_"]').forEach(c => {
+    const idOrigen = c.id.replace(/^ia(Cancelar|Detalle)_/, "");
+    const origen = document.getElementById(idOrigen);
     if (!origen || origen.dataset.label === undefined) c.remove();
   });
 }
