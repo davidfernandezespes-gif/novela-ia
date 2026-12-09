@@ -715,7 +715,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V390</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V391</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -6749,10 +6749,33 @@ function refrescarBotonesIA() {
     if (activo) {
       if (b.dataset.label === undefined) b.dataset.label = b.textContent;
       b.textContent = "⏳ Trabajando…"; b.disabled = true; b.setAttribute("aria-busy", "true");
+      if (!document.getElementById("iaCancelar_" + b.id)) {
+        const c = document.createElement("button");
+        c.type = "button"; c.className = "btn sm"; c.id = "iaCancelar_" + b.id;
+        c.textContent = "✖ Cancelar"; c.style.marginLeft = "6px";
+        c.onclick = cancelarTrabajoIA;
+        b.insertAdjacentElement("afterend", c);
+      }
     } else if (b.dataset.label !== undefined) {
       b.textContent = b.dataset.label; delete b.dataset.label; b.disabled = false; b.removeAttribute("aria-busy");
     }
   });
+  document.querySelectorAll('[id^="iaCancelar_"]').forEach(c => {
+    const origen = document.getElementById(c.id.slice("iaCancelar_".length));
+    if (!origen || origen.dataset.label === undefined) c.remove();
+  });
+}
+// Cancela lo que está en marcha, vacía la cola y, si algo se queda colgado, libera la barra
+function cancelarTrabajoIA() {
+  while (JOB_QUEUE.length) quitarPendiente(0);
+  if (typeof cancelAllActiveOperations === "function") cancelAllActiveOperations();
+  setTimeout(() => {
+    if (ACTIVE_OP_ID > 0 || JOB_RUNNING) { ACTIVE_OP_ID = 0; OP_STARTED_AT = 0; JOB_RUNNING = null; JOB_STARTED_AT = 0; BUSY_DETAIL = ""; }
+    window.IA_BTN_ID = null;
+    renderBusyBar(); renderPanelCola();
+    mostrarEnBarra("Trabajo cancelado.");
+  }, 1500);
+  renderBusyBar(); renderPanelCola();
 }
 setInterval(() => { try { refrescarBotonesIA(); } catch (e) {} }, 1000);
 function renderBusyBar() {
