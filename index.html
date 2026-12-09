@@ -715,7 +715,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V392</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V393</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -4342,9 +4342,19 @@ async function extractBibleNow(resetFirst, attempt = 1) {
   let raw = "", motivo = "";
   // Sistema corto y salida acotada: el prompt de estilo completo hacía esta extracción muy lenta
   const SIS_BIBLIA = "Eres un editor literario. Devuelves solo JSON válido en español, sin texto fuera del JSON.";
-  try { raw = await runPrompt(prompt, "default", SIS_BIBLIA, { maxTokens: 2500 }); } catch (e) {
+  const pedir = maxTokens => runPrompt(prompt, "default", SIS_BIBLIA, { maxTokens });
+  try { raw = await pedir(2500); } catch (e) {
     if (e && (e.name === "AbortError" || /abort/i.test(String(e.message || "")))) { st.textContent = "Extracción cancelada."; return; }
     motivo = e && e.message ? e.message : String(e);
+  }
+  // Respuesta vacía: a veces el modelo gasta todo el límite pensando. Se reintenta una vez con más margen.
+  if (!raw && /vacía/.test(motivo)) {
+    st.textContent = "El modelo devolvió una respuesta vacía. Reintentando con más margen…";
+    motivo = "";
+    try { raw = await pedir(6000); } catch (e) {
+      if (e && (e.name === "AbortError" || /abort/i.test(String(e.message || "")))) { st.textContent = "Extracción cancelada."; return; }
+      motivo = e && e.message ? e.message : String(e);
+    }
   }
   if (!raw) { st.textContent = "No hubo respuesta del modelo" + (motivo ? " (" + motivo.slice(0, 220) + ")" : "") + ". Revisa LM Studio."; return; }
   let obj = null;
