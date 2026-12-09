@@ -748,7 +748,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V433</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V434</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1702,7 +1702,10 @@ function bookProgressPct(b) {
   if (bible.sinopsis && String(bible.sinopsis).trim()) pct += 10;
   if (Array.isArray(bible.personajes) && bible.personajes.length) pct += 10;
   if ((b.escenas || []).some(e => e && e.que)) pct += 10;
-  pct += 50 * Math.min(1, written / total);
+  pct += 45 * Math.min(1, written / total);
+  // Maquetación: carátula 3 % e índice 2 % (la redacción baja de 50 a 45 para mantener el 100 %)
+  if (b.caratulaDataUrl) pct += 3;
+  if (b.pub && String(b.pub.indice || "").trim()) pct += 2;
   const job = b.pipelineJob || {};
   // La revisión final cuenta como hecha si el libro está terminado (mismo criterio que la Biblioteca y «Libro completo»)
   if (written >= total && (job.status === "completed" || (typeof libroTerminado === "function" && libroTerminado(b)))) pct += 20;
