@@ -715,7 +715,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V382</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V383</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -2332,7 +2332,7 @@ function buildSystemPrompt(book) {
   const refsManuales = book && Array.isArray(book.refs) ? book.refs : [];
   if (refsManuales.length) parts.push("# ADN ESTILÍSTICO DE REFERENCIA (imita la forma, nunca copies frases ni tramas)\n" + refsManuales.map(r => "- " + r.nombre + " (" + r.tipo + "): " + (r.ficha || r.voz || "")).join("\n"));
   const guiasUsadas = guiasParaBook(book);
-  if (guiasUsadas.length) parts.push("# GUÍAS DE GÉNERO Y SUBGÉNERO (creadas con toda la biblioteca; aplícalas a la prosa)\n" + guiasUsadas.map(g => "- " + g.k + ": " + g.guia).join("\n"));
+  if (guiasUsadas.length) parts.push("# GUÍAS DE GÉNERO Y SUBGÉNERO (obligatorio: aplica estas reglas en toda la prosa; salen de toda la biblioteca)\n" + guiasUsadas.map(g => "- " + g.k + ": " + g.guia).join("\n"));
   if (book && book.canon && String(book.canon).trim()) parts.push("# CANON (obligatorio, no contradecir)\n" + String(book.canon).trim());
   parts.push("# PROSA\nShow, don't tell: muestra las emociones en acciones y objetos concretos. Ritmo irregular: alterna frases secas con periodos largos.\n" + ANTI_IA);
   parts.push("# SALIDA\nEntrega directamente la prosa, sin saludos, introducciones, notas ni comentarios. Si la instrucción pide JSON, un esquema o una lista, responde solo con eso, exactamente en el formato pedido.");
@@ -2398,13 +2398,13 @@ async function crearGuiasGenero(onEstado) {
     for (let c = 0; c < lista.length; c += 10) {       // lotes de 10 libros: cualquier cantidad, sin tope
       const grupo = lista.slice(c, c + 10);
       onEstado("Guía «" + k + "» (" + (t + 1) + "/" + terminos.length + "): libros " + (c + 1) + "-" + (c + grupo.length) + " de " + lista.length);
-      const r = await runPrompt("Estas son huellas de estilo de libros del género o tema «" + k + "». Resume en 120 palabras lo que tienen en común: voz, ritmo, diálogos, recursos, tono y estructura de escenas. Sin citar nombres ni frases.\n\n" + grupo.map((x, n) => "Libro " + (n + 1) + ": " + (x.ficha || x.voz)).join("\n"), "strict", SIS).catch(() => "");
+      const r = await runPrompt("Estas son huellas de estilo de libros del género o tema «" + k + "». Extrae las REGLAS que estos libros comparten, como instrucciones directas para un autor (empieza cada regla con «Haz», «Evita» o «Usa»). Cubre: voz y punto de vista, ritmo de frases, diálogos, léxico y recursos, tono propio del género y cómo abrir y cerrar escenas. Prioriza lo que se repite en varios libros. Máximo 150 palabras. Sin citar nombres ni frases.\n\n" + grupo.map((x, n) => "Libro " + (n + 1) + ": " + (x.ficha || x.voz)).join("\n"), "strict", SIS).catch(() => "");
       if (r && r.trim()) partes.push(r.trim());
     }
     let guia = partes.join("\n");
     if (partes.length > 1) {
       onEstado("Uniendo la guía «" + k + "»...");
-      const u = await runPrompt("Une estos resúmenes de un mismo género en una guía de escritura de unas 200 palabras para escribir en ese género y estilo. Sin nombres ni frases citadas.\n\n" + partes.join("\n---\n"), "strict", SIS).catch(() => "");
+      const u = await runPrompt("Une estas reglas de un mismo género en una guía de escritura de unas 250 palabras, en instrucciones directas y con énfasis en las reglas que aparecen en varios libros. Termina con «EVITA:» y tres prohibiciones concretas del género, y con «RECURSOS:» y tres recursos de escritura propios del género. Sin nombres ni frases citadas.\n\n" + partes.join("\n---\n"), "strict", SIS).catch(() => "");
       if (u && u.trim()) guia = u.trim();
     }
     if (guia.trim()) guias[k] = { guia: guia.trim(), libros: lista.map(x => x.nombre), n: lista.length, fecha: Date.now() };
@@ -2446,10 +2446,10 @@ function pintarRefsAuto() {
       const g = guias[k];
       const ahora = lib.filter(x => temasDeLibro(x).includes(k)).length;
       const aviso = ahora !== g.n ? " · desactualizada: hay " + ahora + " libros ahora" : "";
-      lineas.push("<strong>«" + esc(k) + "»</strong> · " + g.n + " libro(s): " + g.libros.map(n => esc(n)).join(", ") + aviso);
+      lineas.push("<details><summary style=\"cursor:pointer\"><strong>«" + esc(k) + "»</strong> · " + g.n + " libro(s): " + g.libros.map(n => esc(n)).join(", ") + aviso + "</summary><div style=\"white-space:pre-wrap;margin:6px 0 2px 12px;font-size:.92rem\">" + esc(g.guia) + "</div></details>");
     });
   });
-  caja.innerHTML = "<strong>Nutriéndose de " + librosNutrientes(CUR_BOOK).size + " libro(s) distintos</strong> en las guías de este libro:<br>" + lineas.join("<br>");
+  caja.innerHTML = "<strong>Nutriéndose de " + librosNutrientes(CUR_BOOK).size + " libro(s) distintos</strong> en las guías de este libro (pulsa una para ver su texto):<br>" + lineas.join("");
 }
 function buildPlanRules(book) {
   const b = (book && book.bible) || {};
