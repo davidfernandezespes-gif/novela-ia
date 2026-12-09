@@ -711,6 +711,7 @@ div:empty, p:empty { display: none !important; }
 /* Cada apartado tiene su tonalidad: fondo, pestaña activa y paso activo */
 .main-content { transition: background-color .2s; }
 body:has(#tab-ideas.page-tab.active) { --tab-bg: #fef3c7; --tab-c: #d97706; }
+body:has(#tab-referencias.page-tab.active) { --tab-bg: #fef9c3; --tab-c: #a16207; }
 body:has(#tab-biblia.page-tab.active) { --tab-bg: #dbeafe; --tab-c: #2563eb; }
 body:has(#tab-capitulos.page-tab.active) { --tab-bg: #dcfce7; --tab-c: #16a34a; }
 body:has(#tab-manuscrito.page-tab.active) { --tab-bg: #ede9fe; --tab-c: #7c3aed; }
@@ -747,8 +748,9 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V425</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V426</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
+    <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
     <button data-tab="capitulos">Escribir</button>
@@ -831,7 +833,99 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
     <div class="main-inner">
 
       <!-- TAB IDEAS -->
-      <section id="tab-ideas" class="page-tab active">
+      <section id="tab-referencias" class="page-tab">
+        <div class="card" style="padding:10px 14px">
+          <h2 style="margin:0 0 4px">Libros de referencia</h2>
+          <p class="desc" style="margin:0">Aquí subes los libros que la app usa para dos cosas: aprender tu forma de escribir y su memoria, y continuar, adaptar o inspirarte en un libro existente.</p>
+        </div>
+        <div class="card idea-col" id="cardReferencias">
+          <div style="margin:0">
+          <h3 id="refsTitleHeading" style="font-size:1rem;margin:0 0 4px">03. Libros de referencia (0/4)</h3>
+          <p class="desc">Extrae una huella de estilo compacta (~80 palabras) para imitar tu voz sin reenviar libros enteros en cada capítulo.</p>
+          <div class="row">
+            <select id="refKindSelect" style="width:auto">
+              <option value="estilo">Estilo</option>
+              <option value="ideas">Ideas</option>
+              <option value="todo">Todo</option>
+            </select>
+            <button type="button" class="btn sm" id="btnPickRefFile">⬆ Subir (.txt, .md, .docx, .epub)</button>
+            <input type="file" id="inpRefFile" multiple accept=".txt,.md,.pdf,.epub,.docx" style="display:none">
+          </div>
+          <div id="refsItemsBox" style="margin-top:10px"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>04. Inspirar, continuar o adaptar un libro existente</h2>
+          <p class="desc" style="margin:2px 0 6px">Usa una referencia, otro de tus libros o sube uno para continuarlo, abrir su final, idear un Libro 2 o cambiar género, LGBTQ+ o intensidad.</p>
+          <div class="grid3">
+            <div>
+              <label for="srcBookSelect">Libro de origen</label>
+              <select id="srcBookSelect"></select>
+            </div>
+            <div>
+              <label for="srcBookModeSelect">Qué quieres hacer</label>
+              <select id="srcBookModeSelect">
+                <option value="tematica">Inspirarme en su temática</option>
+                <option value="forma">Inspirarme en su forma y ritmo</option>
+                <option value="contenido">Inspirarme en escenarios y conflictos</option>
+                <option value="todo">Todo: temática, forma y contenido</option>
+                <option value="continuar">Continuar / editar / Libro 2</option>
+                <option value="adaptar">Adaptar género / LGBTQ+ / intensidad</option>
+              </select>
+            </div>
+            <div>
+              <label>O subir libro directo</label>
+              <button type="button" class="btn" style="width:100%" id="btnPickDirectBook">⬆ Cargar libro (.txt, .md, .docx o .epub)</button>
+              <input type="file" id="inpDirectBook" accept=".txt,.md,.docx,.epub" style="display:none">
+            </div>
+          </div>
+          <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <input type="text" id="srcBookExtraInput" placeholder="Pedido extra opcional (ej: ambientado 5 años después, tono más oscuro...)" style="flex:1;min-width:220px">
+            <button type="button" class="btn primary" id="btnGenIdeasFromSrc" style="white-space:nowrap">Dame ideas de este libro</button>
+          </div>
+          <div id="srcBookAdaptPanel" style="display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)">
+            <div>
+              <label for="adaptGenderOrientSel">Cambio de género / orientación</label>
+              <select id="adaptGenderOrientSel">
+                <option value="igual">Mantener géneros y orientación originales</option>
+                <option value="gay">Convertir a temática Gay (M/M · dos chicos)</option>
+                <option value="lesbiana">Convertir a temática Lesbiana / Sáfica (F/F · dos chicas)</option>
+                <option value="hetero">Convertir a temática Heterosexual (chico y chica)</option>
+                <option value="trans_m">Protagonista/pareja Trans masculino</option>
+                <option value="trans_f">Protagonista/pareja Trans femenino</option>
+                <option value="nobinario">Protagonista/pareja No binario / Género fluido</option>
+                <option value="poliamor">Relación Bisexual / Poliamorosa</option>
+                <option value="invertir">Invertir géneros de los protagonistas (chica ↔ chico)</option>
+                <option value="custom">Personalizado (detallar abajo)</option>
+              </select>
+            </div>
+            <div style="margin-top:12px">
+              <label for="adaptIntensitySel">Nueva intensidad</label>
+              <select id="adaptIntensitySel">
+                <option value="igual">Mantener intensidad original</option>
+                <option value="explicita">Subir a explícita (solo adultos)</option>
+                <option value="picante">Subir a picante / sensual</option>
+                <option value="moderada">Bajar a moderada (con elipsis)</option>
+                <option value="sutil">Suavizar a sutil / romántico</option>
+                <option value="limpio">Limpio / apto para todos los públicos</option>
+              </select>
+            </div>
+            <div style="margin-top:12px">
+              <input type="text" id="adaptSpecificChangesInp" placeholder="Cambios concretos de personajes o escenas (opcional)...">
+            </div>
+            <div class="row" style="margin-top:14px;gap:8px">
+              <button type="button" class="btn primary" id="btnAdaptRewriteFullBook">Adaptar y reescribir libro completo</button>
+              <button type="button" class="btn" id="btnAdaptOnlyBibleCanonFirst">Solo adaptar Biblia y Canon primero</button>
+            </div>
+          </div>
+          <div id="analisisLibroBox" style="display:none;margin-top:14px"></div>
+          <div class="row" style="margin-top:6px" id="srcBookDefaultBtnsRow"></div>
+          <div id="srcBookResultsBox" style="margin-top:10px"></div>
+        </div>
+
+      </section>
+
+      <section id="tab-ideas" class="page-tab">
         <div class="card" style="padding:10px 14px">
           <div class="row" style="gap:10px;align-items:center;flex-wrap:nowrap">
             <label for="bookTitleInput" style="margin:0;white-space:nowrap;font-weight:600">Título del libro activo</label>
@@ -922,90 +1016,9 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
             <button type="button" class="btn" id="btnLibrosDeIdeas" style="margin-left:8px">📚 Crear un libro por cada idea</button>
           </div>
           <div id="ideasGeneratedList" style="margin-top:12px"></div>
-          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
-          <h3 id="refsTitleHeading" style="font-size:1rem;margin:0 0 4px">03. Libros de referencia (0/4)</h3>
-          <p class="desc">Extrae una huella de estilo compacta (~80 palabras) para imitar tu voz sin reenviar libros enteros en cada capítulo.</p>
-          <div class="row">
-            <select id="refKindSelect" style="width:auto">
-              <option value="estilo">Estilo</option>
-              <option value="ideas">Ideas</option>
-              <option value="todo">Todo</option>
-            </select>
-            <button type="button" class="btn sm" id="btnPickRefFile">⬆ Subir (.txt, .md, .docx, .epub)</button>
-            <input type="file" id="inpRefFile" multiple accept=".txt,.md,.pdf,.epub,.docx" style="display:none">
-          </div>
-          <div id="refsItemsBox" style="margin-top:10px"></div>
-          </div>
+
         </div>
 
-        <div class="card">
-          <h2>04. Inspirar, continuar o adaptar un libro existente</h2>
-          <p class="desc" style="margin:2px 0 6px">Usa una referencia, otro de tus libros o sube uno para continuarlo, abrir su final, idear un Libro 2 o cambiar género, LGBTQ+ o intensidad.</p>
-          <div class="grid3">
-            <div>
-              <label for="srcBookSelect">Libro de origen</label>
-              <select id="srcBookSelect"></select>
-            </div>
-            <div>
-              <label for="srcBookModeSelect">Qué quieres hacer</label>
-              <select id="srcBookModeSelect">
-                <option value="tematica">Inspirarme en su temática</option>
-                <option value="forma">Inspirarme en su forma y ritmo</option>
-                <option value="contenido">Inspirarme en escenarios y conflictos</option>
-                <option value="todo">Todo: temática, forma y contenido</option>
-                <option value="continuar">Continuar / editar / Libro 2</option>
-                <option value="adaptar">Adaptar género / LGBTQ+ / intensidad</option>
-              </select>
-            </div>
-            <div>
-              <label>O subir libro directo</label>
-              <button type="button" class="btn" style="width:100%" id="btnPickDirectBook">⬆ Cargar libro (.txt, .md, .docx o .epub)</button>
-              <input type="file" id="inpDirectBook" accept=".txt,.md,.docx,.epub" style="display:none">
-            </div>
-          </div>
-          <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <input type="text" id="srcBookExtraInput" placeholder="Pedido extra opcional (ej: ambientado 5 años después, tono más oscuro...)" style="flex:1;min-width:220px">
-            <button type="button" class="btn primary" id="btnGenIdeasFromSrc" style="white-space:nowrap">Dame ideas de este libro</button>
-          </div>
-          <div id="srcBookAdaptPanel" style="display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)">
-            <div>
-              <label for="adaptGenderOrientSel">Cambio de género / orientación</label>
-              <select id="adaptGenderOrientSel">
-                <option value="igual">Mantener géneros y orientación originales</option>
-                <option value="gay">Convertir a temática Gay (M/M · dos chicos)</option>
-                <option value="lesbiana">Convertir a temática Lesbiana / Sáfica (F/F · dos chicas)</option>
-                <option value="hetero">Convertir a temática Heterosexual (chico y chica)</option>
-                <option value="trans_m">Protagonista/pareja Trans masculino</option>
-                <option value="trans_f">Protagonista/pareja Trans femenino</option>
-                <option value="nobinario">Protagonista/pareja No binario / Género fluido</option>
-                <option value="poliamor">Relación Bisexual / Poliamorosa</option>
-                <option value="invertir">Invertir géneros de los protagonistas (chica ↔ chico)</option>
-                <option value="custom">Personalizado (detallar abajo)</option>
-              </select>
-            </div>
-            <div style="margin-top:12px">
-              <label for="adaptIntensitySel">Nueva intensidad</label>
-              <select id="adaptIntensitySel">
-                <option value="igual">Mantener intensidad original</option>
-                <option value="explicita">Subir a explícita (solo adultos)</option>
-                <option value="picante">Subir a picante / sensual</option>
-                <option value="moderada">Bajar a moderada (con elipsis)</option>
-                <option value="sutil">Suavizar a sutil / romántico</option>
-                <option value="limpio">Limpio / apto para todos los públicos</option>
-              </select>
-            </div>
-            <div style="margin-top:12px">
-              <input type="text" id="adaptSpecificChangesInp" placeholder="Cambios concretos de personajes o escenas (opcional)...">
-            </div>
-            <div class="row" style="margin-top:14px;gap:8px">
-              <button type="button" class="btn primary" id="btnAdaptRewriteFullBook">Adaptar y reescribir libro completo</button>
-              <button type="button" class="btn" id="btnAdaptOnlyBibleCanonFirst">Solo adaptar Biblia y Canon primero</button>
-            </div>
-          </div>
-          <div id="analisisLibroBox" style="display:none;margin-top:14px"></div>
-          <div class="row" style="margin-top:6px" id="srcBookDefaultBtnsRow"></div>
-          <div id="srcBookResultsBox" style="margin-top:10px"></div>
-        </div>
 
       </section>
 
@@ -3214,7 +3227,7 @@ function switchPage(tabName) {
   document.querySelectorAll("#topTabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
   document.querySelectorAll(".page-tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + tabName));
   pintarPublicoInfantil();
-  if (tabName === "ideas") renderIdeasPage();
+  if (tabName === "ideas" || tabName === "referencias") renderIdeasPage();
   if (tabName === "biblia") renderBiblePage();
   if (tabName === "capitulos") renderChaptersPage();
   if (tabName === "manuscrito") renderMsPage();
@@ -3612,8 +3625,8 @@ function renderPublishPage() {
 document.querySelectorAll("#topTabs button").forEach(b => b.onclick = () => switchPage(b.dataset.tab));
 // Botones «← Anterior» en cada pestaña del flujo, arriba y abajo (el flujo sigue el orden de las pestañas)
 (function(){
-  const ORDEN = ["ideas", "biblia", "capitulos", "publicar", "lector"];
-  const NOMBRES = { ideas: "Ideas", biblia: "Biblia", capitulos: "Capítulos", manuscrito: "Manuscrito", publicar: "Publicar", lector: "Lector" };
+  const ORDEN = ["referencias", "ideas", "biblia", "capitulos", "publicar", "lector"];
+  const NOMBRES = { referencias: "Libros de referencia", ideas: "Ideas", biblia: "Biblia", capitulos: "Capítulos", manuscrito: "Manuscrito", publicar: "Publicar", lector: "Lector" };
   ORDEN.forEach((id, i) => {
     if (i === 0) return;
     const sec = document.getElementById("tab-" + id);
