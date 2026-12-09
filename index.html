@@ -715,7 +715,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V402</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V403</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -4269,18 +4269,19 @@ $("#mBtnTestAll").onclick = async () => {
   setTestAllStatus(`Prueba terminada: ${okCount} motor(es) listo(s) y ${failCount} con fallo o sin respuesta.`);
 };
 
-function saveMotorModalAndClose() {
+function saveMotorModalAndClose(cerrar = true) {
   AI_CFG.localUrl = ($("#cfgLocalUrlInp").value || "http://localhost:1234/v1/chat/completions").trim();
   AI_CFG.localModel = ($("#cfgLocalModelInp").value || "gemma-4-e2b").trim();
   AI_CFG.localFallback = $("#mLocalFallbackChk").checked;
   if ($("#cfgEstiloTa")) AI_CFG.estilo = $("#cfgEstiloTa").value;
   localStorage.setItem(LS_AI, JSON.stringify(AI_CFG));
-  $("#motorModalBg").classList.remove("open");
+  // «Guardar configuración» guarda y se queda; «✓ Ya está» guarda y cierra
+  if (cerrar) $("#motorModalBg").classList.remove("open");
   mostrarEnBarra("Configuración guardada · " + (AI_CFG.ultimo || AI_CFG.localModel || "Listo"));
   renderSidebar();
 }
-$("#btnSaveMotorModal").onclick = saveMotorModalAndClose;
-$("#btnYaEstaMotorModal").onclick = saveMotorModalAndClose;
+$("#btnSaveMotorModal").onclick = () => saveMotorModalAndClose(false);
+$("#btnYaEstaMotorModal").onclick = () => saveMotorModalAndClose(true);
 
 $("#btnSideTestIA").onclick = () => runPrompt("Di solo: OK", "strict").catch(() => {});
 
