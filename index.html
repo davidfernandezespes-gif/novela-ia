@@ -715,7 +715,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V394</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V395</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -1032,7 +1032,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
           <div><strong>Escaleta a partir de esta Biblia</strong><div class="desc" style="margin:2px 0 0">La IA propone la escaleta con los personajes y el mundo de arriba. Luego la revisas y escribes en «3 · Escribir».</div></div>
           <button type="button" class="btn primary sm" id="btnBibliaHacerEscaleta">✨ Preparar escaleta</button>
         </div>
-        <div class="next-step-link"><button type="button" id="goToChaptersBtn">Continuar a Capítulos →</button></div>
+        <div class="next-step-link"><button type="button" id="goToChaptersBtn">Continuar a Escribir →</button></div>
       </section>
 
       <!-- TAB CAPÍTULOS -->
@@ -1111,7 +1111,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
           <div id="msContinueOptions" style="margin-top:8px"></div>
         </div>
         <div class="next-step-link">
-          <button type="button" id="goToManuscritoBtn">Continuar a Manuscrito →</button>
+          <button type="button" id="goToBibliaBtn">Continuar a Biblia →</button>
         </div>
       </section>
 
@@ -3595,7 +3595,7 @@ $("#btnNewBookTop").onclick = () => {
 $("#bookTitleInput").oninput = e => { CUR_BOOK.titulo = e.target.value; saveStore(); };
 { const gb = document.getElementById("goToBibliaBtn"); if (gb) gb.onclick = () => switchPage("biblia"); }
 $("#goToChaptersBtn").onclick = () => switchPage("capitulos");
-$("#goToManuscritoBtn").onclick = () => switchPage("manuscrito");
+$("#goToBibliaBtn").onclick = () => switchPage("biblia");
 $("#goToPublicarBtn").onclick = () => switchPage("publicar");
 
 document.querySelectorAll("#sideVelSeg button").forEach(b => {
