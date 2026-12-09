@@ -715,7 +715,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V398</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V399</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -7921,6 +7921,7 @@ function mostrarRegistroIA() {
     + '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn sm" id="regTxt">⬇ Exportar hoy (TXT)</button><button type="button" class="btn sm" id="regJson">⬇ Exportar hoy (JSON)</button><button type="button" class="btn sm" id="regVaciar">Vaciar registro</button><button type="button" class="btn primary sm" id="regCerrar">Cerrar</button></div></div>';
   document.body.appendChild(bg);
   bg.querySelector("#regCerrar").onclick = () => bg.remove();
+  bg.addEventListener("click", e => { if (e.target === bg) bg.remove(); });   // tocar fuera cierra
   bg.querySelector("#regTxt").onclick = () => exportarRegistroHoy("txt");
   bg.querySelector("#regJson").onclick = () => exportarRegistroHoy("json");
   bg.querySelector("#regVaciar").onclick = () => { if (!confirm("¿Vaciar el registro de llamadas?")) return; REGISTRO_IA = []; try { localStorage.removeItem(REGISTRO_IA_KEY); } catch (e) {} bg.remove(); mostrarRegistroIA(); };
