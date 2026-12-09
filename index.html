@@ -747,7 +747,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V420</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V421</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -4650,6 +4650,8 @@ function renderDiarioBox() {
   if (!ta || !CUR_BOOK) return;
   if (document.activeElement === ta) return;
   ta.value = diarioTexto(CUR_BOOK);
+  const chk = document.getElementById("diarioAutoChk");
+  if (chk && document.activeElement !== chk) chk.checked = CUR_BOOK.diarioAuto !== false;
 }
 function montarDiarioBox() {
   if (document.getElementById("diarioNovelaBox")) return;
@@ -4659,8 +4661,53 @@ function montarDiarioBox() {
   det.id = "diarioNovelaBox"; det.style.cssText = "margin:6px 0 10px";
   det.innerHTML = '<summary style="cursor:pointer;font-size:.86rem;font-weight:600">📓 Diario de la novela (lo que la IA recuerda de los capítulos anteriores)</summary>' +
     '<div class="muted" style="font-size:.78rem;margin:4px 0">Se crea solo al terminar cada capítulo. Puedes corregirlo: cada línea «Cap. N: …» es el resumen que recibe la IA al escribir el siguiente capítulo.</div>' +
-    '<textarea id="diarioNovelaTa" rows="6" style="width:100%;font-size:.84rem"></textarea>';
+    '<textarea id="diarioNovelaTa" rows="6" style="width:100%;font-size:.84rem"></textarea>' +
+    '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">' +
+    '<label style="font-size:.84rem"><input type="checkbox" id="diarioAutoChk"> Crear el diario automáticamente al terminar cada capítulo (también al escribir todos a la vez)</label></div>' +
+    '<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap">' +
+    '<button type="button" class="btn sm" id="btnDiarioCap">📓 Crear diario de este capítulo</button>' +
+    '<button type="button" class="btn sm" id="btnDiarioTodos">📓 Crear diario de todos los capítulos</button>' +
+    '<button type="button" class="btn sm" id="btnDiarioCancel" style="display:none">✖ Cancelar</button></div>' +
+    '<div id="diarioEstado" class="muted" style="font-size:.8rem;margin-top:4px"></div>';
   area.parentElement.insertBefore(det, area);
+  const chk = det.querySelector("#diarioAutoChk");
+  chk.addEventListener("change", () => { if (CUR_BOOK) { CUR_BOOK.diarioAuto = chk.checked; saveStore(); } });
+  const estado = (t, err) => { const e = document.getElementById("diarioEstado"); if (e) { e.textContent = t; e.style.color = err ? "#b91c1c" : ""; } };
+  det.querySelector("#btnDiarioCap").onclick = async () => {
+    if (!CUR_BOOK) return;
+    const idx = Math.max(0, (+document.getElementById("msChapterSel").value || 1) - 1);
+    if (!CUR_BOOK.capitulos[idx] || !CUR_BOOK.capitulos[idx].texto) { estado("Este capítulo todavía no tiene texto.", true); return; }
+    estado("Creando diario del capítulo " + (idx + 1) + "...");
+    try { await actualizarDiarioCapitulo(CUR_BOOK, idx); saveStore(); estado("✓ Diario del capítulo " + (idx + 1) + " actualizado."); }
+    catch (e) { estado("No se pudo crear el diario: " + (e.message || e), true); }
+  };
+  const btnTodos = det.querySelector("#btnDiarioTodos"), btnCan = det.querySelector("#btnDiarioCancel");
+  btnTodos.onclick = async () => {
+    if (!CUR_BOOK) return;
+    const libro = CUR_BOOK;
+    const idxs = libro.capitulos.map((c, i) => (c && c.texto && c.texto.trim()) ? i : -1).filter(i => i >= 0);
+    if (!idxs.length) { estado("No hay capítulos escritos todavía.", true); return; }
+    const op = beginCancellableOp("Diario de la novela");
+    btnTodos.disabled = true; btnCan.style.display = "";
+    let hechos = 0;
+    try {
+      for (const i of idxs) {
+        if (isOpCancelled(op)) throw new DOMException("Cancelado por el usuario", "AbortError");
+        estado("Creando diario " + (hechos + 1) + "/" + idxs.length + " (capítulo " + (i + 1) + ")...");
+        setBusyDetail("diario cap. " + (i + 1));
+        await actualizarDiarioCapitulo(libro, i);
+        saveSpecificBook(libro, true);
+        hechos++;
+      }
+      estado("✓ Diario creado para " + hechos + " capítulo(s).");
+    } catch (e) {
+      if ((e && e.name === "AbortError") || isOpCancelled(op)) estado("Diario cancelado: quedan guardados los " + hechos + " ya creados.", true);
+      else estado("Diario parado en el capítulo " + (idxs[hechos] + 1) + ": " + (e.message || e), true);
+    } finally {
+      endCancellableOp(op); btnTodos.disabled = false; btnCan.style.display = "none";
+    }
+  };
+  btnCan.onclick = () => { cancelarTrabajoIA(); };
   const ta = det.querySelector("#diarioNovelaTa");
   ta.addEventListener("change", () => {
     if (!CUR_BOOK) return;
@@ -4726,7 +4773,7 @@ async function draftChapterByIndex(idx, keepFacts, bookOverride = null) {
       targetBook.capitulos[idx].texto = ordenarParrafos(txt.trim());
       targetBook.capitulos[idx].resumenLen = -1;
       saveSpecificBook(targetBook, true);
-      try { setBusyDetail("actualizando diario tras capítulo " + (idx + 1)); await actualizarDiarioCapitulo(targetBook, idx); saveSpecificBook(targetBook, true); } catch (eDiario) {}
+      if (targetBook.diarioAuto !== false) { try { setBusyDetail("actualizando diario tras capítulo " + (idx + 1)); await actualizarDiarioCapitulo(targetBook, idx); saveSpecificBook(targetBook, true); } catch (eDiario) {} }
       if (VIEW_BOOK && VIEW_BOOK.id === targetBook.id) {
         $("#msChapterSel").value = String(idx + 1);
         VIEW_BOOK._activeCapIdx = idx;
