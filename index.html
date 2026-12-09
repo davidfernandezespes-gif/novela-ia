@@ -752,7 +752,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V443</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V444</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -8966,9 +8966,20 @@ async function crearGuiaConLibros(nombre, lista) {
     if (r && r.trim()) partes.push(r.trim());
   }
   if (!partes.length) throw new Error("La IA no devolvió reglas para «" + nombre + "».");
-  let guia = partes.join("\n");
-  if (partes.length > 1) {
-    const u = await runPrompt("Une estas reglas de un mismo grupo en una guía de escritura de unas 250 palabras, en instrucciones directas y con énfasis en las reglas repetidas. Termina con «EVITA:» y tres prohibiciones, y con «RECURSOS:» y tres recursos. Sin nombres ni frases citadas.\n\n" + partes.join("\n---\n"), "strict", SIS).catch(() => "");
+  // Unión por tandas de 4 (no todo de una vez): así ningún mensaje supera el contexto del modelo aunque el grupo sea grande
+  let nivel = partes.map(p => p.slice(0, 1500));
+  while (nivel.length > 4) {
+    const siguiente = [];
+    for (let k = 0; k < nivel.length; k += 4) {
+      const trozo = nivel.slice(k, k + 4);
+      const r = await runPrompt("Une estas reglas de escritura en una sola lista de instrucciones directas, sin repetirlas, empezando cada una por «Haz», «Evita» o «Usa». Sin nombres ni frases citadas.\n\n" + trozo.join("\n---\n"), "strict", SIS).catch(() => "");
+      siguiente.push(((r && r.trim()) || trozo.join("\n")).slice(0, 1500));
+    }
+    nivel = siguiente;
+  }
+  let guia = nivel.join("\n");
+  if (nivel.length > 1) {
+    const u = await runPrompt("Une estas reglas de un mismo grupo en una guía de escritura de unas 250 palabras, en instrucciones directas y con énfasis en las reglas repetidas. Termina con «EVITA:» y tres prohibiciones, y con «RECURSOS:» y tres recursos. Sin nombres ni frases citadas.\n\n" + nivel.join("\n---\n"), "strict", SIS).catch(() => "");
     if (u && u.trim()) guia = u.trim();
   }
   const guias = guiasLeer();
