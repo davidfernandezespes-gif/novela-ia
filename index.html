@@ -748,7 +748,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V434</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V435</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -5345,11 +5345,12 @@ function buildEditorialCoverPromptText() {
   const ratioVal = ($("#pubRatioSel") && $("#pubRatioSel").value) || "3:4";
   const ideaVal = (($("#pubCoverIdeaTa") && $("#pubCoverIdeaTa").value.trim()) || (CUR_BOOK && CUR_BOOK.bible && (CUR_BOOK.bible.sinopsis || CUR_BOOK.bible.braindump)) || "").slice(0, 450);
 
+  const sinPunto = t => String(t || "").trim().replace(/[.\s]+$/, "");
   return [
-    `Portada editorial profesional para el libro "${title}"${author ? ` de ${author}` : ""}.`,
-    `Formato de aspecto: ${ratioVal}. Estilo: ${ESTILOS_PORTADA[styleVal] || styleVal}. Géneros: ${genres}${subgenres ? ` (${subgenres})` : ""}.`,
-    ideaVal ? `Escena y elementos visuales: ${ideaVal}.` : "",
-    `Composición limpia, con espacio equilibrado para el título, iluminación cuidada y acabado de publicación.`
+    `Genera una IMAGEN (ilustración de portada de libro, en formato de imagen, no texto descriptivo) para el libro "${title}"${author ? ` de ${author}` : ""}.`,
+    `Formato de aspecto: ${ratioVal}, vertical como una portada real. Estilo visual: ${sinPunto(ESTILOS_PORTADA[styleVal] || styleVal)}. Género: ${genres}${subgenres ? ` (${subgenres})` : ""}.`,
+    ideaVal ? `Escena y elementos visuales que debe mostrar la imagen: ${sinPunto(ideaVal)}.` : "",
+    `Composición limpia, con espacio libre en la parte superior para el título y el nombre del autor, iluminación cuidada y acabado profesional de publicación. Sin marcos, sin mockups de libro en una mesa y sin texto extra aparte del título y el autor.`
   ].filter(Boolean).join(" ");
 }
 
