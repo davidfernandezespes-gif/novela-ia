@@ -747,7 +747,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V423</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V424</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="ideas" class="active">Idea</button>
     <button data-tab="biblia">Biblia</button>
@@ -4728,7 +4728,14 @@ setInterval(() => { try { montarDiarioBox(); renderDiarioBox(); } catch (e) {} }
   const revSec = document.getElementById("tab-manuscrito");
   if (revSec) revSec.style.display = "none";
   if (btnManual) btnManual.style.display = "none";
-  if (sec && card) { const titulo = card.querySelector("strong"); if (titulo) titulo.textContent = "Revisión automática del libro"; sec.insertBefore(card, sec.children[1] || null); }
+  // La revisión va al final de Escribir: después de la escaleta, los capítulos y la redacción
+  const colocar = () => {
+    if (!sec || !card) return;
+    const titulo = card.querySelector("strong"); if (titulo) titulo.textContent = "Revisión automática del libro (último paso)";
+    const siguiente = sec.querySelector(":scope > .next-step-link");
+    if (siguiente) sec.insertBefore(card, siguiente); else sec.appendChild(card);
+  };
+  colocar(); setTimeout(colocar, 1500);
   const st = document.getElementById("msMasterPipelineSummary");
   if (st) st.textContent = "Se ejecuta sola al terminar el último capítulo: continuidad, RAE y lector 0, repetido hasta que no quede ningún fallo.";
 })();
