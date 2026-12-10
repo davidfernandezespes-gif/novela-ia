@@ -771,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V466</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V467</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -4855,40 +4855,41 @@ async function revisarAlTerminar(b) {
   if (!b || REV_AUTO_EN_CURSO || !libroCompleto(b)) return;
   if (b.revisionFirma === firmaTextos(b)) return;   // ya revisado tal cual
   REV_AUTO_EN_CURSO = true;
-  const op = beginCancellableOp("Revisión automática");
+  const op = beginCancellableOp("Lector 0 final");
   try {
-    for (let ronda = 1; ronda <= REV_AUTO_MAX_RONDAS; ronda++) {
-      if (isOpCancelled(op)) break;
-      const antes = firmaTextos(b);
-      setBusyDetail("revisión automática · ronda " + ronda + " de " + REV_AUTO_MAX_RONDAS);
-      mostrarEnBarra("Revisión automática · ronda " + ronda + " de " + REV_AUTO_MAX_RONDAS + ": continuidad, RAE y lector 0.");
-      await runUnifiedTotalPipeline(false, b);
-      let job = getBookPipelineJob(b);
-      // Si una llamada falla (sin IA, JSON roto), espera y reanuda la misma tarea hasta terminar o cancelar
-      let esperas = 0;
-      while (job.status === "paused" && !isOpCancelled(op) && esperas < 500) {
-        esperas++;
-        await new Promise(r => setTimeout(r, 60000));
-        if (isOpCancelled(op)) break;
-        await runUnifiedTotalPipeline(true, b);
-        job = getBookPipelineJob(b);
-      }
-      if (isOpCancelled(op)) break;
-      const pendientes = ((b.auditData && b.auditData.fallos) || []).filter(f => !f.resuelto).length;
-      if (firmaTextos(b) === antes && pendientes === 0 && job.status === "completed") {
-        b.revisionFirma = firmaTextos(b);
-        saveSpecificBook(b, true);
-        mostrarEnBarra("✓ Revisión automática terminada: sin fallos de continuidad, RAE ni lector 0.");
-        break;
-      }
-      if (ronda === REV_AUTO_MAX_RONDAS) mostrarEnBarra("Revisión automática: tras " + ronda + " rondas todavía hay cambios o fallos. Revisa el texto o pulsa «Continuar tarea guardada».");
-    }
+    await lector0Final(b, op);
+    if (!isOpCancelled(op)) { b.revisionFirma = firmaTextos(b); saveSpecificBook(b, true); }
   } catch (e) {
-    if (!((e && e.name === "AbortError") || isOpCancelled(op))) mostrarEnBarra("Revisión automática parada: " + ((e && e.message) || e));
+    if (!((e && e.name === "AbortError") || isOpCancelled(op))) mostrarEnBarra("Lector 0 final parado: " + ((e && e.message) || e));
   } finally {
     REV_AUTO_EN_CURSO = false;
     endCancellableOp(op);
   }
+}
+// Pasada final: el lector 0 pule el estilo de cada capítulo una sola vez. Solo se acepta si no cambia el tamaño de forma apreciable.
+async function lector0Final(b, op) {
+  const total = b.capitulos.length;
+  let pulidos = 0, descartados = 0;
+  for (let i = 0; i < total; i++) {
+    if (isOpCancelled(op)) break;
+    const cap = b.capitulos[i];
+    if (!cap || !cap.texto || !cap.texto.trim()) continue;
+    setBusyDetail("lector 0 · cap. " + (i + 1) + " de " + total);
+    mostrarEnBarra("Lector 0 final · capítulo " + (i + 1) + " de " + total + ": solo estilo, sin tocar hechos.");
+    const prompt = editorialPreamble(3) + "\n\nActúa como Lector 0 para publicación comercial. Mejora SOLO el estilo: ritmo, claridad y repeticiones. PROHIBIDO cambiar hechos, nombres, personajes, géneros, orientaciones, escenas, diálogos con información o el final. Devuelve el capítulo completo, sin comentarios.\nCAPÍTULO " + (i + 1) + ":\n" + JSON.stringify(cap.texto);
+    const raw = await runPrompt(prompt, "default");
+    const limpio = String(raw || "").trim().replace(/^```[a-z]*\n?/i, "").replace(/```$/i, "").trim();
+    const ratio = limpio.length / cap.texto.length;
+    if (!limpio || ratio < 0.85 || ratio > 1.15) { descartados++; continue; }
+    if (limpio !== cap.texto) {
+      MS_UNDO_STACK.push({ idx: i, cap: JSON.parse(JSON.stringify(cap)) });
+      cap.texto = ordenarParrafos(limpio);
+      cap.resumenLen = -1;
+      saveSpecificBook(b, true);
+      pulidos++;
+    }
+  }
+  if (!isOpCancelled(op)) mostrarEnBarra("✓ Lector 0 final: " + pulidos + " capítulo(s) pulidos, " + descartados + " descartados por cambiar demasiado.");
 }
 
 // Corrección RAE por capítulo: mismo criterio que la revisión RAE total, aplicado al capítulo recién escrito
