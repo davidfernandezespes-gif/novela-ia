@@ -771,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V471</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V472</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -4475,7 +4475,22 @@ $("#btnExtractMyIdea").onclick = async () => {
   if (tit) CUR_BOOK.titulo = tit;
   CUR_BOOK.bible.braindump = txt;
   saveStore();
-  // Lo que hace se dice en pantalla, paso a paso
+  // Mientras hay trabajo de la idea en la cola o en marcha, el bloque 01 muestra qué hace ahora
+(function () {
+  setInterval(() => {
+    const msg = document.getElementById("myIdeaMsg");
+    if (!msg) return;
+    const enCola = (typeof JOB_QUEUE !== "undefined" && JOB_QUEUE.some(j => /idea/i.test(j.label || "")));
+    const enMarcha = (typeof JOB_RUNNING !== "undefined" && JOB_RUNNING && /idea/i.test(JOB_RUNNING.label || ""));
+    if (!enCola && !enMarcha) { if (msg.dataset.vivo === "1") { msg.dataset.vivo = "0"; } return; }
+    const seg = (typeof CALL_STARTED_AT !== "undefined" && CALL_STARTED_AT) ? Math.floor((Date.now() - CALL_STARTED_AT) / 1000) : 0;
+    const det = (typeof BUSY_DETAIL !== "undefined" && BUSY_DETAIL) ? BUSY_DETAIL : "";
+    msg.style.display = "";
+    msg.dataset.vivo = "1";
+    msg.textContent = (enMarcha ? "⏳ Trabajando ahora: " : "⏸ En cola (espera a que LM Studio esté libre): ") + (enMarcha ? JOB_RUNNING.label : "") + (det ? " · " + det : "") + (seg ? " · la IA lleva " + Math.floor(seg / 60) + ":" + String(seg % 60).padStart(2, "0") : "");
+  }, 1500);
+})();
+// Lo que hace se dice en pantalla, paso a paso
   const msg = $("#myIdeaMsg"); msg.style.display = "";
   msg.textContent = "Extrayendo sinopsis, mundo y personajes de tu idea… (en un PC lento puede tardar varios minutos).";
   setBusyDetail("extrayendo la Biblia desde tu idea");
