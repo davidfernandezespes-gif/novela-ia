@@ -771,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V478</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V479</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1063,6 +1063,8 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
           <div>
             <label for="bibleBraindumpTa">Braindump, premisa o notas iniciales</label>
             <textarea id="bibleBraindumpTa" rows="5"></textarea>
+            <div class="row" style="gap:8px;margin-top:6px"><button type="button" class="btn sm" id="btnBibleBrainFile">⬆ Subir archivo (.txt, .md, .docx, .epub)</button><span class="desc" style="margin:0">o pega el texto directamente en el cuadro de arriba</span></div>
+            <input type="file" id="inpBibleBrainFile" accept=".txt,.md,.docx,.epub" style="display:none">
           </div>
           <div class="estilo-grid" style="margin-top:12px">
             <div><label for="bibleFormatSel">Formato</label><select id="bibleFormatSel"><option value="novela">Novela</option><option value="micronovela">Micronovela</option><option value="microrrelatos">Microrrelatos</option><option value="relatos">Relatos cortos</option><option value="infantil">Cuentos infantiles</option><option value="poemario">Poemario</option><option value="comic">Cómic</option></select></div><div id="biblePublicoBox" style="display:none;grid-column:1/-1"><div class="estilo-grid"><div><label for="bibleEdadSel">Edad del público</label><select id="bibleEdadSel"><option value="">Sin indicar</option><option value="3">3-4 años</option><option value="5">5-6 años</option><option value="7">7-9 años</option></select></div><div><label for="bibleObjSel">Objetivo educativo</label><select id="bibleObjSel"><option value="">Sin indicar</option><option value="empatia">Empatía: ponerse en el lugar del otro</option><option value="carino">Cariño y afecto cotidiano</option><option value="conducta">Cambiar una conducta concreta</option><option value="socioemocional">Emociones: reconocerlas, nombrarlas y regularlas</option><option value="comunicativo">Lenguaje: vocabulario, escucha y expresión oral</option><option value="valores">Convivencia: compartir, esperar turno y reparar</option><option value="cognitivo">Pensamiento: causa y efecto, y buscar otra salida</option><option value="vinculo">Seguridad y confianza en los adultos</option></select></div><div><label for="bibleObjTxt">Conducta o valor concreto (opcional)</label><input id="bibleObjTxt" placeholder="Ej.: compartir, pedir perdón, esperar el turno"></div></div></div>
@@ -4566,6 +4568,20 @@ $("#btnExtractMyIdea").onclick = async () => {
 };
 
 $("#bibleBraindumpTa").oninput = e => { CUR_BOOK.bible.braindump = e.target.value; saveStore(); };
+// Subir un archivo (texto, Word o EPUB) al braindump de la Biblia; el texto queda en el cuadro para revisarlo
+$("#btnBibleBrainFile").onclick = () => $("#inpBibleBrainFile").click();
+$("#inpBibleBrainFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const st = $("#bibleActionStatus"); st.style.display = ""; st.textContent = "Leyendo " + f.name + "…";
+  try {
+    const txt = String(await extraerTexto(f) || "").trim();
+    if (!txt) throw new Error("no hay texto legible");
+    CUR_BOOK.bible.braindump = txt;
+    $("#bibleBraindumpTa").value = txt;
+    saveStore();
+    st.textContent = "✓ Texto cargado desde " + f.name + " (" + txt.length + " caracteres). Revísalo y luego pulsa «Extraer personajes, mundo y sinopsis».";
+  } catch (err) { st.textContent = "No pude leer " + f.name + ": " + ((err && err.message) || err); }
+};
 $("#bibleFormatSel").onchange = e => { CUR_BOOK.bible.formato = e.target.value; saveStore(); };
 $("#bibleIntensitySel").onchange = e => { CUR_BOOK.bible.intensidad = e.target.value; saveStore(); };
 $("#biblePovSel").onchange = e => { CUR_BOOK.bible.pov = e.target.value; saveStore(); };
