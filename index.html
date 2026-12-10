@@ -771,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V461</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V462</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -789,6 +789,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
     <span id="topStatus" style="font-size:0.8rem;color:var(--muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
     <button type="button" class="btn" id="btnTokens" title="Tokens usados por día">🔢 Tokens</button>
     <button type="button" class="btn" id="btnPiloto" title="Cada minuto, si no hay nada en cola, mira lo que falta a cada libro y lo pone a trabajar">🤖 Piloto automático</button>
+    <button type="button" class="btn" id="btnModoLibro" title="Modo del libro actual. Manual: nada se encola solo, tú lanzas cada paso. Automático: el piloto y la creación desde ideas encadenan los pasos.">🖐 Modo manual</button>
     <button type="button" class="btn" id="btnEjecutarPendientes" title="Pone todas las tareas pendientes a trabajar, de la más ligera a la más compleja">⚡ Ejecutar pendientes (ligeras primero)</button>
     <button type="button" class="btn" id="btnRegistroIA" title="Registro de cada llamada a la IA: duración, modelo, tokens y errores">📜 Registro IA</button>
     <button type="button" class="btn" id="btnRevisarLibros" title="Revisa todos los libros: te dice cuáles están completos y qué les falta">🔎 Revisar libros</button>
@@ -1852,6 +1853,7 @@ function switchToBook(b) {
   MS_AUDIT_DATA = CUR_BOOK.auditData || null;
   MS_UNDO_STACK = [];
   if (CUR_BOOK._ultimaPestana) switchPage(CUR_BOOK._ultimaPestana);   // vuelve a la pestaña donde lo dejaste
+  try { pintarModoLibro(); } catch (e) {}
   renderAll();
 }
 // Cola: un trabajo cada vez; cada trabajo se ejecuta sobre su libro
@@ -2918,6 +2920,7 @@ $("#btnLibrosDeIdeas").onclick = () => {
     const previo = DB_BOOKS.libros.find(x => String(x.titulo || "").trim().toLowerCase() === titulo.toLowerCase());
     if (previo) { repetidos++; existentesIds.push(previo.id); return; }
     const nb = makeBook(titulo, { numCaps: snap.caps });
+    nb.modo = "manual";   // libros nuevos desde ideas: manual por defecto (se cambia con el botón del libro)
     const b = snap.bible || {};
     const copia = JSON.parse(JSON.stringify({ genero: b.genero || [], subgenero: b.subgenero || [], lgbt: b.lgbt, lgbtTipos: b.lgbtTipos || [], lgbtOtro: b.lgbtOtro || "", pov: b.pov, tiempo: b.tiempo, lenguaje: b.lenguaje, edad: b.edad || "", objetivo: b.objetivo || "", objetivoTxt: b.objetivoTxt || "" }));
     nb.bible = Object.assign(nb.bible || {}, copia, {
@@ -2943,7 +2946,8 @@ $("#btnLibrosDeIdeas").onclick = () => {
     ["btnExportEpub", "Exportar EPUB"]
   ];
   nuevosIds.forEach(bookId => {
-    PASOS_LIBRO_NUEVO.forEach(([btnId, label]) => {
+    const pasosLibro = modoLibro(DB_BOOKS.libros.find(x => x.id === bookId)) === "manual" ? PASOS_LIBRO_NUEVO.slice(0, 1) : PASOS_LIBRO_NUEVO;
+    pasosLibro.forEach(([btnId, label]) => {
       const fn = JOB_HANDLERS[btnId] ? () => JOB_HANDLERS[btnId]() : () => { const el = document.getElementById(btnId); if (el) el.click(); };
       enqueueJob(label + " · " + jobBookTitle(bookId), fn, btnId, bookId);
     });
@@ -2953,7 +2957,8 @@ $("#btnLibrosDeIdeas").onclick = () => {
     const b = DB_BOOKS.libros.find(x => x.id === bookId);
     if (!b) return;
     const faltan = faltasLibro(b).map(f => f.btn);
-    PASOS_LIBRO_NUEVO.filter(([btnId]) => btnId !== "btnExportEpub" && faltan.includes(btnId)).forEach(([btnId, label]) => {
+    const pasosExist = modoLibro(b) === "manual" ? PASOS_LIBRO_NUEVO.slice(0, 1) : PASOS_LIBRO_NUEVO;
+    pasosExist.filter(([btnId]) => btnId !== "btnExportEpub" && faltan.includes(btnId)).forEach(([btnId, label]) => {
       const fn = JOB_HANDLERS[btnId] ? () => JOB_HANDLERS[btnId]() : () => { const el = document.getElementById(btnId); if (el) el.click(); };
       enqueueJob(label + " · " + jobBookTitle(bookId), fn, btnId, bookId);
     });
@@ -8286,6 +8291,25 @@ function ejecutarPendientesOrdenadas() {
   mostrarEnBarra("⚡ " + JOB_QUEUE.length + " tarea(s) en cola (" + añadidos + " nuevas desde los avisos), de la más ligera a la más compleja.");
 }
 $("#btnEjecutarPendientes").onclick = ejecutarPendientesOrdenadas;
+// ===== Modo del libro: manual (nada se encola solo) o automático (piloto y cadena encadenada). Libros antiguos: automático =====
+function modoLibro(b) { return (b && b.modo === "manual") ? "manual" : "automatico"; }
+function pintarModoLibro() {
+  const el = document.getElementById("btnModoLibro");
+  if (!el) return;
+  const manual = CUR_BOOK && modoLibro(CUR_BOOK) === "manual";
+  el.textContent = manual ? "🖐 Modo manual" : "🤖 Modo automático";
+  el.title = manual
+    ? "Este libro es manual: no se encola nada solo. Pulsa para pasarlo a automático."
+    : "Este libro es automático: el piloto y la creación desde ideas encadenan los pasos. Pulsa para pasarlo a manual.";
+}
+$("#btnModoLibro").onclick = () => {
+  if (!CUR_BOOK) return;
+  CUR_BOOK.modo = modoLibro(CUR_BOOK) === "manual" ? "automatico" : "manual";
+  saveStore();
+  pintarModoLibro();
+  mostrarEnBarra(CUR_BOOK.modo === "manual" ? "🖐 Libro en modo manual: tú lanzas cada paso." : "🤖 Libro en modo automático.");
+};
+
 // ===== Piloto automático: cada 10 minutos, si la cola está libre, encola lo que le falta a cada libro =====
 const PILOTO_KEY = "nIA_studio_v5:piloto";
 let PILOTO = { on: true };
@@ -8306,7 +8330,7 @@ function pilotoAutomatico() {
     let añadidos = 0;
     const atascados = [];
     DB_BOOKS.libros.forEach(b => {
-      if (!faltasLibro(b).length) { delete PILOTO_ESTADO[b.id]; return; }
+      if (modoLibro(b) === "manual" || !faltasLibro(b).length) { delete PILOTO_ESTADO[b.id]; return; }
       const firma = firmaAvanceLibro(b);
       const e = PILOTO_ESTADO[b.id] || { firma: "", rondas: 0 };
       e.rondas = (e.firma === firma) ? e.rondas + 1 : 1;
