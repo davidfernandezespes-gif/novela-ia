@@ -771,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V475</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V476</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -4474,6 +4474,17 @@ $("#inpMyIdeaFile").onchange = async e => {
 $("#btnExtractMyIdea").onclick = async () => {
   const txt = $("#myIdeaTextarea").value.trim();
   if (!txt) return;
+  // Primero el género: se pregunta y queda marcado en la Biblia antes de crear nada
+  const OPC_ORIENT = ["Heterosexual", "Gay (M/M)", "Lesbiana / Sáfica (F/F)", "Bisexual / Pansexual"];
+  const msgIdea = $("#myIdeaMsg"); msgIdea.style.display = "";
+  const orientActual = (CUR_BOOK.bible.lgbtTipos || []).find(x => OPC_ORIENT.includes(x));
+  const respOrient = window.prompt("¿Qué orientación tiene el libro?\n1 = Heterosexual\n2 = Gay (M/M)\n3 = Lesbiana / Sáfica (F/F)\n4 = Bisexual / Pansexual\n\nEscribe el número:", String(Math.max(1, OPC_ORIENT.indexOf(orientActual) + 1)));
+  if (respOrient === null) { msgIdea.textContent = "Cancelado. No he creado nada."; return; }
+  const elegido = OPC_ORIENT[(parseInt(respOrient, 10) || 0) - 1];
+  if (!elegido) { msgIdea.textContent = "Escribe un número del 1 al 4. No he creado nada."; return; }
+  CUR_BOOK.bible.lgbtTipos = [elegido];
+  CUR_BOOK.bible.lgbt = elegido !== "Heterosexual";
+  if (typeof UI_STATE !== "undefined" && UI_STATE) UI_STATE.lgbt = [elegido];
   const tit = $("#myIdeaTitleInput").value.trim();
   if (tit) CUR_BOOK.titulo = tit;
   CUR_BOOK.bible.braindump = txt;
@@ -4494,24 +4505,21 @@ $("#btnExtractMyIdea").onclick = async () => {
   }, 1500);
 })();
 // Lo que hace se dice en pantalla, paso a paso
-  const msg = $("#myIdeaMsg"); msg.style.display = "";
-  msg.textContent = "Extrayendo sinopsis, mundo y personajes de tu idea… (en un PC lento puede tardar varios minutos).";
-  setBusyDetail("extrayendo la Biblia desde tu idea");
-  const out = await runPrompt(buildPlanRules(CUR_BOOK) + "\n\n" + `Extrae sinopsis, mundo y personajes en JSON válido {"sinopsis":"...","mundo":"...","personajes":[{"nombre":"...","descripcion":"..."}]} de:\n${txt}`, "default").catch(() => "");
-  if (!out) { msg.textContent = "No hubo respuesta de la IA. Revisa que LM Studio tenga el modelo cargado y vuelve a pulsar «Extraer Biblia desde mi idea»."; setBusyDetail(""); return; }
-  try {
-    const sIdx = out.indexOf("{"), eIdx = out.lastIndexOf("}");
-    const obj = JSON.parse(out.slice(sIdx, eIdx + 1));
-    if (obj.sinopsis) CUR_BOOK.bible.sinopsis = obj.sinopsis;
-    if (obj.mundo) CUR_BOOK.bible.mundo = obj.mundo;
-    if (Array.isArray(obj.personajes)) CUR_BOOK.bible.personajes = obj.personajes;
-    saveStore();
-    msg.textContent = "✓ Biblia extraída: " + (Array.isArray(obj.personajes) ? obj.personajes.length : 0) + " personaje(s), sinopsis y mundo. Abro la Biblia para que la revises.";
-    switchPage("biblia");
-  } catch (e) {
-    msg.textContent = "La IA respondió, pero no pude leer el resultado (no era JSON válido). Vuelve a pulsar para reintentarlo.";
-  }
+  const msg = msgIdea;
+  msg.textContent = "Creando la historia, la hoja de canon y los personajes (en un PC lento puede tardar varios minutos)…";
+  setBusyDetail("creando la Biblia desde tu idea");
+  // Misma extracción que la Biblia (historia, canon, personajes), con la orientación ya marcada
+  const okBiblia = await extractBibleNow(false);
   setBusyDetail("");
+  if (!okBiblia || !(CUR_BOOK.bible.personajes || []).length) {
+    msg.textContent = "No he podido crear la Biblia. Revisa LM Studio y vuelve a pulsar el botón. No he creado escaleta ni capítulos.";
+    return;
+  }
+  // Después de la Biblia: escaleta y capítulos, en cola y en orden
+  const pendientes = encolarFaltasDeLibro(CUR_BOOK);
+  renderSidebar();
+  switchPage("biblia");
+  msg.textContent = "✓ Biblia creada (" + CUR_BOOK.bible.personajes.length + " personaje(s), historia y hoja de canon, orientación: " + elegido + ")." + (pendientes ? " Ahora encolo la escaleta y los capítulos (" + pendientes + " paso(s)); lo ves en 📋 Pendientes." : " No quedan pasos de escaleta ni capítulos.");
 };
 
 $("#bibleBraindumpTa").oninput = e => { CUR_BOOK.bible.braindump = e.target.value; saveStore(); };
@@ -4620,6 +4628,7 @@ async function extractBibleNow(resetFirst, attempt = 1) {
   st.textContent = probs.length
     ? "Biblia actualizada, PERO revisa esto (no coincide con la orientación marcada): " + probs.join("; ") + ". Pulsa «Borrar ideas generadas» y vuelve a extraer, o edita el personaje a mano."
     : "Biblia y Hoja de Canon actualizadas.";
+  return true;
 }
 $("#btnExtractBibleFull").onclick = () => extractBibleNow(false);
 $("#btnRegenBibleZero").onclick = () => extractBibleNow(true);
