@@ -771,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V482</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V483</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -5507,9 +5507,49 @@ async function runReaderZero(onlyCur) {
   rep.innerHTML = `<div style="font-weight:700;margin-bottom:6px">✓ Lector 0 finalizado (${logs.length} capítulo(s) revisado(s)):</div>` + logs.map(x => `<div style="margin-top:3px">• ${esc(x)}</div>`).join("");
   renderMsPage();
 }
+// Lector 0 rápido: no reescribe el capítulo. Solo busca fallos graves (contradicciones, nombres cambiados, frases rotas,
+// párrafos repetidos, texto que no es novela, final cortado). Corrige solo esos fragmentos y repite por capítulo
+// mientras aparezcan fallos graves, hasta 3 rondas.
+async function lector0Rapido() {
+  const rep = $("#msReader0Report");
+  rep.style.display = ""; rep.style.color = "var(--primary)";
+  const idxs = (CUR_BOOK.capitulos || []).map((c, i) => i).filter(i => CUR_BOOK.capitulos[i] && (CUR_BOOK.capitulos[i].texto || "").trim());
+  if (!idxs.length) { rep.style.color = "var(--danger)"; rep.textContent = "No hay capítulos escritos para revisar."; return; }
+  const logs = [];
+  const SIS_L0 = "Eres un corrector. Devuelves solo JSON válido en español, sin texto fuera del JSON.";
+  for (const idx of idxs) {
+    if (CANCEL_REQUESTED) break;
+    const cap = CUR_BOOK.capitulos[idx];
+    for (let ronda = 1; ronda <= 3; ronda++) {
+      if (CANCEL_REQUESTED) break;
+      rep.innerHTML = `<div style="font-weight:600">⏳ Lector 0 rápido · cap. ${idx + 1} · ronda ${ronda}…</div>` + logs.map(x => `<div style="margin-top:4px;color:var(--ok)">✓ ${esc(x)}</div>`).join("");
+      const prompt = "Busca SOLO fallos graves en este capítulo: contradicciones con lo que ya ocurre, nombres o datos cambiados, frases rotas o sin sentido, párrafos repetidos, texto que no es novela (notas, JSON, explicaciones) y un final cortado. " +
+        "NO reescribas, NO mejores el estilo, NO cambies la trama. Si no hay fallos graves, devuelve {\"fallos\":[]}.\n" +
+        "Formato: {\"fallos\":[{\"antes\":\"fragmento literal EXACTO del texto, una frase\",\"despues\":\"corrección mínima\"}]}\n" +
+        "CAPÍTULO " + (idx + 1) + ":\n" + JSON.stringify(cap.texto);
+      let raw = "";
+      try { raw = await runPrompt(prompt, "quick", SIS_L0, { maxTokens: 1500 }); } catch (e) { raw = ""; }
+      let obj = null;
+      try { const a = raw.indexOf("{"), b = raw.lastIndexOf("}"); obj = JSON.parse(raw.slice(a, b + 1)); } catch (e) { obj = null; }
+      const fallos = obj && Array.isArray(obj.fallos) ? obj.fallos.filter(f => f && typeof f.antes === "string" && f.antes.trim() && typeof f.despues === "string" && f.antes !== f.despues) : [];
+      if (!fallos.length) break;
+      MS_UNDO_STACK.push({ idx, cap: JSON.parse(JSON.stringify(cap)) });
+      let aplicados = 0;
+      for (const f of fallos) { if (cap.texto.includes(f.antes)) { cap.texto = cap.texto.replace(f.antes, f.despues); aplicados++; } }
+      if (!aplicados) { MS_UNDO_STACK.pop(); break; }
+      cap.resumenLen = -1;
+      saveStore();
+      logs.push(`Cap. ${idx + 1}: ${aplicados} fallo(s) grave(s) corregido(s) (ronda ${ronda}).`);
+    }
+  }
+  rep.style.color = "var(--ok)";
+  rep.innerHTML = `<div style="font-weight:700;margin-bottom:6px">✓ Lector 0 rápido terminado${CANCEL_REQUESTED ? " (cancelado)" : ""}:</div>` +
+    (logs.length ? logs.map(x => `<div style="margin-top:3px">• ${esc(x)}</div>`).join("") : `<div style="margin-top:3px">• No he encontrado fallos graves en ningún capítulo.</div>`);
+  renderMsPage();
+}
 $("#btnReader0AllBook").onclick = () => runReaderZero(false);
-// Botón de lector 0 junto a la revisión automática: lanza el mismo análisis que «Analizar todo el libro»
-$("#btnLector0Card").onclick = () => $("#btnReader0AllBook").click();
+// Botón de lector 0 junto a la revisión automática: versión rápida, solo fallos graves
+$("#btnLector0Card").onclick = async () => { if (bloqueoIncompletos("Lector 0")) return; const op = beginCancellableOp("Lector 0"); try { await lector0Rapido(); } finally { endCancellableOp(op); } };
 $("#btnReader0CurCap").onclick = () => runReaderZero(true);
 $("#btnMsBrainstorm5").onclick = async () => { const q = $("#msBrainstormInp").value.trim(); if (!q) return; const out = $("#msBrainstormOut"); out.style.display = ""; out.textContent = "Generando 5 ideas..."; const r = await runPrompt(`Dame 5 ideas creativas y concretas en español para: ${q}`, "quick").catch(() => ""); if (r) out.textContent = r; };
 $("#btnSubTabImportFile").onclick = () => $("#inpSubTabImport").click();
