@@ -771,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V474</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V475</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1637,8 +1637,11 @@ const cuenta = t => String(t || "").trim().split(/\s+/).filter(Boolean).length;
 const esc = s => String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 function perfilMisLibros() { try { return JSON.parse(localStorage.getItem("nIA_studio_v5:mis_libros") || "[]") || []; } catch (e) { return []; } }
+// Dueño de un libro: el perfil que lo creó. Los libros sin dueño (todos los anteriores) son de «Ares Iriarte».
+function duenoDe(b) { return (b && b.perfil) || "Ares Iriarte"; }
 function makeBook(title, opts = {}) {
   const b = makeBookRaw(title, opts);
+  b.perfil = window.NIA_PERFIL || "Principal";
   try { const l = perfilMisLibros(); if (l.indexOf(b.id) < 0) { l.push(b.id); localStorage.setItem("nIA_studio_v5:mis_libros", JSON.stringify(l)); } } catch (e) {}
   return b;
 }
@@ -2430,7 +2433,7 @@ function guiasGuardar(g) { try { localStorage.setItem(GUIAS_KEY, JSON.stringify(
 const REFS_FILE = "_biblioteca_referencias.json";
 // Perfil distinto de Principal: su biblioteca va en su propio archivo, que empieza vacío
 function esPerfilVacio() { return !!(window.NIA_PERFIL && window.NIA_PERFIL.indexOf("np_") === 0); }   // perfiles creados con vacío (los antiguos siguen con lo compartido)
-function refsFileName() { return esPerfilVacio() ? "_biblioteca_referencias_" + window.NIA_PERFIL + ".json" : REFS_FILE; }
+function refsFileName() { return (window.NIA_PERFIL === "Ares Iriarte" || !window.NIA_PERFIL) ? REFS_FILE : "_biblioteca_referencias_" + window.NIA_PERFIL + ".json"; }
 let REFS_TIMER = null;
 function scheduleRefsDiskSave() {
   if (!DIR_HANDLE || FILE_PENDING) return;
@@ -8149,10 +8152,9 @@ async function connectFolder(legacyLibros = null) {
     try { const b = await readBookFileHandle(fh); libros.push(b); nombres[b.id] = name; }
     catch (e) { console.warn("Archivo ignorado: " + name + " (" + e.message + ")"); }
   }
-  if (esPerfilVacio()) {
-    const mios = new Set(perfilMisLibros());
-    libros = libros.filter(b => mios.has(b.id));
-  }
+  // Cada perfil solo ve los libros que creó (dueño = perfil)
+  const yo = window.NIA_PERFIL || "Principal";
+  libros = libros.filter(b => duenoDe(b) === yo);
   BOOK_FILE_NAMES = nombres;
   FILE_PENDING = false; DIRTY = false;
   // La biblioteca de referencias: si hay archivo en la carpeta, manda; si no, se crea con lo que hay en el navegador
