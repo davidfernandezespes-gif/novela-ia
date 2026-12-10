@@ -771,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V473</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V474</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -10858,12 +10858,40 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
         writeFileIn("_perfiles.json", JSON.stringify({ version: 1, perfiles: l }, null, 2)).catch(function () {});
     } catch (e) {}
   }
+  // Contraseña de perfil: se guarda solo un resumen (SHA-256 con sal), nunca la contraseña
+  async function hashClave(salt, pass) {
+    var buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + ":" + pass));
+    return Array.prototype.map.call(new Uint8Array(buf), function (x) { return x.toString(16).padStart(2, "0"); }).join("");
+  }
+  async function abrirProtegido(p) {
+    if (!p.clave) return abrir(p.id);
+    var pass = window.prompt("Contraseña del perfil «" + p.nombre + "»:");
+    if (pass === null) return;
+    if ((await hashClave(p.clave.salt, pass)) !== p.clave.hash) { window.alert("Contraseña incorrecta."); return; }
+    abrir(p.id);
+  }
+  async function cambiarClave(p) {
+    if (p.clave) {
+      var actualPass = window.prompt("Contraseña actual de «" + p.nombre + "»:");
+      if (actualPass === null) return;
+      if ((await hashClave(p.clave.salt, actualPass)) !== p.clave.hash) { window.alert("Contraseña incorrecta."); return; }
+    }
+    var nueva = window.prompt(p.clave ? "Nueva contraseña (vacía = quitar la contraseña):" : "Contraseña para este perfil (vacía = sin contraseña):");
+    if (nueva === null) return;
+    var salt = Math.random().toString(36).slice(2, 12);
+    var h = nueva ? await hashClave(salt, nueva) : null;
+    var l = perfiles();
+    l.forEach(function (x) { if (x.id === p.id) { if (nueva) x.clave = { salt: salt, hash: h }; else delete x.clave; } });
+    guardarPerfiles(l);
+    window.alert(nueva ? "Contraseña guardada. Aviso: es una protección contra entradas por error, no un cifrado; quien tenga acceso a la carpeta puede leer los datos." : "Perfil sin contraseña.");
+    var fondo = document.getElementById("perfilFondo"); if (fondo) { fondo.remove(); ventana(); }
+  }
   // Al conectar la carpeta: la lista de la carpeta manda en nombres; los perfiles que solo existen aquí se añaden y se suben
   window.nIAPerfilesDesdeCarpeta = function (doc) {
     var local = perfiles(), mezcla = [], ids = {};
     if (doc && Array.isArray(doc.perfiles)) doc.perfiles.forEach(function (x) {
       var p = typeof x === "string" ? { id: x, nombre: x } : x;
-      if (p && p.id && !ids[p.id]) { ids[p.id] = true; mezcla.push({ id: p.id, nombre: p.nombre || p.id }); }
+      if (p && p.id && !ids[p.id]) { ids[p.id] = true; mezcla.push({ id: p.id, nombre: p.nombre || p.id, clave: p.clave }); }
     });
     local.forEach(function (p) { if (!ids[p.id]) { ids[p.id] = true; mezcla.push(p); } });
     guardarPerfiles(mezcla);
@@ -10911,8 +10939,13 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
       var b = document.createElement("button");
       b.type = "button"; b.textContent = p.id === actual ? "Recargar" : "Abrir aquí";
       b.style.cssText = "padding:4px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;cursor:pointer";
-      b.onclick = function () { abrir(p.id); };
-      acc.appendChild(ren); acc.appendChild(b);
+      b.onclick = function () { if (p.id === actual) abrir(p.id); else abrirProtegido(p); };
+      var lock = document.createElement("button");
+      lock.type = "button"; lock.textContent = p.clave ? "🔒" : "🔓";
+      lock.title = "Contraseña del perfil";
+      lock.style.cssText = "padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;cursor:pointer";
+      lock.onclick = function () { cambiarClave(p); };
+      acc.appendChild(lock); acc.appendChild(ren); acc.appendChild(b);
       fila.appendChild(nom); fila.appendChild(acc); cont.appendChild(fila);
     });
     caja.querySelector("#perfilCrear").onclick = function () {
