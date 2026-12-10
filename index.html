@@ -771,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V462</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V463</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -6163,8 +6163,17 @@ $("#btnGenIdeasFromSrc").onclick = async () => {
   const srcId = $("#srcBookSelect").value; const mode = $("#srcBookModeSelect").value || "tematica"; const extra = $("#srcBookExtraInput").value.trim();
   const refBook = DB_BOOKS.libros.find(x => x.id === srcId) || CUR_BOOK;
   const sample = (refBook.capitulos || []).map(c => c.texto || "").join("\n").slice(0, 4000) || refBook.bible.sinopsis || refBook.titulo;
-  const box = $("#srcBookResultsBox"); box.innerHTML = `<div class="info-box">Generando ideas (${mode})...</div>`;
-  const raw = await runPrompt("A partir de " + JSON.stringify(refBook.titulo) + " (enfoque: " + mode + (extra ? ", extra: " + extra : "") + "), propón 6 ideas en español. Devuelve SOLO JSON array [{\"titulo\":\"...\",\"resumen\":\"...\"}]:\n" + JSON.stringify(sample), "default").catch(() => "");
+  // Temática del libro de origen (orientación/identidad y género marcados en su Biblia)
+  const tematas = [...(refBook.bible.lgbtTipos || []), String(refBook.bible.lgbtOtro || "").trim()].filter(t => t && t !== "Heterosexual");
+  let mantener = false;
+  if (tematas.length) {
+    mantener = window.confirm("Este libro tiene temática: " + tematas.join(", ") + ".\n\n¿Quieres continuar con esa temática en las ideas?\n\nAceptar = sí, las ideas mantienen esa temática.\nCancelar = no, las ideas pueden cambiarla.");
+  }
+  const bloqueTema = mantener
+    ? "\nMANTÉN LA TEMÁTICA DEL LIBRO DE ORIGEN: " + tematas.map(t => t + " (" + (IDENTIDAD_GUIA[t] || t) + ")").join("; ") + ". Los protagonistas y sus parejas deben cumplir esa orientación o identidad. No introduzcas parejas heterosexuales ni cambies el género de los protagonistas. Todas las ideas deben tratar esa temática de forma central.\n"
+    : "";
+  const box = $("#srcBookResultsBox"); box.innerHTML = `<div class="info-box">Generando ideas (${mode}${mantener ? ", misma temática" : ""})...</div>`;
+  const raw = await runPrompt("A partir de " + JSON.stringify(refBook.titulo) + " (enfoque: " + mode + (extra ? ", extra: " + extra : "") + "), propón 6 ideas en español. Devuelve SOLO JSON array [{\"titulo\":\"...\",\"resumen\":\"...\"}]." + bloqueTema + "\nEl texto de referencia:\n" + JSON.stringify(sample), "default").catch(() => "");
   box.innerHTML = ""; if (!raw) return;
   try {
     const clean = raw.replace(/```json\s*/gi, "").replace(/```/g, "").trim();
