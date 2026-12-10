@@ -190,6 +190,9 @@ body.libros-abiertos .sidebar { display: flex !important; position: fixed !impor
 #tab-ideas .card, #tab-biblia .card, #tab-capitulos .card, #tab-manuscrito .card, #tab-publicar .card { padding: 12px 14px; margin-bottom: 10px; }
 #tab-ideas .desc, #tab-biblia .desc, #tab-capitulos .desc, #tab-publicar .desc { margin: 2px 0 8px; }
 #tab-ideas label, #tab-biblia label, #tab-capitulos label, #tab-publicar label { margin-bottom: 3px; }
+/* Escribir: escaleta, redacción y revisión se ven una detrás de otra, sin pestañas */
+#tab-capitulos .tab-sec-nav { display: none !important; }
+#tab-capitulos > .card { display: block !important; }
 #tab-ideas h2 { margin: 0 0 2px; }
 #ideasGenresRow:empty, #ideasSubgenresWrap[style*="display:none"] { display: none !important; }
 /* Left sidebar */
@@ -771,7 +774,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V484</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V485</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
