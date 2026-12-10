@@ -26,7 +26,7 @@
 <meta name="theme-color" content="#1e3a8a">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Ares Iriarte</title>
+<title>Iris Alcázar</title>
 <style>
 :root {
   --bg: #f6f7f9;
@@ -771,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V479</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V480</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1333,13 +1333,13 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 
       <section id="tab-manual" class="page-tab">
         <div style="max-width:820px;margin:0 auto;padding:12px 6px;line-height:1.6">
-          <h2>Manual de uso de Ares Iriarte</h2>
+          <h2>Manual de uso de Iris Alcázar</h2>
           <p>Sigue estos pasos en orden. Cada pestaña de arriba hace una parte del libro.</p>
 
           <h3>1. Antes de empezar</h3>
           <ol>
             <li>Abre LM Studio, carga un modelo de texto grande (7.000 millones de parámetros o más) y activa el servidor (Developer → Start Server, con «Enable CORS»).</li>
-            <li>En Ares Iriarte, pulsa <b>☰ Motor IA</b> y después <b>↻ Detectar</b>. Elige el modelo.</li>
+            <li>En Iris Alcázar, pulsa <b>☰ Motor IA</b> y después <b>↻ Detectar</b>. Elige el modelo.</li>
             <li>Pulsa <b>▶ Probar IA</b>. Si aparece «✓ Funciona», ya puedes escribir.</li>
           </ol>
 
@@ -7303,10 +7303,10 @@ $("#btnReaderThemeSepia").onclick = () => { READER_THEME = "sepia"; renderReader
 $("#btnReaderThemeNight").onclick = () => { READER_THEME = "night"; renderReaderPage(); };
 $("#readerFontSizeSel").onchange = () => renderReaderPage();
 
-// Firma de autor: siempre termina en «& Ares Iriarte»
+// Firma de autor: siempre termina en «& Iris Alcázar»
 function autorConFirma(a) {
-  const base = String(a || "").replace(/\s*&\s*Ares Iriarte\s*$/i, "").trim();
-  return base ? base + " & Ares Iriarte" : "Ares Iriarte";
+  const base = String(a || "").replace(/\s*&\s*(Ares Iriarte|Iris Alcázar)\s*$/i, "").trim();
+  return base ? base + " & Iris Alcázar" : "Iris Alcázar";
 }
 // Nombre del libro (o cuento) que se está trabajando, al lado de la marca
 function pintarMarcaLibro() {
@@ -8195,7 +8195,7 @@ function scheduleDiskSave(ids) {
 
 async function readBookFileHandle(fh) {
   const d = JSON.parse(await (await fh.getFile()).text());
-  if (!d || !d.libro || !d.libro.id) throw new Error("no es un libro de Ares Iriarte");
+  if (!d || !d.libro || !d.libro.id) throw new Error("no es un libro de Iris Alcázar");
   return d.libro;
 }
 
