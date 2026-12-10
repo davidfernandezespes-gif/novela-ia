@@ -771,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V483</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V484</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -10125,6 +10125,9 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
   function revisarPublicacion(book) {
     const avisos = [];
     const caps = (book.capitulos || []);
+    // Nombres de los personajes de la Biblia: son frecuentes en una novela y no son un fallo, no se avisa de ellos
+    const nombresBiblia = new Set();
+    ((book.bible && book.bible.personajes) || []).forEach(p => String((p && p.nombre) || "").toLowerCase().split(/\s+/).forEach(w => nombresBiblia.add(w.replace(/[^a-záéíóúñü]/g, ""))));
     const todasComillas = { dobles: 0, angulares: 0, rayas: 0 };
     caps.forEach((c, i) => {
       const n = i + 1, t = (c && c.texto) || "";
@@ -10133,10 +10136,10 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
       const frases = t.split(/(?<=[.!?])\s+/).map(x => x.trim()).filter(x => x.length >= 25);
       const vistas = {};
       frases.forEach(f => { vistas[f] = (vistas[f] || 0) + 1; });
-      Object.keys(vistas).filter(f => vistas[f] > 1).slice(0, 3).forEach(f => avisos.push("Capítulo " + n + ": frase repetida " + vistas[f] + " veces: «" + f.slice(0, 60) + "…»"));
+      Object.keys(vistas).filter(f => vistas[f] > 1 && f.length >= 40).slice(0, 3).forEach(f => avisos.push("Capítulo " + n + ": frase repetida " + vistas[f] + " veces: «" + f.slice(0, 60) + "…»"));
       const palabras = {};
       (t.toLowerCase().match(/[a-záéíóúñü]{7,}/g) || []).forEach(w => { palabras[w] = (palabras[w] || 0) + 1; });
-      Object.keys(palabras).filter(w => palabras[w] >= 8).sort((a, b) => palabras[b] - palabras[a]).slice(0, 3)
+      Object.keys(palabras).filter(w => palabras[w] >= 8 && !nombresBiblia.has(w)).sort((a, b) => palabras[b] - palabras[a]).slice(0, 3)
         .forEach(w => avisos.push("Capítulo " + n + ": la palabra «" + w + "» aparece " + palabras[w] + " veces."));
       todasComillas.dobles += (t.match(/"/g) || []).length;
       todasComillas.angulares += (t.match(/[«»]/g) || []).length;
