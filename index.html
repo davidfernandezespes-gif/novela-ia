@@ -774,7 +774,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V485</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V486</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -5519,13 +5519,21 @@ async function lector0Rapido() {
   const idxs = (CUR_BOOK.capitulos || []).map((c, i) => i).filter(i => CUR_BOOK.capitulos[i] && (CUR_BOOK.capitulos[i].texto || "").trim());
   if (!idxs.length) { rep.style.color = "var(--danger)"; rep.textContent = "No hay capítulos escritos para revisar."; return; }
   const logs = [];
+  const palTotal = idxs.reduce((t, i) => t + cuenta(CUR_BOOK.capitulos[i].texto), 0) || 1;
+  let palHechas = 0;
+  // Progreso a la vista: en el panel del lector 0 y en la tarjeta de la revisión automática
+  const pintarProgreso = t => {
+    rep.innerHTML = `<div style="font-weight:600">⏳ Lector 0 rápido · ${t}</div>` + logs.map(x => `<div style="margin-top:4px;color:var(--ok)">✓ ${esc(x)}</div>`).join("");
+    const res = document.getElementById("msMasterPipelineSummary"); if (res) res.textContent = "⏳ Lector 0 rápido · " + t;
+  };
+  pintarProgreso("capítulo 0 de " + idxs.length + " · 0 de " + palTotal + " palabras");
   const SIS_L0 = "Eres un corrector. Devuelves solo JSON válido en español, sin texto fuera del JSON.";
   for (const idx of idxs) {
     if (CANCEL_REQUESTED) break;
     const cap = CUR_BOOK.capitulos[idx];
     for (let ronda = 1; ronda <= 3; ronda++) {
       if (CANCEL_REQUESTED) break;
-      rep.innerHTML = `<div style="font-weight:600">⏳ Lector 0 rápido · cap. ${idx + 1} · ronda ${ronda}…</div>` + logs.map(x => `<div style="margin-top:4px;color:var(--ok)">✓ ${esc(x)}</div>`).join("");
+      pintarProgreso("capítulo " + (idxs.indexOf(idx) + 1) + " de " + idxs.length + " (cap. " + (idx + 1) + ", ronda " + ronda + ") · " + palHechas + " de " + palTotal + " palabras");
       const prompt = "Busca SOLO fallos graves en este capítulo: contradicciones con lo que ya ocurre, nombres o datos cambiados, frases rotas o sin sentido, párrafos repetidos, texto que no es novela (notas, JSON, explicaciones) y un final cortado. " +
         "NO reescribas, NO mejores el estilo, NO cambies la trama. Si no hay fallos graves, devuelve {\"fallos\":[]}.\n" +
         "Formato: {\"fallos\":[{\"antes\":\"fragmento literal EXACTO del texto, una frase\",\"despues\":\"corrección mínima\"}]}\n" +
@@ -5544,7 +5552,10 @@ async function lector0Rapido() {
       saveStore();
       logs.push(`Cap. ${idx + 1}: ${aplicados} fallo(s) grave(s) corregido(s) (ronda ${ronda}).`);
     }
+    palHechas += cuenta(cap.texto);
   }
+  const resFin = document.getElementById("msMasterPipelineSummary");
+  if (resFin) resFin.textContent = "Se ejecuta sola al terminar el último capítulo: continuidad, RAE y lector 0, repetido hasta que no quede ningún fallo.";
   rep.style.color = "var(--ok)";
   rep.innerHTML = `<div style="font-weight:700;margin-bottom:6px">✓ Lector 0 rápido terminado${CANCEL_REQUESTED ? " (cancelado)" : ""}:</div>` +
     (logs.length ? logs.map(x => `<div style="margin-top:3px">• ${esc(x)}</div>`).join("") : `<div style="margin-top:3px">• No he encontrado fallos graves en ningún capítulo.</div>`);
