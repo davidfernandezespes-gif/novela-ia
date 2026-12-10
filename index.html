@@ -1,6 +1,25 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+<script>
+/* PERFILES: cada pestaña puede tener su propio perfil (sesión independiente). Las claves del perfil van con su nombre;
+   el perfil «Principal» usa las claves de siempre. La carpeta de libros es compartida. */
+(function () {
+  var BASE = "nIA_studio_v5:";
+  var perfil = null;
+  try { perfil = sessionStorage.getItem("nIA_perfil"); } catch (e) {}
+  var tr = function (k) {
+    return (perfil && perfil !== "Principal" && typeof k === "string" && k.indexOf(BASE) === 0)
+      ? "nIA_studio_v5@" + perfil + ":" + k.slice(BASE.length) : k;
+  };
+  var P = Storage.prototype, gi = P.getItem, si = P.setItem, ri = P.removeItem;
+  P.getItem = function (k) { return gi.call(this, tr(k)); };
+  P.setItem = function (k, v) { return si.call(this, tr(k), v); };
+  P.removeItem = function (k) { return ri.call(this, tr(k)); };
+  window.NIA_PERFIL = perfil || "Principal";
+  window.NIA_PERFIL_ELEGIDO = !!perfil;
+})();
+</script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icon-v252-192.png">
 <link rel="apple-touch-icon" href="icon-v252-512.png">
@@ -752,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V458</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V459</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -10611,6 +10630,73 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
     aplicar();
   }
   setTimeout(bloque, 900);
+})();
+</script>
+<script>
+/* Selector de perfil (sesiones independientes en la misma carpeta) */
+(function () {
+  function perfiles() {
+    var l = []; try { l = JSON.parse(localStorage.getItem("nIA_perfiles") || "[]") || []; } catch (e) {}
+    if (l.indexOf("Principal") < 0) l.unshift("Principal");
+    return l;
+  }
+  function guardarPerfiles(l) { try { localStorage.setItem("nIA_perfiles", JSON.stringify(l)); } catch (e) {} }
+  function abrir(nombre) {
+    try { sessionStorage.setItem("nIA_perfil", nombre); } catch (e) {}
+    location.reload();
+  }
+  function ventana() {
+    if (document.getElementById("perfilFondo")) return;
+    var fondo = document.createElement("div");
+    fondo.id = "perfilFondo";
+    fondo.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px";
+    var caja = document.createElement("div");
+    caja.style.cssText = "background:#fff;color:#0f172a;border-radius:12px;max-width:420px;width:100%;padding:16px;font-family:system-ui,sans-serif";
+    var lista = perfiles();
+    var actual = window.NIA_PERFIL || "Principal";
+    caja.innerHTML = '<h3 style="margin:0 0 4px">Perfil de esta pestaña</h3>' +
+      '<div style="font-size:.85rem;color:#475569;margin-bottom:10px">Cada perfil tiene su propia sesión: colas, libro abierto y pestañas. Los libros y la carpeta son los mismos para todos.</div>' +
+      '<div id="perfilLista"></div>' +
+      '<div style="display:flex;gap:6px;margin-top:10px"><input id="perfilNuevo" placeholder="Nombre del perfil nuevo" style="flex:1;padding:6px;border:1px solid #cbd5e1;border-radius:6px"><button type="button" id="perfilCrear" style="padding:6px 10px;border-radius:6px;border:1px solid #1d4ed8;background:#1d4ed8;color:#fff;cursor:pointer">Crear</button></div>' +
+      '<div style="text-align:right;margin-top:12px"><button type="button" id="perfilCerrar" style="padding:6px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;cursor:pointer">Cerrar</button></div>';
+    fondo.appendChild(caja);
+    document.body.appendChild(fondo);
+    var cont = caja.querySelector("#perfilLista");
+    lista.forEach(function (n) {
+      var fila = document.createElement("div");
+      fila.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #e2e8f0";
+      var nom = document.createElement("span");
+      nom.innerHTML = '<strong></strong>' + (n === actual ? ' <span style="color:#047857;font-size:.8rem">(esta pestaña)</span>' : '');
+      nom.querySelector("strong").textContent = n;
+      var b = document.createElement("button");
+      b.type = "button"; b.textContent = n === actual ? "Recargar" : "Abrir aquí";
+      b.style.cssText = "padding:4px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;cursor:pointer";
+      b.onclick = function () { abrir(n); };
+      fila.appendChild(nom); fila.appendChild(b); cont.appendChild(fila);
+    });
+    caja.querySelector("#perfilCrear").onclick = function () {
+      var n = (caja.querySelector("#perfilNuevo").value || "").trim();
+      if (!n) return;
+      var l = perfiles(); if (l.indexOf(n) < 0) l.push(n); guardarPerfiles(l);
+      abrir(n);
+    };
+    caja.querySelector("#perfilCerrar").onclick = function () { fondo.remove(); };
+    fondo.addEventListener("click", function (e) { if (e.target === fondo) fondo.remove(); });
+  }
+  function boton() {
+    var b = document.createElement("button");
+    b.id = "btnPerfil"; b.type = "button";
+    b.textContent = "👤 " + (window.NIA_PERFIL || "Principal");
+    b.title = "Cambiar de perfil en esta pestaña";
+    b.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:400;padding:5px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:.8rem;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.12)";
+    b.onclick = ventana;
+    document.body.appendChild(b);
+    if (!window.NIA_PERFIL_ELEGIDO && !sessionStorage.getItem("nIA_perfil_visto")) {
+      try { sessionStorage.setItem("nIA_perfil_visto", "1"); } catch (e) {}
+      ventana();
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boton); else boton();
 })();
 </script>
 </body>
