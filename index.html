@@ -774,7 +774,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V489</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V490</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -3765,6 +3765,10 @@ $("#btnSustituirLibro").onclick = () => {
   const bi = CUR_BOOK.bible || {};
   ["sinopsis", "mundo", "braindump"].forEach(k => { const n = cuentaRe(bi[k]); if (n) campos.push({ tipo: "bible", k, n }); });
   (bi.personajes || []).forEach((p, i) => { const n = cuentaRe(p && p.nombre) + cuentaRe(p && p.descripcion); if (n) campos.push({ tipo: "pj", i, n }); });
+  const pub = CUR_BOOK.pub || {};
+  ["gancho", "indice", "ideaPortada"].forEach(k => { const c = cuentaRe(pub[k]); if (c) campos.push({ tipo: "pub", k, n: c }); });
+  { const c = cuentaRe(CUR_BOOK.titulo); if (c) campos.push({ tipo: "titulo", n: c }); }
+  (CUR_BOOK.escenas || []).forEach((e, i) => { const c = cuentaRe(e && e.titulo) + cuentaRe(e && e.que); if (c) campos.push({ tipo: "esc", i, n: c }); });
   const n = campos.reduce((t, x) => t + (x.k || x.n || 0), 0);
   if (!n) { msg.textContent = "No he encontrado «" + buscar + "» en el libro."; return; }
   if (!window.confirm("Voy a cambiar " + n + " aparición(es) de «" + buscar + "» por «" + por + "» en " + campos.length + " sitio(s) del libro. ¿Lo hago?")) { msg.textContent = "Cancelado. No he cambiado nada."; return; }
@@ -3778,7 +3782,11 @@ $("#btnSustituirLibro").onclick = () => {
   ["sinopsis", "mundo", "braindump"].forEach(k => { if (typeof bi[k] === "string") bi[k] = bi[k].replace(re, por); });
   (bi.personajes || []).forEach(p => { if (!p) return; if (typeof p.nombre === "string") p.nombre = p.nombre.replace(re, por); if (typeof p.descripcion === "string") p.descripcion = p.descripcion.replace(re, por); });
   if (typeof CUR_BOOK.canon === "string") CUR_BOOK.canon = CUR_BOOK.canon.replace(re, por);
+  if (CUR_BOOK.pub) ["gancho", "indice", "ideaPortada"].forEach(k => { if (typeof CUR_BOOK.pub[k] === "string") CUR_BOOK.pub[k] = CUR_BOOK.pub[k].replace(re, por); });
+  if (typeof CUR_BOOK.titulo === "string") CUR_BOOK.titulo = CUR_BOOK.titulo.replace(re, por);
+  (CUR_BOOK.escenas || []).forEach(e => { if (!e) return; if (typeof e.titulo === "string") e.titulo = e.titulo.replace(re, por); if (typeof e.que === "string") e.que = e.que.replace(re, por); });
   saveStore();
+  if (typeof renderPublishPage === "function") renderPublishPage();
   if (typeof renderBiblePage === "function") renderBiblePage();
   if (typeof renderMsPage === "function") renderMsPage();
   msg.textContent = "✓ Cambiadas " + n + " aparición(es) de «" + buscar + "» por «" + por + "» en el libro.";
