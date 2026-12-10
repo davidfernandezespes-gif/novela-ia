@@ -771,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V472</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V473</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -8132,9 +8132,18 @@ async function readBookFileHandle(fh) {
 async function connectFolder(legacyLibros = null) {
   let libros = [], nombres = {};
   let indice = null, refsDoc = null;
+  // Lista de perfiles compartida (si existe en la carpeta, se fusiona con la de este ordenador)
+  try {
+    const fhP = await DIR_HANDLE.getFileHandle("_perfiles.json");
+    const docP = JSON.parse(await (await fhP.getFile()).text());
+    if (typeof window.nIAPerfilesDesdeCarpeta === "function") window.nIAPerfilesDesdeCarpeta(docP);
+  } catch (e) {
+    if (typeof window.nIAPerfilesDesdeCarpeta === "function") window.nIAPerfilesDesdeCarpeta(null);   // primera vez: sube la lista de este ordenador
+  }
   for await (const [name, fh] of DIR_HANDLE.entries()) {
     if (fh.kind !== "file" || !name.endsWith(".json")) continue;
     if (name === "_indice.json") { try { indice = JSON.parse(await (await fh.getFile()).text()); } catch (e) {} continue; }
+    if (name === "_perfiles.json") continue;   // lista de perfiles: ya se leyó arriba
     if (name === refsFileName()) { try { refsDoc = JSON.parse(await (await fh.getFile()).text()); } catch (e) {} continue; }
     if (name.indexOf("_biblioteca_referencias") === 0) continue;   // las bibliotecas de otros perfiles no son libros
     try { const b = await readBookFileHandle(fh); libros.push(b); nombres[b.id] = name; }
@@ -10841,7 +10850,24 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
     if (!l.some(function (x) { return x.id === "Principal"; })) l.unshift({ id: "Principal", nombre: "Principal" });
     return l;
   }
-  function guardarPerfiles(l) { try { localStorage.setItem("nIA_perfiles", JSON.stringify(l)); } catch (e) {} }
+  // La lista de perfiles vive en la carpeta (_perfiles.json) para verla desde cualquier ordenador
+  function guardarPerfiles(l) {
+    try { localStorage.setItem("nIA_perfiles", JSON.stringify(l)); } catch (e) {}
+    try {
+      if (typeof DIR_HANDLE !== "undefined" && DIR_HANDLE && !FILE_PENDING && typeof writeFileIn === "function")
+        writeFileIn("_perfiles.json", JSON.stringify({ version: 1, perfiles: l }, null, 2)).catch(function () {});
+    } catch (e) {}
+  }
+  // Al conectar la carpeta: la lista de la carpeta manda en nombres; los perfiles que solo existen aquí se añaden y se suben
+  window.nIAPerfilesDesdeCarpeta = function (doc) {
+    var local = perfiles(), mezcla = [], ids = {};
+    if (doc && Array.isArray(doc.perfiles)) doc.perfiles.forEach(function (x) {
+      var p = typeof x === "string" ? { id: x, nombre: x } : x;
+      if (p && p.id && !ids[p.id]) { ids[p.id] = true; mezcla.push({ id: p.id, nombre: p.nombre || p.id }); }
+    });
+    local.forEach(function (p) { if (!ids[p.id]) { ids[p.id] = true; mezcla.push(p); } });
+    guardarPerfiles(mezcla);
+  };
   function nombreDe(id) { var p = perfiles().filter(function (x) { return x.id === id; })[0]; return p ? p.nombre : id; }
   function abrir(id) {
     try { sessionStorage.setItem("nIA_perfil", id); } catch (e) {}
