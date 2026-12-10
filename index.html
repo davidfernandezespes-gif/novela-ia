@@ -752,7 +752,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V453</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V454</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -10097,6 +10097,39 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
           (v.narrador ? '<div>📦 ' + String(v.narrador).replace(/</g, "&lt;") + '</div>' : "") +
           (v.dialogo ? '<div>💬 ' + String(v.dialogo).replace(/</g, "&lt;") + '</div>' : "");
         f.querySelector('[data-a="copiarVin"]').onclick = () => copiarPrompt(promptVineta(p, v, k));
+        // Subir la imagen ya creada (en otra herramienta): se guarda en la viñeta y sirve para ver el cómic y para exportarlo
+        const fila = document.createElement("div");
+        fila.style.cssText = "display:flex;gap:8px;align-items:center;margin-top:4px;flex-wrap:wrap";
+        if (v.imagenDataUrl) {
+          const mini = document.createElement("img");
+          mini.src = v.imagenDataUrl; mini.alt = "";
+          mini.style.cssText = "width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid #e5e7eb";
+          fila.appendChild(mini);
+        }
+        const btnSub = document.createElement("button");
+        btnSub.type = "button"; btnSub.className = "btn sm"; btnSub.textContent = v.imagenDataUrl ? "🖼 Cambiar imagen" : "⬆ Subir imagen de la viñeta";
+        const inp = document.createElement("input");
+        inp.type = "file"; inp.accept = "image/*"; inp.style.display = "none";
+        btnSub.onclick = () => inp.click();
+        inp.onchange = e => {
+          const fich = e.target.files && e.target.files[0]; e.target.value = "";
+          if (!fich) return;
+          const fr = new FileReader();
+          fr.onload = async () => {
+            v.imagenDataUrl = await shrinkImage(fr.result);
+            saveStore(); pintarComic();
+            mostrarEnBarra("Imagen de la viñeta " + (k + 1) + " de la página " + p.pagina + " guardada.");
+          };
+          fr.readAsDataURL(fich);
+        };
+        fila.appendChild(btnSub); fila.appendChild(inp);
+        if (v.imagenDataUrl) {
+          const btnQuitar = document.createElement("button");
+          btnQuitar.type = "button"; btnQuitar.className = "btn sm"; btnQuitar.textContent = "✕ Quitar imagen";
+          btnQuitar.onclick = () => { delete v.imagenDataUrl; saveStore(); pintarComic(); };
+          fila.appendChild(btnQuitar);
+        }
+        f.appendChild(fila);
         d.appendChild(f);
       });
       if (p.adjuntos && p.adjuntos.length) { const adj = document.createElement("div"); adj.style.cssText = "color:#047857;font-size:.8rem;margin-top:4px"; adj.textContent = "📎 Adjuntar la imagen de: " + p.adjuntos.join(", "); d.appendChild(adj); }
