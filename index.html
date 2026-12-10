@@ -771,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V477</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V478</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -4499,6 +4499,35 @@ $("#btnExtractMyIdea").onclick = async () => {
   CUR_BOOK.bible.genero = genElegidos;
   CUR_BOOK.bible.subgenero = subElegidos;
   if (typeof UI_STATE !== "undefined" && UI_STATE) { UI_STATE.gen = [...genElegidos]; UI_STATE.subgen = [...subElegidos]; }
+  // Formato, intensidad, punto de vista y tiempo: se preguntan uno a uno; intro vacía = se queda como está
+  const preguntarOpcion = (titulo, opts, actual) => {
+    const lista = opts.map((o, i) => (i + 1) + " = " + o[1]).join("\n");
+    const base = Math.max(1, opts.findIndex(o => o[0] === actual) + 1);
+    const r = window.prompt(titulo + "\n" + lista + "\n\nEscribe el número (vacío = dejar " + opts[base - 1][1] + "):", String(base));
+    if (r === null) return null;
+    if (!r.trim()) return opts[base - 1][0];
+    const o = opts[(parseInt(r, 10) || 0) - 1];
+    return o ? o[0] : undefined;
+  };
+  const FORMATOS = [["novela", "Novela"], ["micronovela", "Micronovela"], ["microrrelatos", "Microrrelatos"], ["relatos", "Relatos cortos"], ["infantil", "Cuentos infantiles"], ["poemario", "Poemario"], ["comic", "Cómic"]];
+  const INTENSIDADES = [["sutil", "Sutil: tensión y gestos"], ["moderada", "Moderada: cercanía con elipsis"], ["apasionada", "Apasionada: intensa con elipsis"], ["picante", "Picante: sensual insinuado"], ["explicita", "Explícita: sexo detallado (adultos)"]];
+  const PUNTOS_VISTA = [["tercera limitada", "Tercera persona limitada"], ["primera", "Primera persona"], ["tercera omnisciente", "Tercera persona omnisciente"]];
+  const TIEMPOS = [["pasado", "Pasado"], ["presente", "Presente"]];
+  const bi = CUR_BOOK.bible;
+  const elecciones = [
+    ["formato", "¿En qué formato es el libro?", FORMATOS, bi.formato || "novela"],
+    ["intensidad", "¿Qué intensidad tiene?", INTENSIDADES, bi.intensidad || "moderada"],
+    ["pov", "¿Qué punto de vista usamos?", PUNTOS_VISTA, bi.pov || "tercera limitada"],
+    ["tiempo", "¿En qué tiempo verbal se narra?", TIEMPOS, bi.tiempo || "pasado"]
+  ];
+  for (const [clave, titulo, opts, actual] of elecciones) {
+    const v = preguntarOpcion(titulo, opts, actual);
+    if (v === null) { msgIdea.textContent = "Cancelado. No he creado nada."; return; }
+    if (v === undefined) { msgIdea.textContent = "Número no válido en «" + titulo + "». No he creado nada."; return; }
+    bi[clave] = v;
+  }
+  const poner = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  poner("bibleFormatSel", bi.formato); poner("bibleIntensitySel", bi.intensidad); poner("biblePovSel", bi.pov); poner("bibleTenseSel", bi.tiempo);
   const tit = $("#myIdeaTitleInput").value.trim();
   if (tit) CUR_BOOK.titulo = tit;
   CUR_BOOK.bible.braindump = txt;
