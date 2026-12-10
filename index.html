@@ -771,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V469</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V470</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1781,6 +1781,7 @@ function saveStore() {
   const idx = DB_BOOKS.libros.findIndex(x => x.id === CUR_BOOK.id);
   if (idx >= 0) DB_BOOKS.libros[idx] = CUR_BOOK;
   DB_BOOKS.activo = (VIEW_BOOK || CUR_BOOK).id;
+  if (DIR_HANDLE && !FILE_PENDING) { try { localStorage.setItem("nIA_studio_v5:b:" + CUR_BOOK.id, JSON.stringify(CUR_BOOK)); } catch (e) {} }   // copia local de seguridad
   if (!DIR_HANDLE || FILE_PENDING) try {
     localStorage.setItem(LS_IDX, JSON.stringify({ activo: DB_BOOKS.activo, ids: DB_BOOKS.libros.map(x => x.id) }));
     const fails = [];
@@ -7995,7 +7996,7 @@ function updateDiskButton() {
   if (!FS_SUPPORTED) b.textContent = "💾 Carpeta (no disponible)";
   else if (!DIR_HANDLE) b.textContent = "💾 Elegir carpeta de libros";
   else if (FILE_PENDING) b.textContent = "💾 Reconectar carpeta";
-  else b.textContent = "💾 Carpeta: " + DIR_HANDLE.name;
+  else b.textContent = window.__carpetaPendiente ? "⚠ Carpeta pendiente (solo local)" : "💾 Carpeta: " + DIR_HANDLE.name;
   const ok = DIR_HANDLE && !FILE_PENDING;
   b.style.borderColor = ok ? "var(--ok)" : "";
   b.style.color = ok ? "var(--ok)" : "";
@@ -8067,6 +8068,26 @@ async function writeDirtyNow() {
 }
 
 // ids: libros que han cambiado (si no se indican, todos)
+// Estado de la carpeta: si no se puede escribir, los cambios quedan en una copia local y se reintenta cada 2 minutos
+function marcarCarpetaPendiente(e) {
+  window.__carpetaPendiente = true;
+  try { localStorage.setItem("nIA_studio_v5:pendiente_carpeta", "1"); } catch (x) {}
+  updateDiskButton();
+  showBannerError("⚠ Guardado solo en este navegador: no se pudo escribir en la carpeta" + (e && e.message ? " (" + e.message + ")" : "") + ". Lo reintento cada 2 minutos. No cierres la pestaña hasta que diga «Guardado en la carpeta».");
+}
+function marcarCarpetaOk() {
+  if (!window.__carpetaPendiente) return;
+  window.__carpetaPendiente = false;
+  try { localStorage.removeItem("nIA_studio_v5:pendiente_carpeta"); } catch (x) {}
+  updateDiskButton();
+  mostrarEnBarra("✓ Guardado en la carpeta: ya no hay cambios solo en local.");
+}
+window.__carpetaPendiente = false;
+try { window.__carpetaPendiente = localStorage.getItem("nIA_studio_v5:pendiente_carpeta") === "1"; } catch (x) {}
+setInterval(async () => {
+  if (!window.__carpetaPendiente || !DIR_HANDLE || FILE_PENDING) return;
+  try { await writeToDisk(); marcarCarpetaOk(); } catch (e) { /* sigue pendiente; se vuelve a intentar */ }
+}, 120000);
 function scheduleDiskSave(ids) {
   if (!DIR_HANDLE) return;
   const list = ids && ids.length ? ids : DB_BOOKS.libros.map(x => x.id);
@@ -8074,8 +8095,8 @@ function scheduleDiskSave(ids) {
   if (FILE_PENDING) { DIRTY = true; return; }
   clearTimeout(DISK_TIMER);
   DISK_TIMER = setTimeout(async () => {
-    try { await writeToDisk(); }
-    catch (e) { showBannerError("No se pudo guardar en la carpeta tras 3 intentos (" + e.message + "). Tus cambios siguen en pantalla; pulsa el botón de carpeta para volver a guardar."); }
+    try { await writeToDisk(); marcarCarpetaOk(); }
+    catch (e) { marcarCarpetaPendiente(e); }
   }, 800);
 }
 
