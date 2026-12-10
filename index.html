@@ -774,7 +774,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V487</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V488</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1193,6 +1193,16 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
             </div>
           </div>
           <div id="msContinueOptions" style="margin-top:8px"></div>
+        </div>
+        <div class="card" id="cardSustituirLibro">
+          <strong>Cambiar un dato en todo el libro</strong>
+          <div class="desc" style="margin:2px 0 8px">Se activa cuando todos los capítulos estén escritos. Cambia cada aparición en los capítulos, los títulos, la sinopsis, el mundo, el braindump, los personajes y el canon.</div>
+          <div class="row" style="gap:8px;align-items:center">
+            <input id="susBuscarInp" placeholder="Lo que quieres cambiar (ej.: Residencia Los Olivos)" style="flex:1;min-width:200px">
+            <input id="susPorInp" placeholder="Por (ej.: Residencia San Judas)" style="flex:1;min-width:200px">
+            <button type="button" class="btn primary sm" id="btnSustituirLibro">Cambiar en todo el libro</button>
+          </div>
+          <div id="susMsg" class="desc" style="margin-top:6px"></div>
         </div>
         <div class="next-step-link">
           <button type="button" id="goToEscribirPublicarBtn">Continuar a Publicar →</button>
@@ -3740,6 +3750,38 @@ $("#bookTitleInput").oninput = e => { CUR_BOOK.titulo = e.target.value; saveStor
 { const gb = document.getElementById("goToEscribirPublicarBtn"); if (gb) gb.onclick = () => switchPage("publicar"); }
 $("#goToChaptersBtn").onclick = () => switchPage("capitulos");
 $("#goToEscribirPublicarBtn").onclick = () => switchPage("publicar");
+// Cambiar un dato en todo el libro (capítulos, títulos, Biblia y canon). Solo con todos los capítulos escritos
+$("#btnSustituirLibro").onclick = () => {
+  const msg = $("#susMsg");
+  const buscar = $("#susBuscarInp").value.trim(), por = $("#susPorInp").value;
+  if (!buscar) { msg.textContent = "Escribe lo que quieres cambiar."; return; }
+  if (buscar === por) { msg.textContent = "Lo que buscas y lo que pones son iguales. No hay nada que cambiar."; return; }
+  if (!libroCompleto(CUR_BOOK)) { msg.textContent = "Aún faltan capítulos por escribir. Esto se activa cuando estén todos."; return; }
+  const re = new RegExp(buscar.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+  const cuentaRe = t => String(t || "").match(re)?.length || 0;
+  const campos = [];   // dónde aparece, para contarlo antes de cambiar
+  (CUR_BOOK.capitulos || []).forEach((c, i) => { const k = cuentaRe(c && c.texto) + cuentaRe(c && c.titulo); if (k) campos.push({ tipo: "cap", i, k }); });
+  const bi = CUR_BOOK.bible || {};
+  ["sinopsis", "mundo", "braindump"].forEach(k => { const n = cuentaRe(bi[k]); if (n) campos.push({ tipo: "bible", k, n }); });
+  (bi.personajes || []).forEach((p, i) => { const n = cuentaRe(p && p.nombre) + cuentaRe(p && p.descripcion); if (n) campos.push({ tipo: "pj", i, n }); });
+  const n = campos.reduce((t, x) => t + (x.k || x.n || 0), 0);
+  if (!n) { msg.textContent = "No he encontrado «" + buscar + "» en el libro."; return; }
+  if (!window.confirm("Voy a cambiar " + n + " aparición(es) de «" + buscar + "» por «" + por + "» en " + campos.length + " sitio(s) del libro. ¿Lo hago?")) { msg.textContent = "Cancelado. No he cambiado nada."; return; }
+  (CUR_BOOK.capitulos || []).forEach((c, i) => {
+    if (!c || !(cuentaRe(c.texto) + cuentaRe(c.titulo))) return;
+    MS_UNDO_STACK.push({ idx: i, cap: JSON.parse(JSON.stringify(c)) });   // se puede deshacer capítulo a capítulo con «↺ Deshacer»
+    c.texto = String(c.texto || "").replace(re, por);
+    if (c.titulo) c.titulo = c.titulo.replace(re, por);
+    c.resumenLen = -1;
+  });
+  ["sinopsis", "mundo", "braindump"].forEach(k => { if (typeof bi[k] === "string") bi[k] = bi[k].replace(re, por); });
+  (bi.personajes || []).forEach(p => { if (!p) return; if (typeof p.nombre === "string") p.nombre = p.nombre.replace(re, por); if (typeof p.descripcion === "string") p.descripcion = p.descripcion.replace(re, por); });
+  if (typeof CUR_BOOK.canon === "string") CUR_BOOK.canon = CUR_BOOK.canon.replace(re, por);
+  saveStore();
+  if (typeof renderBiblePage === "function") renderBiblePage();
+  if (typeof renderMsPage === "function") renderMsPage();
+  msg.textContent = "✓ Cambiadas " + n + " aparición(es) de «" + buscar + "» por «" + por + "» en el libro.";
+};
 $("#goToPublicarBtn").onclick = () => switchPage("publicar");
 
 document.querySelectorAll("#sideVelSeg button").forEach(b => {
