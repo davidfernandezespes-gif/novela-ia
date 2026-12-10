@@ -774,7 +774,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V486</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V487</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1195,7 +1195,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
           <div id="msContinueOptions" style="margin-top:8px"></div>
         </div>
         <div class="next-step-link">
-          <button type="button" id="goToBibliaBtn">Continuar a Biblia →</button>
+          <button type="button" id="goToEscribirPublicarBtn">Continuar a Publicar →</button>
         </div>
       </section>
 
@@ -3737,9 +3737,9 @@ $("#btnNewBookTop").onclick = () => {
   renderAll();
 };
 $("#bookTitleInput").oninput = e => { CUR_BOOK.titulo = e.target.value; saveStore(); };
-{ const gb = document.getElementById("goToBibliaBtn"); if (gb) gb.onclick = () => switchPage("biblia"); }
+{ const gb = document.getElementById("goToEscribirPublicarBtn"); if (gb) gb.onclick = () => switchPage("publicar"); }
 $("#goToChaptersBtn").onclick = () => switchPage("capitulos");
-$("#goToBibliaBtn").onclick = () => switchPage("biblia");
+$("#goToEscribirPublicarBtn").onclick = () => switchPage("publicar");
 $("#goToPublicarBtn").onclick = () => switchPage("publicar");
 
 document.querySelectorAll("#sideVelSeg button").forEach(b => {
