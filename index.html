@@ -771,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V464</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V465</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -4891,6 +4891,36 @@ async function revisarAlTerminar(b) {
   }
 }
 
+// Control de continuidad por capítulo: compara el texto recién escrito con el diario, el canon y la escena prevista.
+// Si encuentra una contradicción, lo corrige una vez; si sigue, marca el capítulo como pendiente y el siguiente no se escribe.
+async function controlarYCorregirCapitulo(book, idx) {
+  const cap = book.capitulos[idx];
+  if (!cap || !cap.texto || !cap.texto.trim()) return;
+  const sc = (Array.isArray(book.escenas) && book.escenas[idx]) || null;
+  const previo = diarioTexto(book, idx) || "";
+  const SIS = "Eres un controlador de continuidad de novelas. Devuelves solo JSON válido en español.";
+  const contexto = "CANON:\n" + (book.canon || "") + "\nLO YA OCURRIDO (diario):\n" + (previo || "(primer capítulo)") + (sc ? "\nESCENA PREVISTA: " + (sc.titulo || "") + " - " + (sc.que || "") : "");
+  const comprobar = async texto => {
+    const raw = await runPrompt("Comprueba SOLO la continuidad del capítulo " + (idx + 1) + " frente a lo ya ocurrido y al canon. No juzgues el estilo.\n" + contexto + "\nCAPÍTULO:\n\"\"\"" + texto.slice(0, 9000) + "\"\"\"\nDevuelve SOLO JSON: {\"ok\":true} si no hay contradicciones, o {\"ok\":false,\"problema\":\"...\"} con la contradicción concreta (nombres, géneros, orientación, hechos, lugares).", "default", SIS, { maxTokens: 600 });
+    const s0 = raw.indexOf("{"), e0 = raw.lastIndexOf("}");
+    try { const o = JSON.parse(raw.slice(s0, e0 + 1)); return o.ok ? { ok: true } : { ok: false, problema: String(o.problema || "contradicción sin detallar") }; }
+    catch (e) { return { ok: true, sinDatos: true }; }   // respuesta ilegible: no bloquea
+  };
+  setMsDraftStatus("Control de continuidad del capítulo " + (idx + 1) + "...", false);
+  let r = await comprobar(cap.texto);
+  if (r.ok) { cap.continuidadPendiente = false; cap.problemaCont = ""; return; }
+  setMsDraftStatus("Capítulo " + (idx + 1) + ": contradicción (" + r.problema.slice(0, 120) + "). Corrigiéndolo...", true);
+  const corregido = await runPrompt("Corrige el capítulo para eliminar esta contradicción: " + r.problema + ". Mantén el resto de los hechos, la escena y la extensión. Devuelve SOLO el texto del capítulo corregido.\n" + contexto + "\nCAPÍTULO:\n\"\"\"" + cap.texto + "\"\"\"", "default", buildSystemPrompt(book)).catch(() => "");
+  if (corregido && corregido.trim().length > cap.texto.length * 0.5) {
+    cap.texto = ordenarParrafos(corregido.trim());
+    cap.resumenLen = -1;
+    r = await comprobar(cap.texto);
+  }
+  if (r.ok) { cap.continuidadPendiente = false; cap.problemaCont = ""; setMsDraftStatus("✓ Capítulo " + (idx + 1) + " corregido y con continuidad limpia.", false); return; }
+  cap.continuidadPendiente = true;
+  cap.problemaCont = r.problema;
+  setMsDraftStatus("⏸ Capítulo " + (idx + 1) + " con una contradicción sin resolver: " + r.problema + ". No sigo con el siguiente hasta que lo revises.", true);
+}
 async function draftChapterByIndex(idx, keepFacts, bookOverride = null) {
   const targetBook = bookOverride || CUR_BOOK;
   if (!targetBook) { setMsDraftStatus("No hay libro abierto para redactar.", true); return; }
@@ -4959,6 +4989,7 @@ async function draftChapterByIndex(idx, keepFacts, bookOverride = null) {
       targetBook.capitulos[idx].resumenLen = -1;
       saveSpecificBook(targetBook, true);
       if (targetBook.diarioAuto !== false) { try { setBusyDetail("actualizando diario tras capítulo " + (idx + 1)); await actualizarDiarioCapitulo(targetBook, idx); saveSpecificBook(targetBook, true); } catch (eDiario) {} }
+      if (!keepFacts && targetBook.controlCap !== false) { try { setBusyDetail("control de continuidad cap. " + (idx + 1)); await controlarYCorregirCapitulo(targetBook, idx); saveSpecificBook(targetBook, true); } catch (eCtl) {} }
       if (VIEW_BOOK && VIEW_BOOK.id === targetBook.id) {
         $("#msChapterSel").value = String(idx + 1);
         VIEW_BOOK._activeCapIdx = idx;
@@ -6226,7 +6257,11 @@ $("#btnLibro2").onclick = () => {
 $("#btnAutoWriteBook").onclick = async () => {
   const total = Math.max(1, CUR_BOOK.numCaps || CUR_BOOK.capitulos.length || 10);
   if (!CUR_BOOK.escenas || !CUR_BOOK.escenas.length) { (window.__origOutlineClick && window.__origOutlineClick()); }
-  for (let i = 0; i < total; i++) { if (CUR_BOOK.capitulos[i] && CUR_BOOK.capitulos[i].texto && CUR_BOOK.capitulos[i].texto.trim()) continue; await draftChapterByIndex(i, false); }
+  for (let i = 0; i < total; i++) {
+    if (i > 0 && CUR_BOOK.capitulos[i - 1] && CUR_BOOK.capitulos[i - 1].continuidadPendiente) { mostrarEnBarra("⏸ Parado: el capítulo " + i + " tiene una contradicción sin resolver. Revísalo y vuelve a pulsar Redactar pendientes."); return; }
+    if (CUR_BOOK.capitulos[i] && CUR_BOOK.capitulos[i].texto && CUR_BOOK.capitulos[i].texto.trim()) continue;
+    await draftChapterByIndex(i, false);
+  }
   if (libroCompleto(CUR_BOOK)) await revisarAlTerminar(CUR_BOOK);
 };
 $("#btnEscSaveVer").onclick = () => {
