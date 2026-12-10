@@ -774,7 +774,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V488</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V489</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1179,7 +1179,8 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
           </div>
           <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
             <input type="text" id="msTitleInp" placeholder="Título del capítulo..." style="border:0;border-bottom:1px solid var(--line);border-radius:0;padding:6px 2px 10px;font-family:Georgia,serif;font-size:1.35rem;font-weight:700;margin-bottom:10px">
-            <textarea id="msTextArea" rows="16" style="font-family:Georgia,serif;font-size:0.98rem;line-height:1.72" placeholder="Escribe o genera el contenido del capítulo..."></textarea>
+            <div class="row" style="gap:6px;align-items:center;margin:6px 0"><input id="msBuscarCapInp" placeholder="Buscar en este capítulo (ej.: nombre de la residencia)" style="flex:1;min-width:200px"><button type="button" class="btn sm" id="btnMsBuscarCap">Siguiente</button><button type="button" class="btn sm" id="btnMsBuscarCapAnt">Anterior</button><span id="msBuscarCapCount" class="desc" style="margin:0"></span></div>
+<textarea id="msTextArea" rows="16" style="font-family:Georgia,serif;font-size:0.98rem;line-height:1.72" placeholder="Escribe o genera el contenido del capítulo..."></textarea>
           </div>
           <div class="grid2" style="margin-top:14px;gap:12px">
             <div class="info-box" style="margin:0;background:var(--surface)">
@@ -4839,6 +4840,29 @@ $("#btnMsClearAll").onclick = () => { CUR_BOOK.capitulos = [{ titulo: "", texto:
 $("#msOpenEndChk").onchange = e => { CUR_BOOK.cierreAbierto = e.target.checked; saveStore(); };
 $("#msTitleInp").oninput = e => { const idx = (+$("#msChapterSel").value || 1) - 1; if (CUR_BOOK.capitulos[idx]) CUR_BOOK.capitulos[idx].titulo = e.target.value; saveStore(); };
 $("#msTextArea").oninput = e => { const idx = (+$("#msChapterSel").value || 1) - 1; if (CUR_BOOK.capitulos[idx]) { CUR_BOOK.capitulos[idx].texto = e.target.value; CUR_BOOK.capitulos[idx].resumenLen = -1; } saveStore(); };
+// Buscador dentro del capítulo: salta de una aparición a otra y las selecciona para cambiarlas a mano
+let MS_BUSCAR_POS = 0;
+function msBuscarCap(dir) {
+  const ta = $("#msTextArea"), q = $("#msBuscarCapInp").value, cnt = $("#msBuscarCapCount");
+  if (!q) { cnt.textContent = ""; return; }
+  const txt = ta.value, low = txt.toLowerCase(), qq = q.toLowerCase();
+  const posiciones = []; let p = low.indexOf(qq);
+  while (p >= 0) { posiciones.push(p); p = low.indexOf(qq, p + qq.length); }
+  if (!posiciones.length) { cnt.textContent = "No aparece en este capítulo."; return; }
+  let k;
+  if (dir > 0) { k = posiciones.findIndex(x => x >= MS_BUSCAR_POS); if (k < 0 || (MS_BUSCAR_POS === 0 && ta.selectionEnd > posiciones[0] && false)) k = 0; }
+  else { k = -1; posiciones.forEach((x, i) => { if (x < MS_BUSCAR_POS) k = i; }); if (k < 0) k = posiciones.length - 1; }
+  const pos = posiciones[k];
+  MS_BUSCAR_POS = dir > 0 ? pos + qq.length : pos;
+  ta.focus(); ta.setSelectionRange(pos, pos + q.length);
+  const lineas = txt.slice(0, pos).split("\n").length;
+  ta.scrollTop = Math.max(0, (lineas - 3) * 22);
+  cnt.textContent = (k + 1) + " de " + posiciones.length;
+}
+$("#btnMsBuscarCap").onclick = () => msBuscarCap(1);
+$("#btnMsBuscarCapAnt").onclick = () => msBuscarCap(-1);
+$("#msBuscarCapInp").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); msBuscarCap(e.shiftKey ? -1 : 1); } };
+$("#msBuscarCapInp").oninput = () => { MS_BUSCAR_POS = 0; $("#msBuscarCapCount").textContent = ""; };
 $("#msCanonActiveTa").oninput = e => { CUR_BOOK.canon = e.target.value; saveStore(); };
 // Número de capítulos del libro: se puede ajustar desde Manuscrito (añade huecos vacíos si se sube; no borra textos si se baja)
 $("#msSeriesCount").onchange = e => { fijarNumeroCapitulos(e.target.value); renderMsPage(); };
