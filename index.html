@@ -752,7 +752,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V452</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V453</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -10051,25 +10051,27 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
       "Ilustración de una viñeta de cómic (" + (CUR_BOOK.titulo || "") + ", " + (p.titulo || "") + ", página " + p.pagina + ", viñeta " + (k + 1) + ").",
       "ESTILO: " + (p.estilo || "cómic") + ".",
       fichas ? "PERSONAJES (aspecto fijo, idéntico en todas las viñetas):\n" + fichas : "",
-      "ESCENA: " + (v.imagen || ""),
-      "Si hay texto: bocadillo con «" + (v.dialogo || "") + "»" + (v.narrador ? "; recuadro de narrador con «" + v.narrador + "»" : "") + ". Escribe el texto exactamente así, en español.",
-      "Formato: viñeta rectangular horizontal, sin marcos extra ni marca de agua."
+      "ESCENA PARA DIBUJAR (no la escribas en la imagen): " + (v.imagen || ""),
+      "Texto que SÍ va en la imagen, nada más: " + (v.dialogo ? "bocadillo con «" + v.dialogo + "»" : "sin bocadillo") + (v.narrador ? "; recuadro de narrador con «" + v.narrador + "»" : "") + ". Escribe esos textos exactamente así, en español.",
+      "PROHIBIDO escribir en la imagen: descripciones de la escena, las palabras «Viñeta», «Página» o «Capítulo», títulos, cajas con explicaciones ni marcas de agua. Solo dibuja la escena y los textos indicados entre comillas.",
+      "Formato: viñeta rectangular horizontal, sin marcos extra."
     ].filter(Boolean).join("\n");
   }
   function promptPagina(p) {
     const textos = (p.vinetas || []).map(v => (v.imagen || "") + " " + (v.dialogo || "") + " " + (v.narrador || "")).join(" ");
     const fichas = fichasPara(textos);
     const lineas = (p.vinetas || []).map((v, k) =>
-      "Viñeta " + (k + 1) + ": " + (v.imagen || "") +
-      (v.dialogo ? "\n   Bocadillo: «" + v.dialogo + "»" : "") +
-      (v.narrador ? "\n   Recuadro de narrador: «" + v.narrador + "»" : ""));
+      "Viñeta " + (k + 1) + " — dibujo (no escribir): " + (v.imagen || "") +
+      (v.dialogo ? "\n   Texto que sí va en la viñeta, bocadillo: «" + v.dialogo + "»" : "") +
+      (v.narrador ? "\n   Texto que sí va en la viñeta, recuadro de narrador: «" + v.narrador + "»" : ""));
     return [
       "Página " + p.pagina + " de «" + (CUR_BOOK.titulo || "") + "» (" + (p.titulo || "") + ").",
       "ESTILO: " + (p.estilo || "cómic") + ".",
       fichas ? "PERSONAJES (aspecto fijo, idéntico en toda la página):\n" + fichas : "",
       "DISEÑO: página de cómic con " + (p.vinetas || []).length + " viñetas, leídas de arriba abajo, de izquierda a derecha.",
       lineas.join("\n"),
-      "Escribe los textos exactamente como aparecen, en español. Sin marcas de agua ni texto extra."
+      "Escribe solo los bocadillos y recuadros de narrador indicados entre comillas, exactamente como aparecen, en español.",
+      "PROHIBIDO escribir en la imagen: descripciones de las viñetas, las palabras «Viñeta», «Página» o «Capítulo», títulos del capítulo o de la página, cajas con explicaciones ni marcas de agua."
     ].filter(Boolean).join("\n");
   }
   async function copiarPrompt(txt) {
