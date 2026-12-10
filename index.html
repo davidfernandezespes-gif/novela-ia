@@ -771,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V481</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V482</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1315,7 +1315,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
               <h2>Índice del libro</h2>
               <p class="desc">Genera el índice gratis al instante desde tus capítulos o pídele a la IA títulos sugerentes.</p>
               <button type="button" class="btn primary sm" id="btnBuildIndexZeroTok" style="margin-bottom:8px">Crear desde capítulos (0 tok)</button>
-              <div class="row" style="gap:8px;margin-bottom:8px"><button type="button" class="btn sm" id="btnPolishIndexAI">Pulir títulos con IA</button><button type="button" class="btn sm" id="btnCopyIndexTxt">📋 Copiar</button></div>
+              <div class="row" style="gap:8px;margin-bottom:8px"><button type="button" class="btn sm" id="btnPolishIndexAI">Pulir títulos con IA</button><button type="button" class="btn sm" id="btnCopyIndexTxt">📋 Copiar</button><span id="pubIndexStatus" class="desc" style="margin:0"></span></div>
               <textarea id="pubIndexTa" rows="10" style="font-family:Georgia,serif"></textarea>
             </div>
           </div>
@@ -5540,10 +5540,23 @@ $("#btnBuildIndexZeroTok").onclick = () => { $("#pubIndexTa").value = CUR_BOOK.c
 // Quita los recuentos «(468 pal.)» del índice: no se envían a la IA ni se devuelven
 const quitarRecuentoPal = t => String(t || "").replace(/\s*\(\s*[\d.,]+\s*pal\.?\s*\)/gi, "").replace(/[ \t]+$/gm, "");
 $("#btnPolishIndexAI").onclick = async () => {
-  const lista = quitarRecuentoPal($("#pubIndexTa").value);
-  const r = await runPrompt(`Pule y haz más sugerentes los títulos de este índice en español. Devuelve solo la lista numerada, un título por línea, sin número de palabras ni paréntesis:
-${lista}`, "quick").catch(() => "");
-  if (r) { const limpio = quitarRecuentoPal(r); $("#pubIndexTa").value = limpio; CUR_BOOK.pub.indice = limpio; saveStore(); }
+  // Si el índice está vacío, se parte de los títulos de los capítulos (antes no pasaba nada)
+  let lista = quitarRecuentoPal($("#pubIndexTa").value);
+  if (!lista.trim()) lista = (CUR_BOOK.capitulos || []).map((c, i) => `${i + 1}. ${c.titulo || "Capítulo " + (i + 1)}`).join("\n");
+  const st = $("#pubIndexStatus") || null;
+  if (!lista.trim()) { alert("No hay índice ni capítulos con título que pulir."); return; }
+  if (st) st.textContent = "Puliendo títulos con IA…";
+  let r = "", motivo = "";
+  try { r = await runPrompt(`Pule y haz más sugerentes los títulos de este índice en español. Devuelve solo la lista numerada, un título por línea, sin número de palabras ni paréntesis:
+${lista}`, "quick"); } catch (e) { motivo = (e && e.message) || String(e); }
+  if (r && r.trim()) {
+    const limpio = quitarRecuentoPal(r);
+    $("#pubIndexTa").value = limpio; CUR_BOOK.pub.indice = limpio; saveStore();
+    if (st) st.textContent = "✓ Títulos pulidos.";
+  } else {
+    const txt = "No he podido pulir el índice" + (motivo ? " (" + motivo.slice(0, 160) + ")" : ": la IA no devolvió nada") + ". Revisa LM Studio y vuelve a intentarlo.";
+    if (st) st.textContent = txt; else alert(txt);
+  }
 };
 $("#btnCopyIndexTxt").onclick = () => navigator.clipboard?.writeText($("#pubIndexTa").value).catch(() => {});
 const LONG_SINOPSIS = { comic: "entre 40 y 70 palabras", novela: "entre 100 y 150 palabras", micronovela: "entre 80 y 110 palabras", relatos: "entre 50 y 80 palabras", infantil: "entre 40 y 70 palabras", microrrelatos: "entre 25 y 45 palabras", poemario: "entre 40 y 70 palabras" };
