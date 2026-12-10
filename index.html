@@ -771,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V468</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V469</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -982,6 +982,11 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
           </div>
           <div style="margin-top:12px">
             <textarea id="myIdeaTextarea" rows="4" placeholder="Describe de qué trata tu historia, protagonistas, conflicto central y tono..."></textarea>
+          </div>
+          <div class="row" style="margin-top:6px;gap:6px;align-items:center">
+            <button type="button" class="btn sm" id="btnMyIdeaFile">⬆ Subir archivo de idea (.txt, .md, .docx, .epub)</button>
+            <input type="file" id="inpMyIdeaFile" accept=".txt,.md,.docx,.epub" style="display:none">
+            <span class="desc" style="margin:0">o escribe directamente en el cuadro de arriba</span>
           </div>
           <div class="row-end">
             <button type="button" class="btn primary" id="btnExtractMyIdea">✨ Extraer Biblia desde mi idea</button>
@@ -4451,6 +4456,17 @@ $("#inpSideImportJson").onchange = async e => {
   renderAll();
 };
 
+$("#btnMyIdeaFile").onclick = () => $("#inpMyIdeaFile").click();
+$("#inpMyIdeaFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const msg = $("#myIdeaMsg"); msg.style.display = ""; msg.textContent = "Leyendo " + f.name + "...";
+  try {
+    const txt = String(await extraerTexto(f) || "").trim();
+    if (!txt) throw new Error("no hay texto legible");
+    $("#myIdeaTextarea").value = txt;
+    msg.textContent = "✓ Idea cargada desde " + f.name + " (" + txt.length + " caracteres). Revísala y pulsa «Extraer Biblia desde mi idea».";
+  } catch (err) { msg.textContent = "No pude leer " + f.name + ": " + ((err && err.message) || err); }
+};
 $("#btnExtractMyIdea").onclick = async () => {
   const txt = $("#myIdeaTextarea").value.trim();
   if (!txt) return;
