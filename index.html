@@ -771,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V459</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V460</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1630,7 +1630,13 @@ const nid = () => Math.random().toString(36).slice(2, 10);
 const cuenta = t => String(t || "").trim().split(/\s+/).filter(Boolean).length;
 const esc = s => String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+function perfilMisLibros() { try { return JSON.parse(localStorage.getItem("nIA_studio_v5:mis_libros") || "[]") || []; } catch (e) { return []; } }
 function makeBook(title, opts = {}) {
+  const b = makeBookRaw(title, opts);
+  try { const l = perfilMisLibros(); if (l.indexOf(b.id) < 0) { l.push(b.id); localStorage.setItem("nIA_studio_v5:mis_libros", JSON.stringify(l)); } } catch (e) {}
+  return b;
+}
+function makeBookRaw(title, opts = {}) {
   return {
     id: nid(),
     titulo: title || "Nueva novela",
@@ -2414,6 +2420,8 @@ function guiasLeer() { try { return JSON.parse(localStorage.getItem(GUIAS_KEY) |
 function guiasGuardar(g) { try { localStorage.setItem(GUIAS_KEY, JSON.stringify(g)); } catch (e) {} scheduleRefsDiskSave(); }
 // Archivo «_biblioteca_referencias.json» dentro de la carpeta de libros (junto a los libros y _indice.json)
 const REFS_FILE = "_biblioteca_referencias.json";
+// Perfil distinto de Principal: su biblioteca va en su propio archivo, que empieza vacío
+function refsFileName() { return window.NIA_PERFIL && window.NIA_PERFIL !== "Principal" ? "_biblioteca_referencias_" + window.NIA_PERFIL + ".json" : REFS_FILE; }
 let REFS_TIMER = null;
 function scheduleRefsDiskSave() {
   if (!DIR_HANDLE || FILE_PENDING) return;
@@ -2421,7 +2429,7 @@ function scheduleRefsDiskSave() {
   REFS_TIMER = setTimeout(() => {
     DISK_QUEUE = DISK_QUEUE.then(async () => {
       if (!DIR_HANDLE || FILE_PENDING || typeof window.bibliotecaPayload !== "function") return;
-      try { await writeFileIn(REFS_FILE, JSON.stringify(window.bibliotecaPayload(), null, 1)); }
+      try { await writeFileIn(refsFileName(), JSON.stringify(window.bibliotecaPayload(), null, 1)); }
       catch (e) { console.warn("No se pudo guardar la biblioteca en la carpeta: " + e.message); }
     }).catch(() => {});
   }, 800);
@@ -7954,14 +7962,19 @@ async function readBookFileHandle(fh) {
 
 // Carga todos los libros de la carpeta. Si está vacía y hay un guardado antiguo de un solo archivo, lo migra.
 async function connectFolder(legacyLibros = null) {
-  const libros = [], nombres = {};
+  let libros = [], nombres = {};
   let indice = null, refsDoc = null;
   for await (const [name, fh] of DIR_HANDLE.entries()) {
     if (fh.kind !== "file" || !name.endsWith(".json")) continue;
     if (name === "_indice.json") { try { indice = JSON.parse(await (await fh.getFile()).text()); } catch (e) {} continue; }
-    if (name === REFS_FILE) { try { refsDoc = JSON.parse(await (await fh.getFile()).text()); } catch (e) {} continue; }
+    if (name === refsFileName()) { try { refsDoc = JSON.parse(await (await fh.getFile()).text()); } catch (e) {} continue; }
+    if (name.indexOf("_biblioteca_referencias") === 0) continue;   // las bibliotecas de otros perfiles no son libros
     try { const b = await readBookFileHandle(fh); libros.push(b); nombres[b.id] = name; }
     catch (e) { console.warn("Archivo ignorado: " + name + " (" + e.message + ")"); }
+  }
+  if (window.NIA_PERFIL && window.NIA_PERFIL !== "Principal") {
+    const mios = new Set(perfilMisLibros());
+    libros = libros.filter(b => mios.has(b.id));
   }
   BOOK_FILE_NAMES = nombres;
   FILE_PENDING = false; DIRTY = false;
@@ -9398,7 +9411,7 @@ function abrirFichaLibro(id) {
   window.refrescarBibliotecaDisco = async () => {
     if (typeof DIR_HANDLE === "undefined" || !DIR_HANDLE) return;
     try {
-      const fh = await DIR_HANDLE.getFileHandle(REFS_FILE);
+      const fh = await DIR_HANDLE.getFileHandle(refsFileName());
       const d = JSON.parse(await (await fh.getFile()).text());
       window.bibliotecaCargar(d);
       scheduleRefsDiskSave();
@@ -10633,16 +10646,18 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
 })();
 </script>
 <script>
-/* Selector de perfil (sesiones independientes en la misma carpeta) */
+/* Selector de perfil (sesiones independientes en la misma carpeta). Cada perfil tiene un id fijo y un nombre que se puede cambiar. */
 (function () {
   function perfiles() {
     var l = []; try { l = JSON.parse(localStorage.getItem("nIA_perfiles") || "[]") || []; } catch (e) {}
-    if (l.indexOf("Principal") < 0) l.unshift("Principal");
+    l = l.map(function (x) { return typeof x === "string" ? { id: x, nombre: x } : x; });
+    if (!l.some(function (x) { return x.id === "Principal"; })) l.unshift({ id: "Principal", nombre: "Principal" });
     return l;
   }
   function guardarPerfiles(l) { try { localStorage.setItem("nIA_perfiles", JSON.stringify(l)); } catch (e) {} }
-  function abrir(nombre) {
-    try { sessionStorage.setItem("nIA_perfil", nombre); } catch (e) {}
+  function nombreDe(id) { var p = perfiles().filter(function (x) { return x.id === id; })[0]; return p ? p.nombre : id; }
+  function abrir(id) {
+    try { sessionStorage.setItem("nIA_perfil", id); } catch (e) {}
     location.reload();
   }
   function ventana() {
@@ -10651,34 +10666,48 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
     fondo.id = "perfilFondo";
     fondo.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px";
     var caja = document.createElement("div");
-    caja.style.cssText = "background:#fff;color:#0f172a;border-radius:12px;max-width:420px;width:100%;padding:16px;font-family:system-ui,sans-serif";
-    var lista = perfiles();
+    caja.style.cssText = "background:#fff;color:#0f172a;border-radius:12px;max-width:440px;width:100%;padding:16px;font-family:system-ui,sans-serif";
     var actual = window.NIA_PERFIL || "Principal";
     caja.innerHTML = '<h3 style="margin:0 0 4px">Perfil de esta pestaña</h3>' +
-      '<div style="font-size:.85rem;color:#475569;margin-bottom:10px">Cada perfil tiene su propia sesión: colas, libro abierto y pestañas. Los libros y la carpeta son los mismos para todos.</div>' +
+      '<div style="font-size:.85rem;color:#475569;margin-bottom:10px">Cada perfil tiene su propia sesión: colas, libro abierto y pestañas. Un perfil nuevo empieza vacío. La carpeta de libros es la misma.</div>' +
       '<div id="perfilLista"></div>' +
-      '<div style="display:flex;gap:6px;margin-top:10px"><input id="perfilNuevo" placeholder="Nombre del perfil nuevo" style="flex:1;padding:6px;border:1px solid #cbd5e1;border-radius:6px"><button type="button" id="perfilCrear" style="padding:6px 10px;border-radius:6px;border:1px solid #1d4ed8;background:#1d4ed8;color:#fff;cursor:pointer">Crear</button></div>' +
+      '<div style="display:flex;gap:6px;margin-top:10px"><input id="perfilNuevo" placeholder="Nombre del perfil nuevo" style="flex:1;padding:6px;border:1px solid #cbd5e1;border-radius:6px"><button type="button" id="perfilCrear" style="padding:6px 10px;border-radius:6px;border:1px solid #1d4ed8;background:#1d4ed8;color:#fff;cursor:pointer">Crear vacío</button></div>' +
       '<div style="text-align:right;margin-top:12px"><button type="button" id="perfilCerrar" style="padding:6px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;cursor:pointer">Cerrar</button></div>';
     fondo.appendChild(caja);
     document.body.appendChild(fondo);
     var cont = caja.querySelector("#perfilLista");
-    lista.forEach(function (n) {
+    perfiles().forEach(function (p) {
       var fila = document.createElement("div");
-      fila.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #e2e8f0";
+      fila.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid #e2e8f0";
       var nom = document.createElement("span");
-      nom.innerHTML = '<strong></strong>' + (n === actual ? ' <span style="color:#047857;font-size:.8rem">(esta pestaña)</span>' : '');
-      nom.querySelector("strong").textContent = n;
+      nom.innerHTML = '<strong></strong>' + (p.id === actual ? ' <span style="color:#047857;font-size:.8rem">(esta pestaña)</span>' : '');
+      nom.querySelector("strong").textContent = p.nombre;
+      var acc = document.createElement("span"); acc.style.cssText = "display:flex;gap:6px";
+      var ren = document.createElement("button");
+      ren.type = "button"; ren.textContent = "✏️";
+      ren.title = "Cambiar el nombre";
+      ren.style.cssText = "padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;cursor:pointer";
+      ren.onclick = function () {
+        var n = (window.prompt("Nuevo nombre para el perfil:", p.nombre) || "").trim();
+        if (!n || n === p.nombre) return;
+        var l = perfiles(); l.forEach(function (x) { if (x.id === p.id) x.nombre = n; });
+        guardarPerfiles(l);
+        var b = document.getElementById("btnPerfil"); if (b && p.id === actual) b.textContent = "👤 " + n;
+        fondo.remove(); ventana();
+      };
       var b = document.createElement("button");
-      b.type = "button"; b.textContent = n === actual ? "Recargar" : "Abrir aquí";
+      b.type = "button"; b.textContent = p.id === actual ? "Recargar" : "Abrir aquí";
       b.style.cssText = "padding:4px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;cursor:pointer";
-      b.onclick = function () { abrir(n); };
-      fila.appendChild(nom); fila.appendChild(b); cont.appendChild(fila);
+      b.onclick = function () { abrir(p.id); };
+      acc.appendChild(ren); acc.appendChild(b);
+      fila.appendChild(nom); fila.appendChild(acc); cont.appendChild(fila);
     });
     caja.querySelector("#perfilCrear").onclick = function () {
       var n = (caja.querySelector("#perfilNuevo").value || "").trim();
       if (!n) return;
-      var l = perfiles(); if (l.indexOf(n) < 0) l.push(n); guardarPerfiles(l);
-      abrir(n);
+      var id = "p" + Date.now().toString(36);
+      var l = perfiles(); l.push({ id: id, nombre: n }); guardarPerfiles(l);
+      abrir(id);
     };
     caja.querySelector("#perfilCerrar").onclick = function () { fondo.remove(); };
     fondo.addEventListener("click", function (e) { if (e.target === fondo) fondo.remove(); });
@@ -10686,7 +10715,7 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
   function boton() {
     var b = document.createElement("button");
     b.id = "btnPerfil"; b.type = "button";
-    b.textContent = "👤 " + (window.NIA_PERFIL || "Principal");
+    b.textContent = "👤 " + nombreDe(window.NIA_PERFIL || "Principal");
     b.title = "Cambiar de perfil en esta pestaña";
     b.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:400;padding:5px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:.8rem;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.12)";
     b.onclick = ventana;
