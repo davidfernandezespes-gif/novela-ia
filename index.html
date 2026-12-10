@@ -752,7 +752,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V457</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V458</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -9324,8 +9324,25 @@ function abrirFichaLibro(id) {
   let lib = [];
   try { lib = JSON.parse(localStorage.getItem(KEY) || "[]") || []; } catch (e) { lib = []; }
   window.bibliotecaLista = () => lib;   // para elegir referencias por género y temática
-  window.bibliotecaGuardar = () => { try { localStorage.setItem(KEY, JSON.stringify(lib)); } catch (e) {} scheduleRefsDiskSave(); };
-  const guardarLib = () => { try { localStorage.setItem(KEY, JSON.stringify(lib)); } catch (e) {} scheduleRefsDiskSave(); };
+  // Sincronía entre ordenadores: cada referencia lleva «actualizado» y los borrados quedan anotados,
+  // así al juntar lo de dos equipos gana lo más reciente y lo borrado no vuelve.
+  const KEY_BOR = "nIA_studio_v5:refs_borrados";
+  let borrados = {};
+  try { borrados = JSON.parse(localStorage.getItem(KEY_BOR) || "{}") || {}; } catch (e) { borrados = {}; }
+  const sinSello = x => { const r = Object.assign({}, x); delete r.actualizado; return JSON.stringify(r); };
+  const snap = new Map(lib.map(x => [x.id, sinSello(x)]));
+  const sellar = () => {
+    const ahora = Date.now(), vivos = new Set();
+    lib.forEach(x => {
+      vivos.add(x.id);
+      const j = sinSello(x);
+      if (snap.get(x.id) !== j) { x.actualizado = ahora; snap.set(x.id, j); delete borrados[x.id]; }
+    });
+    [...snap.keys()].forEach(id => { if (!vivos.has(id)) { borrados[id] = ahora; snap.delete(id); } });
+    try { localStorage.setItem(KEY_BOR, JSON.stringify(borrados)); } catch (e) {}
+  };
+  const guardarLib = () => { sellar(); try { localStorage.setItem(KEY, JSON.stringify(lib)); } catch (e) {} scheduleRefsDiskSave(); };
+  window.bibliotecaGuardar = guardarLib;
   // Registro de archivos ya subidos (por título): así no se vuelven a analizar aunque no estén en la biblioteca
   const KEY_SUB = "nIA_studio_v5:subidos";
   const claveTitulo = n => String(n).replace(/\.[^.]+$/, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -9334,15 +9351,42 @@ function abrirFichaLibro(id) {
   lib.forEach(x => { const k = claveTitulo(x.nombre); if (!subidos[k]) subidos[k] = { nombre: x.nombre, fecha: 0 }; });
   const guardarSub = () => { try { localStorage.setItem(KEY_SUB, JSON.stringify(subidos)); } catch (e) {} scheduleRefsDiskSave(); };
   // Exporta/importa la biblioteca completa (biblioteca + registro de subidos + guías) al archivo de la carpeta
-  window.bibliotecaPayload = () => ({ version: 1, biblioteca: lib, subidos, guias: guiasLeer() });
+  window.bibliotecaPayload = () => { sellar(); return { version: 2, biblioteca: lib, subidos, guias: guiasLeer(), borrados }; };
+  // Junta lo que trae el archivo de la carpeta con lo de este ordenador. Nada se pierde: en conflicto gana lo más reciente.
   window.bibliotecaCargar = d => {
     if (!d || typeof d !== "object") return;
-    lib.length = 0;
-    (Array.isArray(d.biblioteca) ? d.biblioteca : []).forEach(x => lib.push(x));
-    subidos = d.subidos && typeof d.subidos === "object" ? d.subidos : {};
-    try { localStorage.setItem(KEY, JSON.stringify(lib)); localStorage.setItem(KEY_SUB, JSON.stringify(subidos)); localStorage.setItem(GUIAS_KEY, JSON.stringify(d.guias || {})); } catch (e) {}
+    sellar();
+    const porId = new Map(lib.map(x => [x.id, x]));
+    const borRem = d.borrados && typeof d.borrados === "object" ? d.borrados : {};
+    Object.keys(borRem).forEach(id => { if (!borrados[id] || borRem[id] > borrados[id]) borrados[id] = borRem[id]; });
+    (Array.isArray(d.biblioteca) ? d.biblioteca : []).forEach(r => {
+      if (!r || !r.id) return;
+      if (borrados[r.id] && borrados[r.id] >= (r.actualizado || 0)) return;   // borrada después de su última edición
+      const mio = porId.get(r.id);
+      if (!mio) { lib.push(r); porId.set(r.id, r); }
+      else if ((r.actualizado || 0) > (mio.actualizado || 0)) Object.assign(mio, r);
+    });
+    for (let i = lib.length - 1; i >= 0; i--) { const x = lib[i]; if (borrados[x.id] && borrados[x.id] > (x.actualizado || 0)) lib.splice(i, 1); }
+    snap.clear(); lib.forEach(x => snap.set(x.id, sinSello(x)));
+    const sub = d.subidos && typeof d.subidos === "object" ? d.subidos : {};
+    Object.keys(sub).forEach(k => { if (!subidos[k]) subidos[k] = sub[k]; });
+    const g = guiasLeer(), gr = d.guias && typeof d.guias === "object" ? d.guias : {};
+    Object.keys(gr).forEach(k => { if (!g[k] || ((gr[k] && gr[k].fecha) || 0) > ((g[k] && g[k].fecha) || 0)) g[k] = gr[k]; });
+    try { localStorage.setItem(KEY, JSON.stringify(lib)); localStorage.setItem(KEY_SUB, JSON.stringify(subidos)); localStorage.setItem(GUIAS_KEY, JSON.stringify(g)); localStorage.setItem(KEY_BOR, JSON.stringify(borrados)); } catch (e) {}
     pintarInfo();
   };
+  // Relee el archivo de la carpeta (lo que haya guardado el otro ordenador) y lo junta; se hace al volver a la pestaña y cada minuto
+  window.refrescarBibliotecaDisco = async () => {
+    if (typeof DIR_HANDLE === "undefined" || !DIR_HANDLE) return;
+    try {
+      const fh = await DIR_HANDLE.getFileHandle(REFS_FILE);
+      const d = JSON.parse(await (await fh.getFile()).text());
+      window.bibliotecaCargar(d);
+      scheduleRefsDiskSave();
+    } catch (e) {}
+  };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) window.refrescarBibliotecaDisco(); });
+  setInterval(() => window.refrescarBibliotecaDisco(), 60000);
   const bloque = document.getElementById("refsItemsBox");
   if (!bloque) return;
   const barra = document.createElement("div");
