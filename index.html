@@ -771,7 +771,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V463</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Ares Iriarte <span style="font-size:0.7em;opacity:0.7;font-weight:500">V464</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -4509,6 +4509,15 @@ $("#btnAjustarLenguaje").onclick = async () => {
 $("#bibleSituationTa").oninput = e => { CUR_BOOK.bible.situacion = e.target.value; saveStore(); };
 $("#bibleCanonTa").oninput = e => { CUR_BOOK.canon = e.target.value; saveStore(); };
 let EXTRACT_FIX = "";
+// Si la orientación marcada exige géneros concretos, la marca manda sobre las notas (que pueden decir «una mujer»)
+function generoManda(b) {
+  const tipos = [...(b.lgbtTipos || []), String(b.lgbtOtro || "").trim()].filter(Boolean);
+  if (tipos.includes("Gay (M/M)") && !tipos.some(x => /Bisexual|Pansexual|Poliamor|Queer|No binario|fluido|Asexual|Intersexual|Trans/i.test(x)))
+    return "REGLA DE GÉNERO (MANDA SOBRE LAS NOTAS): la orientación es gay (M/M). Los protagonistas románticos y sus parejas son HOMBRES. Si las NOTAS describen a una mujer como protagonista o pareja, cámbiala a hombre y ajusta sus descripciones. No crees personajes femeninos con papel romántico ni de pareja.";
+  if (tipos.includes("Lesbiana / Sáfica (F/F)") && !tipos.some(x => /Bisexual|Pansexual|Poliamor|Queer|No binario|fluido|Asexual|Intersexual|Trans/i.test(x)))
+    return "REGLA DE GÉNERO (MANDA SOBRE LAS NOTAS): la orientación es lesbiana (F/F). Los protagonistas románticos y sus parejas son MUJERES. Si las NOTAS describen a un hombre como protagonista o pareja, cámbialo a mujer y ajusta sus descripciones. No crees personajes masculinos con papel romántico ni de pareja.";
+  return "";
+}
 // Comprueba que los personajes y el canon no contradigan la orientación marcada
 function orientationProblems(b, obj) {
   const tipos = [...(b.lgbtTipos || []), String(b.lgbtOtro || "").trim()].filter(Boolean);
@@ -4530,7 +4539,7 @@ async function extractBibleNow(resetFirst, attempt = 1) {
   const prompt = buildPlanRules(CUR_BOOK) + "\n\n" +
     "Analiza estas notas y devuelve SOLO JSON válido {\"sinopsis\":\"...\",\"mundo\":\"...\",\"canon\":\"...\",\"personajes\":[{\"nombre\":\"...\",\"descripcion\":\"...\"}]}.\n" +
     "Usa exactamente los personajes, géneros y relaciones que aparecen en las NOTAS. No inventes personajes ni parejas que no estén en ellas.\n" +
-    npjHint + "\n" + orientationBlock(CUR_BOOK.bible, false) + fix + "\nNOTAS:\n" + JSON.stringify(src.slice(0, 10000));
+    npjHint + "\n" + orientationBlock(CUR_BOOK.bible, false) + "\n" + generoManda(CUR_BOOK.bible) + fix + "\nNOTAS:\n" + JSON.stringify(src.slice(0, 10000));
   let raw = "", motivo = "";
   // Sistema corto y salida acotada: el prompt de estilo completo hacía esta extracción muy lenta
   const SIS_BIBLIA = "Eres un editor literario. Devuelves solo JSON válido en español, sin texto fuera del JSON.";
@@ -4554,6 +4563,12 @@ async function extractBibleNow(resetFirst, attempt = 1) {
   catch (err) { st.textContent = "No se pudo interpretar la respuesta JSON."; return; }
   const probs = orientationProblems(CUR_BOOK.bible, obj);
   if (probs.length && attempt < 2) { EXTRACT_FIX = probs.join("; "); return extractBibleNow(false, attempt + 1); }
+  if (probs.length) {
+    // Tras reintentar sigue sin cuadrar: no se guarda nada y se conserva la Biblia anterior
+    EXTRACT_FIX = "";
+    st.textContent = "No he guardado la Biblia: no cuadra con la orientación marcada (" + probs.join("; ") + "). Revisa el braindump o pulsa «Extraer» de nuevo.";
+    return;
+  }
   EXTRACT_FIX = "";
   if (obj.sinopsis) CUR_BOOK.bible.sinopsis = obj.sinopsis;
   if (obj.mundo) CUR_BOOK.bible.mundo = obj.mundo;
