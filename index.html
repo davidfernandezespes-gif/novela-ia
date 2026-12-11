@@ -774,7 +774,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V501</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V502</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1723,7 +1723,7 @@ const cuenta = t => String(t || "").trim().split(/\s+/).filter(Boolean).length;
 const esc = s => String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 function perfilMisLibros() { try { return JSON.parse(localStorage.getItem("nIA_studio_v5:mis_libros") || "[]") || []; } catch (e) { return []; } }
-// Dueño de un libro: el perfil que lo creó. Los libros sin dueño (todos los anteriores) son de «Ares Iriarte».
+// Dueño de un libro: el perfil que lo creó (su ID). Los libros sin dueño (todos los anteriores) son del perfil con id «Ares Iriarte» (en pantalla se ve como «Iris Alcázar»; el id no se cambia para no perder los guardados).
 function duenoDe(b) { return (b && b.perfil) || "Ares Iriarte"; }
 function makeBook(title, opts = {}) {
   const b = makeBookRaw(title, opts);
@@ -2519,7 +2519,7 @@ function guiasGuardar(g) { try { localStorage.setItem(GUIAS_KEY, JSON.stringify(
 const REFS_FILE = "_biblioteca_referencias.json";
 // Perfil distinto de Principal: su biblioteca va en su propio archivo, que empieza vacío
 function esPerfilVacio() { return !!(window.NIA_PERFIL && window.NIA_PERFIL.indexOf("np_") === 0); }   // perfiles creados con vacío (los antiguos siguen con lo compartido)
-function refsFileName() { return (window.NIA_PERFIL === "Ares Iriarte" || !window.NIA_PERFIL) ? REFS_FILE : "_biblioteca_referencias_" + window.NIA_PERFIL + ".json"; }
+function refsFileName() { return (window.NIA_PERFIL === "Ares Iriarte" || !window.NIA_PERFIL) ? REFS_FILE : "_biblioteca_referencias_" + window.NIA_PERFIL + ".json"; } // V502: el id «Ares Iriarte» se mantiene aquí a propósito (es la clave de la biblioteca); solo cambia el nombre visible.
 let REFS_TIMER = null;
 function scheduleRefsDiskSave() {
   if (!DIR_HANDLE || FILE_PENDING) return;
@@ -4768,11 +4768,11 @@ $("#btnSidePasarPerfil").onclick = () => {
   const actual = duenoDe(CUR_BOOK);
   const destinos = lista.filter(x => x && x !== actual);
   if (!destinos.length) { mostrarEnBarra("No hay otro perfil al que pasar el libro. Crea uno primero desde el selector de perfiles."); return; }
-  const r = window.prompt("¿A qué perfil pasamos «" + CUR_BOOK.titulo + "»?\n" + destinos.map((x, i) => (i + 1) + " = " + x).join("\n") + "\n\nEscribe el número:", "1");
+  const r = window.prompt("¿A qué perfil pasamos «" + CUR_BOOK.titulo + "»?\n" + destinos.map((x, i) => (i + 1) + " = " + nombrePerfilVisible(x)).join("\n") + "\n\nEscribe el número:", "1");
   if (r === null) return;
   const dest = destinos[(parseInt(r, 10) || 0) - 1];
   if (!dest) { mostrarEnBarra("Número no válido. No he movido nada."); return; }
-  if (!window.confirm("Voy a pasar «" + CUR_BOOK.titulo + "» del perfil «" + actual + "» al perfil «" + dest + "». Dejará de verse en «" + actual + "». ¿Lo hago?")) return;
+  if (!window.confirm("Voy a pasar «" + CUR_BOOK.titulo + "» del perfil «" + nombrePerfilVisible(actual) + "» al perfil «" + nombrePerfilVisible(dest) + "». Dejará de verse en «" + nombrePerfilVisible(actual) + "». ¿Lo hago?")) return;
   const movido = CUR_BOOK;
   movido.perfil = dest;
   saveStore();
@@ -6456,12 +6456,12 @@ function nombresProtegidosOk(antes, despues, nombres) {
   });
 }
 
-// src/backup.js — V501
+// src/backup.js — V502
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // El almacenamiento real (IndexedDB con fallback a localStorage) vive en
 // el glue de index.html, que usa estas funciones puras.
-const BACKUP_VERSION = "V501";
+const BACKUP_VERSION = "V502";
 const BACKUP_MAX = 10; // se conservan al menos las últimas 10
 
 function snapshotId(fechaIso) {
@@ -6541,7 +6541,7 @@ function fechaLegible(iso) {
   catch (e) { return String(iso || ""); }
 }
 
-// src/storage.js — V500
+// src/storage.js — V502
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -6573,6 +6573,14 @@ function trySaveWithFallback(saveFn, saveLightFn) {
     try { saveLightFn(); return { ok: true, ligero: true }; }
     catch (e2) { return { ok: false, ligero: false, error: e2 }; }
   }
+}
+
+// V502: el perfil "Ares Iriarte" pasa a llamarse "Iris Alcázar" en pantalla.
+// El ID interno "Ares Iriarte" NO se cambia: es la clave de guardado
+// (nIA_studio_v5@Ares Iriarte:...) y el dueño de los libros viejos;
+// cambiarlo dejaría huérfanos los libros y las copias.
+function nombrePerfilVisible(nombre) {
+  return nombre === "Ares Iriarte" ? "Iris Alcázar" : nombre;
 }
 
 // src/glue.js — V500 (solo navegador, lo inyecta build.mjs en index.html)
@@ -12287,6 +12295,8 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
   function perfiles() {
     var l = []; try { l = JSON.parse(localStorage.getItem("nIA_perfiles") || "[]") || []; } catch (e) {}
     l = l.map(function (x) { return typeof x === "string" ? { id: x, nombre: x } : x; });
+    // V502: el perfil con id «Ares Iriarte» se ve como «Iris Alcázar» (el id no cambia: es la clave de guardado).
+    l.forEach(function (p) { if (p && p.nombre) p.nombre = nombrePerfilVisible(p.nombre); });
     if (!l.some(function (x) { return x.id === "Principal"; })) l.unshift({ id: "Principal", nombre: "Principal" });
     return l;
   }
@@ -12298,6 +12308,25 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
         writeFileIn("_perfiles.json", JSON.stringify({ version: 1, perfiles: l }, null, 2)).catch(function () {});
     } catch (e) {}
   }
+  // V502: migración del nombre del perfil. Lee la lista guardada tal cual
+  // (sin pasar por perfiles(), que ya normaliza al leer) y, si algún perfil
+  // se llama «Ares Iriarte», lo renombra a «Iris Alcázar» y lo guarda.
+  // Solo cambia el nombre visible; el id «Ares Iriarte» se mantiene, así
+  // no se pierden los libros, las colas ni las copias de ese perfil.
+  // Se ejecuta una sola vez por navegador (marca nIA_migracion_perfil_v502).
+  (function migrarNombrePerfil() {
+    try {
+      if (localStorage.getItem("nIA_migracion_perfil_v502")) return;
+      var raw = JSON.parse(localStorage.getItem("nIA_perfiles") || "[]") || [];
+      var cambiado = false;
+      raw.forEach(function (x) {
+        if (typeof x === "string") { if (x === "Ares Iriarte") { cambiado = true; } }
+        else if (x && x.nombre === "Ares Iriarte") { x.nombre = "Iris Alcázar"; cambiado = true; }
+      });
+      if (cambiado) guardarPerfiles(raw.map(function (x) { return typeof x === "string" ? { id: x, nombre: nombrePerfilVisible(x) } : x; }));
+      localStorage.setItem("nIA_migracion_perfil_v502", "1");
+    } catch (e) {}
+  })();
   // Contraseña de perfil: se guarda solo un resumen (SHA-256 con sal), nunca la contraseña
   async function hashClave(salt, pass) {
     var buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + ":" + pass));
@@ -12331,7 +12360,7 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
     var local = perfiles(), mezcla = [], ids = {};
     if (doc && Array.isArray(doc.perfiles)) doc.perfiles.forEach(function (x) {
       var p = typeof x === "string" ? { id: x, nombre: x } : x;
-      if (p && p.id && !ids[p.id]) { ids[p.id] = true; mezcla.push({ id: p.id, nombre: p.nombre || p.id, clave: p.clave }); }
+      if (p && p.id && !ids[p.id]) { ids[p.id] = true; mezcla.push({ id: p.id, nombre: nombrePerfilVisible(p.nombre || p.id), clave: p.clave }); }
     });
     local.forEach(function (p) { if (!ids[p.id]) { ids[p.id] = true; mezcla.push(p); } });
     guardarPerfiles(mezcla);

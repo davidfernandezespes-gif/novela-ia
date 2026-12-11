@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## V502 — 2026-12-11
+
+### Renombre del perfil «Ares Iriarte» → «Iris Alcázar»
+- El perfil se ve ahora como «Iris Alcázar» en el botón 👤, en la lista de perfiles y en los avisos de «Pasar este libro a otro perfil».
+- Migración con cuidado: solo cambia el **nombre visible**. El **id interno «Ares Iriarte» no se toca**, porque es la clave de guardado (`nIA_studio_v5@Ares Iriarte:...`), el dueño de los libros viejos (`duenoDe`) y la clave de la biblioteca de referencias. Cambiar el id dejaría huérfanos los libros, las colas y las copias.
+- La migración se ejecuta una sola vez por navegador (marca `nIA_migracion_perfil_v502`) y renombra la lista guardada en local y, si la carpeta NOVELAIA está conectada, también en `_perfiles.json`. Aunque la carpeta traiga el nombre viejo al conectar, se normaliza al leer, así no vuelve a aparecer.
+- La firma de autor ya terminaba en «& Iris Alcázar», sin cambios.
+- Sin más cambios de funcionamiento respecto a V501. Tests 24/24 en verde (20 anteriores + 4 nuevos del renombre).
+
+
 ## V501 — 2026-12-11
 
 ### Renombre de la app a Iris Alcázar

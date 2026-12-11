@@ -1,4 +1,4 @@
-// src/storage.js — V500
+// src/storage.js — V502
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -30,4 +30,12 @@ export function trySaveWithFallback(saveFn, saveLightFn) {
     try { saveLightFn(); return { ok: true, ligero: true }; }
     catch (e2) { return { ok: false, ligero: false, error: e2 }; }
   }
+}
+
+// V502: el perfil "Ares Iriarte" pasa a llamarse "Iris Alcázar" en pantalla.
+// El ID interno "Ares Iriarte" NO se cambia: es la clave de guardado
+// (nIA_studio_v5@Ares Iriarte:...) y el dueño de los libros viejos;
+// cambiarlo dejaría huérfanos los libros y las copias.
+export function nombrePerfilVisible(nombre) {
+  return nombre === "Ares Iriarte" ? "Iris Alcázar" : nombre;
 }
