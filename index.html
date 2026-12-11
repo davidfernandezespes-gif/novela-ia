@@ -774,7 +774,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V498</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V499</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1238,6 +1238,29 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
   </div>
   <div id="msMasterPipelineStatus" class="info-box" style="display:none;margin-top:10px;font-size:0.82rem"></div>
 </div>
+<div class="card" id="niaScoreCard" style="margin-bottom:12px;padding:14px 18px">
+  <div class="row" style="justify-content:space-between;align-items:center;gap:10px">
+    <div>
+      <strong style="font-size:0.96rem">Humanizador · puntuación estilo Turnitin</strong>
+      <div style="font-size:0.78rem;color:var(--muted)">Estimación heurística, no un detector real: solo puntúan las frases en prosa de 10 o más palabras. La regularidad del ritmo se mide sobre todas las frases, también el diálogo corto.</div>
+    </div>
+    <div class="row" style="gap:8px">
+      <button type="button" class="btn sm" id="btnPuntuarIA">📊 Puntuar texto</button>
+      <button type="button" class="btn primary sm" id="btnHumanizarLocal" title="Repite en local hasta dejar los marcadores a 0 y la puntuación en el suelo del 2%. No toca hechos ni nombres.">✍ Humanizar en local (hasta 2%)</button>
+    </div>
+  </div>
+  <div id="niaScorePanel" style="margin-top:10px;font-size:0.85rem">
+    <div id="niaScoreEmpty" style="color:var(--muted)">Pulsa «Puntuar texto» para ver la puntuación del libro actual, o «Humanizar en local» para limpiarlo en una sola pasada.</div>
+    <div id="niaScoreContent" style="display:none">
+      <div>Antes: <b id="niaScoreBefore">—</b> IA · <span id="niaScoreBeforeHum">—</span> humano &nbsp;→&nbsp; Después: <b id="niaScoreAfter">—</b> IA · <span id="niaScoreAfterHum">—</span> humano</div>
+      <div id="niaQualified" style="color:var(--muted);margin-top:2px"></div>
+      <div id="niaAsterisk" style="display:none;margin-top:4px">* Puntuación baja (entre 1% y 20%): en ese rango los falsos positivos son más frecuentes y la puntuación es menos fiable. Un «IA 12%*» léelo como «apenas hay señales» y fíate más del desglose por frases que del número.</div>
+      <div id="niaSentenceBar" title="Un segmento por frase del libro, en orden. Cuanto más intenso, más marcadores en esa frase. Pulsa un segmento para ir a su frase." style="display:flex;gap:1px;height:14px;margin-top:8px;cursor:pointer"></div>
+      <div id="niaSentenceInfo" style="color:var(--muted);margin-top:4px"></div>
+    </div>
+    <div id="niaHumanizeLog" style="margin-top:8px"></div>
+  </div>
+</div>
 <div class="card" style="padding:0;overflow:hidden">
           <div class="top-tabs" id="msSubTabs" style="display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line);background:var(--surface-2);gap:0">
             <button type="button" data-msub="continuidad" class="active" style="border-radius:0;padding:11px 8px">Continuidad</button>
@@ -1381,6 +1404,19 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 
       <section id="tab-manual" class="page-tab">
         <div style="max-width:820px;margin:0 auto;padding:12px 6px;line-height:1.6">
+
+<div class="card" id="niaBackupCard" style="margin-bottom:12px;padding:14px 18px">
+  <strong style="font-size:0.96rem">💾 Copias de seguridad</strong>
+  <div style="font-size:0.82rem;color:var(--muted)">Copia automática y versionada antes de borrar, rehacer, vaciar o regenerar. Se guardan las últimas 10; cada copia lleva fecha, versión y crc32 para detectar si está corrupta.</div>
+  <div class="row" style="gap:8px;margin-top:8px">
+    <button type="button" class="btn sm" id="btnNiaBackupNow">💾 Hacer copia ahora</button>
+    <button type="button" class="btn sm" id="btnNiaExportAll">⬇ Exportar todo (.json)</button>
+    <button type="button" class="btn sm" id="btnNiaImportBackup">⬆ Importar / restaurar (.json)</button>
+    <input type="file" id="inpNiaImportBackup" accept=".json" style="display:none">
+  </div>
+  <div id="niaBackupStatus" style="font-size:0.82rem;margin-top:6px;color:var(--muted)"></div>
+  <div id="niaBackupList" style="font-size:0.82rem;margin-top:6px"></div>
+</div>
           <h2>Manual de uso de Iris Alcázar</h2>
           <p>Sigue estos pasos en orden. Cada pestaña de arriba hace una parte del libro.</p>
 
@@ -2841,6 +2877,7 @@ function borrarLibroActual() {
   const titulo = b.titulo || "libro";
   if (!window.confirm("¿Borrar «" + titulo + "» con todo lo que tiene (Biblia, capítulos, manuscrito y publicación)?\n\nNo se puede deshacer desde la app.")) return;
   if (!window.confirm("Última confirmación: se borra «" + titulo + "» de la app. ¿Seguro?")) return;
+  niaCrearCopia("Antes de borrar el libro «" + titulo + "»");
   // Cancela lo que esté en marcha de ese libro y quita sus trabajos de la cola
   if (JOB_RUNNING && JOB_RUNNING.bookId === b.id) { try { cancelAllActiveOperations(); } catch (e) {} }
   for (let i = JOB_QUEUE.length - 1; i >= 0; i--) { if (JOB_QUEUE[i].bookId === b.id) { const [j] = JOB_QUEUE.splice(i, 1); try { j.resolve(); } catch (e) {} } }
@@ -2877,6 +2914,7 @@ async function borrarArchivoDeLibro(id) {
 function borrarLibroSidebar(b) {
   const titulo = b.titulo || "libro";
   if (!window.confirm("¿Estás seguro que quieres eliminar «" + titulo + "»?\n\nSe borran la Biblia, los capítulos, el manuscrito y lo que tenga en cola. No se puede deshacer.")) return;
+  niaCrearCopia("Antes de borrar el libro «" + titulo + "»");
   if (JOB_RUNNING && JOB_RUNNING.bookId === b.id) { try { cancelAllActiveOperations(); } catch (e) {} }
   for (let i = JOB_QUEUE.length - 1; i >= 0; i--) { if (JOB_QUEUE[i].bookId === b.id) { const [j] = JOB_QUEUE.splice(i, 1); try { j.resolve(); } catch (e) {} } }
   const eraActual = CUR_BOOK && CUR_BOOK.id === b.id;
@@ -4997,7 +5035,7 @@ async function extractBibleNow(resetFirst, attempt = 1) {
   return true;
 }
 $("#btnExtractBibleFull").onclick = () => extractBibleNow(false);
-$("#btnRegenBibleZero").onclick = () => extractBibleNow(true);
+$("#btnRegenBibleZero").onclick = () => { if (!window.confirm("¿Regenerar la Biblia desde cero? Se borran sinopsis, mundo, personajes y canon. Se hará una copia de seguridad antes.")) return; niaCrearCopia("Antes de regenerar Biblia desde cero"); extractBibleNow(true); };
 $("#btnClearBibleGen").onclick = () => {
   const st = $("#bibleActionStatus");
   if (!confirm("¿Borrar la sinopsis, el mundo, los personajes y el canon generados? Tu braindump se mantiene.")) return;
@@ -5095,11 +5133,11 @@ document.querySelectorAll("#msSubTabs button").forEach(b => b.onclick = () => sw
 $("#msChapterSel").onchange = () => { if (CUR_BOOK) CUR_BOOK._activeCapIdx = Math.max(0, (+$("#msChapterSel").value || 1) - 1); renderMsPage(); };
 $("#btnMsAddCap").onclick = () => { CUR_BOOK.capitulos.push({ titulo: "", texto: "", resumen: "", resumenLen: -1 }); saveStore(); $("#msChapterSel").value = String(CUR_BOOK.capitulos.length); renderMsPage(); };
 $("#btnMsUndo").onclick = () => { const prev = MS_UNDO_STACK.pop(); if (!prev) return; CUR_BOOK.capitulos[prev.idx] = prev.cap; saveStore(); $("#msChapterSel").value = String(prev.idx + 1); renderMsPage(); };
-$("#btnMsDelCap").onclick = () => { const idx = (+$("#msChapterSel").value || 1) - 1; if (CUR_BOOK.capitulos.length === 1) CUR_BOOK.capitulos[0] = { titulo: "", texto: "", resumen: "", resumenLen: -1 }; else CUR_BOOK.capitulos.splice(idx, 1); saveStore(); renderMsPage(); };
-$("#btnMsClearAll").onclick = () => { CUR_BOOK.capitulos = [{ titulo: "", texto: "", resumen: "", resumenLen: -1 }]; CUR_BOOK.canon = ""; saveStore(); renderMsPage(); };
+$("#btnMsDelCap").onclick = () => { const idx = (+$("#msChapterSel").value || 1) - 1; if (!window.confirm("¿Borrar el capítulo " + (idx + 1) + " (" + ((CUR_BOOK.capitulos[idx] && CUR_BOOK.capitulos[idx].titulo) || "sin título") + ")? Se hará una copia de seguridad antes.")) return; niaCrearCopia("Antes de borrar capítulo " + (idx + 1)); if (CUR_BOOK.capitulos.length === 1) CUR_BOOK.capitulos[0] = { titulo: "", texto: "", resumen: "", resumenLen: -1 }; else CUR_BOOK.capitulos.splice(idx, 1); saveStore(); renderMsPage(); };
+$("#btnMsClearAll").onclick = () => { if (!window.confirm("¿Vaciar TODOS los capítulos y el canon? Se hará una copia de seguridad antes y podrás restaurarla.")) return; niaCrearCopia("Antes de vaciar capítulos"); CUR_BOOK.capitulos = [{ titulo: "", texto: "", resumen: "", resumenLen: -1 }]; CUR_BOOK.canon = ""; saveStore(); renderMsPage(); };
 $("#msOpenEndChk").onchange = e => { CUR_BOOK.cierreAbierto = e.target.checked; saveStore(); };
 $("#msTitleInp").oninput = e => { const idx = (+$("#msChapterSel").value || 1) - 1; if (CUR_BOOK.capitulos[idx]) CUR_BOOK.capitulos[idx].titulo = e.target.value; saveStore(); };
-$("#msTextArea").oninput = e => { const idx = (+$("#msChapterSel").value || 1) - 1; if (CUR_BOOK.capitulos[idx]) { CUR_BOOK.capitulos[idx].texto = e.target.value; CUR_BOOK.capitulos[idx].resumenLen = -1; } saveStore(); };
+$("#msTextArea").oninput = e => { const idx = (+$("#msChapterSel").value || 1) - 1; if (CUR_BOOK.capitulos[idx]) { CUR_BOOK.capitulos[idx].texto = e.target.value; CUR_BOOK.capitulos[idx].resumenLen = -1; } niaGuardarDebounced(); };
 // Buscador dentro del capítulo: salta de una aparición a otra y las selecciona para cambiarlas a mano
 let MS_BUSCAR_POS = 0;
 function msBuscarCap(dir) {
@@ -5891,6 +5929,772 @@ async function lector0Rapido() {
 // Cada cambio pasa filtros: no puede meter nombres propios nuevos, ni alargar o acortar el fragmento de forma brusca.
 const TICS_IA = ["Además", "En conclusión", "En resumen", "Por otro lado", "Cabe mencionar", "Es importante destacar", "No solo", "sino también", "En definitiva", "Sin lugar a dudas"];
 function nombresPropios(t) { return new Set((String(t).match(/\b[A-ZÁÉÍÓÚÑ][a-záéíóúñü]+/g) || []).map(x => x.toLowerCase())); }
+// src/humanizador.js — V499
+// Reglas puras (sin DOM) del Humanizador de David, adaptadas a Iris Alcázar.
+// Sin dependencias. Funciona en Node (ESM) y, tras el build, dentro del
+// index.html de un solo archivo (el build quita los `export`).
+// Criterio de puntuación: heurística estilo Turnitin — SOLO puntúan las
+// frases en prosa de >=10 palabras (texto calificado). La regularidad de la
+// longitud se mide sobre TODAS las frases (también el diálogo corto).
+// Suelo de puntuación: 2% — nunca se promete 0% ni 1%.
+
+const menteMap = {
+            "ligeramente": ["un poco", "apenas", "un pelín"],
+            "probablemente": ["a lo mejor", "casi seguro", "igual"],
+            "perfectamente": ["bien", "a la perfección", "sin fallos"],
+            "lentamente": ["despacio", "con calma", "sin prisa"],
+            "rápidamente": ["deprisa", "a toda prisa", "en un pispás"],
+            "realmente": ["de verdad", "en serio"],
+            "repentinamente": ["de repente", "de pronto"],
+            "silenciosamente": ["en silencio", "sin hacer ruido"],
+            "cuidadosamente": ["con cuidado", "con tiento"],
+            "inmediatamente": ["enseguida", "al momento", "al instante"],
+            "especialmente": ["sobre todo", "en especial"],
+            "velozmente": ["deprisa", "a toda prisa"],
+            "seguramente": ["a lo mejor", "casi seguro", "sin duda"],
+            "normalmente": ["por lo común", "en general"],
+            "totalmente": ["del todo", "por completo"],
+            "completamente": ["por completo", "del todo"],
+            "exactamente": ["justo", "tal cual"],
+            "solamente": ["solo", "nada más"],
+            "únicamente": ["solo", "nada más"],
+            "actualmente": ["ahora", "hoy en día"],
+            "generalmente": ["por lo general", "en general"],
+            "naturalmente": ["claro", "por supuesto"],
+            "frecuentemente": ["a menudo", "muchas veces"],
+            "recientemente": ["hace poco"],
+            "posiblemente": ["a lo mejor", "quizá", "igual"],
+            "ciertamente": ["desde luego", "sin duda"],
+            "verdaderamente": ["de verdad", "en serio"],
+            "personalmente": ["por mi parte", "en persona"],
+            "directamente": ["sin rodeos", "directo"],
+            "suavemente": ["con suavidad"],
+            "tranquilamente": ["con calma"],
+            "efectivamente": ["en efecto", "de hecho"],
+            "literalmente": ["tal cual", "al pie de la letra"],
+            "tristemente": ["con tristeza"],
+            "alegremente": ["con alegría"],
+            "dulcemente": ["con dulzura"],
+            "atentamente": ["con atención"],
+            "fijamente": ["de hito en hito"],
+            "nerviosamente": ["con nervios"],
+            "ansiosamente": ["con ansia"],
+            "furiosamente": ["con furia"],
+            "orgullosamente": ["con orgullo"],
+            "tímidamente": ["con timidez"],
+            "valientemente": ["con valor"],
+            "pacientemente": ["con paciencia"],
+            "impacientemente": ["sin paciencia"],
+            "educadamente": ["con educación"],
+            "bruscamente": ["de golpe"],
+            "débilmente": ["sin fuerza"],
+            "fuertemente": ["con fuerza"],
+            "profundamente": ["a fondo"],
+            "sinceramente": ["de verdad", "con franqueza"],
+            "francamente": ["con franqueza"],
+            "claramente": ["a las claras", "claro"],
+            "obviamente": ["claro", "por supuesto"],
+            "evidentemente": ["claro", "a la vista está"],
+            "afortunadamente": ["por suerte"],
+            "desgraciadamente": ["por desgracia"],
+            "lamentablemente": ["por desgracia"],
+            "básicamente": ["en el fondo"],
+            "prácticamente": ["casi"],
+            "seriamente": ["en serio"],
+            "levemente": ["un poco"],
+            "brevemente": ["en pocas palabras"],
+            "constantemente": ["sin parar"],
+            "repetidamente": ["una y otra vez"],
+            "súbitamente": ["de repente", "de pronto"],
+            "inesperadamente": ["sin avisar", "de improviso"],
+            "ruidosamente": ["haciendo ruido"],
+            "vergonzosamente": ["con vergüenza"],
+            "penosamente": ["con pena"],
+            "dolorosamente": ["con dolor"],
+            "fácilmente": ["sin esfuerzo"],
+            "difícilmente": ["casi no", "a duras penas"],
+            "pausadamente": ["sin prisa", "con pausas"],
+            "precipitadamente": ["a la carrera"],
+            "urgentemente": ["de urgencia"],
+            "amablemente": ["con amabilidad"],
+            "gravemente": ["de gravedad"],
+            "eternamente": ["para siempre"]
+          };;
+
+const PROTECTED_JOKES = ["santo grial", "trofeo de guerra"];
+const MENTE_NO_ADVERBIO = new Set(["vehemente", "clemente", "demente", "inclemente"]);
+
+function countWords(text) {
+  const m = String(text || "").trim().match(/\S+/g);
+  return m ? m.length : 0;
+}
+function countRe(text, re) {
+  const m = String(text || "").match(re);
+  return m ? m.length : 0;
+}
+function upperFirst(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+function capLike(original, replacement) {
+  if (!replacement) return replacement;
+  if (original && original[0] === original[0].toUpperCase()) return upperFirst(replacement);
+  return replacement;
+}
+// Rotación determinista (sin Math.random): en cada pasada se usa el
+// siguiente sinónimo de la lista, así el resultado es reproducible.
+function pickRotating(pool, passIndex, keyIndex) {
+  if (!pool || !pool.length) return "";
+  return pool[(passIndex + keyIndex) % pool.length];
+}
+
+function markerBreakdown(text) {
+  const t = String(text || "");
+  return {
+    parecia: countRe(t, /\bparecí\w+/gi),
+    comoSi: countRe(t, /\bcomo si\b/gi),
+    comoUn: countRe(t, /\bcomo\s+(?:un|una|unos|unas)\b/gi),
+    finalmente: countRe(t, /\bfinalmente\b/gi),
+    mente: countRe(t, /\b\w+mente\b/gi),
+    sintioQue: countRe(t, /\bsintió que\b/gi),
+    enEseMomento: countRe(t, /\ben ese momento\b/gi),
+    dialogo: countDialogueTails(t),
+  };
+}
+function countDialogueTails(text) {
+  return countRe(text, /(?:dijo|preguntó|respondió|contestó|exclamó|murmuró|susurró|gritó|añadió|repuso|comentó|intervino|prosiguió|continuó)\s+[^,.\n—]{1,42}?,\s+con\s+(?:una|la)\s+(?:voz|sonrisa|expresión)\b/gi);
+}
+function totalMarkers(text) {
+  const b = markerBreakdown(text);
+  return b.parecia + b.comoSi + b.comoUn + b.finalmente + b.mente + b.sintioQue + b.enEseMomento + b.dialogo;
+}
+function isListLine(line) {
+  const t = String(line || "").trim();
+  if (!t) return false;
+  if (t.indexOf("|") >= 0) return true;
+  return /^([-*•·▪◦]\s+|\d{1,3}[.)]\s+)/.test(t);
+}
+function makeSentence(text, isList) {
+  const words = countWords(text);
+  return { text, words, isList: !!isList, qualified: !isList && words >= 10, markers: sentenceMarkers(text) };
+}
+function sentenceMarkers(text) {
+  const b = markerBreakdown(text);
+  return b.parecia + b.comoSi + b.comoUn + b.finalmente + b.mente + b.sintioQue + b.enEseMomento + b.dialogo;
+}
+function splitSentences(text) {
+  const out = [];
+  if (!text || !String(text).trim()) return out;
+  String(text).split(/\n+/).forEach((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    if (isListLine(trimmed)) { out.push(makeSentence(trimmed, true)); return; }
+    const parts = trimmed.match(/[^.!?…]+[.!?…]+["»”'']?\s*|[^.!?…]+$/g) || [trimmed];
+    parts.forEach((part) => { const t = part.trim(); if (t) out.push(makeSentence(t, false)); });
+  });
+  return out;
+}
+function qualifiedInfo(text) {
+  const sents = splitSentences(text || "");
+  const qualified = sents.filter((s) => s.qualified);
+  return {
+    sentences: sents,
+    qualifiedSentences: qualified,
+    totalSentences: sents.length,
+    qualifiedCount: qualified.length,
+    totalWords: countWords(text || ""),
+    qualifiedWords: qualified.reduce((a, s) => a + s.words, 0),
+    qualifiedText: qualified.map((s) => s.text).join(" "),
+  };
+}
+function qualifiedLabel(info) {
+  return "Texto calificado: " + info.qualifiedWords + " palabras de " + info.totalWords +
+    " totales · " + info.qualifiedCount + (info.qualifiedCount === 1 ? " frase" : " frases") +
+    " de " + info.totalSentences;
+}
+function sentenceRegularity(wordCounts) {
+  const sents = (wordCounts || []).filter((n) => n >= 2);
+  if (sents.length < 3) return 0;
+  const mean = sents.reduce((a, b) => a + b, 0) / sents.length;
+  if (!mean) return 0;
+  const varSum = sents.reduce((a, n) => a + (n - mean) * (n - mean), 0) / sents.length;
+  const cv = Math.sqrt(varSum) / mean;
+  return Math.max(0, Math.min(1, (0.9 - cv) / 0.9));
+}
+// Desglose por frase para la barra estilo Turnitin.
+function sentenceScores(text) {
+  return splitSentences(text || "").map((s) => ({
+    text: s.text, words: s.words, qualified: s.qualified, markers: s.markers,
+    density: s.words ? s.markers / s.words : 0,
+  }));
+}
+
+function computeIaScore(text) {
+  const info = qualifiedInfo(text || "");
+  if (!info.qualifiedCount || !info.qualifiedWords) {
+    return { ia: null, humano: null, scorable: false, info };
+  }
+  const qtext = info.qualifiedText;
+  const words = info.qualifiedWords;
+  const per = 1000 / words;
+  const b = markerBreakdown(qtext);
+  const norm = (density, cap) => Math.max(0, Math.min(1, density / cap));
+  const parts = [
+    norm(b.parecia * per, 12), norm(b.comoSi * per, 15), norm(b.comoUn * per, 15),
+    norm(b.finalmente * per, 8), norm(b.mente * per, 28), norm(b.sintioQue * per, 8),
+    norm(b.enEseMomento * per, 8), norm(b.dialogo * per, 10),
+  ];
+  const markerScore = parts.reduce((a, x) => a + x, 0) / parts.length;
+  // Regularidad sobre TODAS las frases, no solo las calificadas.
+  const reg = sentenceRegularity(info.sentences.map((s) => s.words));
+  let ia = Math.round((markerScore * 0.85 + reg * 0.15) * 100);
+  if (totalMarkers(text) === 0) {
+    ia = 2; // sin marcadores: suelo
+  } else {
+    const densityQ = totalMarkers(qtext) * per;
+    if (densityQ <= 2) ia = Math.min(ia, Math.max(2, Math.round(reg * 12)));
+  }
+  ia = Math.max(2, Math.min(97, ia));
+  return { ia, humano: 100 - ia, scorable: true, info, regularity: reg, breakdown: b };
+}
+function iaHasAsterisk(ia) { return typeof ia === "number" && ia >= 1 && ia <= 20; }
+function formatIa(ia) {
+  if (typeof ia !== "number") return "—";
+  return ia + "%" + (iaHasAsterisk(ia) ? "*" : "");
+}
+
+// ---- Humanización (una pasada) ----
+function isProtected(text, idx) {
+  const low = String(text || "").toLowerCase();
+  return PROTECTED_JOKES.some((j) => low.slice(Math.max(0, idx - 60), idx + 80).includes(j));
+}
+
+function humanizePass(source, passIndex = 0, opts = {}) {
+  const strong = passIndex >= 3; // pase fuerte: ataca los residuales
+  let t = String(source || "");
+  const changes = {};
+  const bump = (k, n = 1) => { changes[k] = (changes[k] || 0) + n; };
+  const rot = (key, pool) => pickRotating(pool, passIndex, key.length);
+
+  // 1. "En ese momento" al abrir frase -> se borra.
+  t = t.replace(/(^|[.!?…]\s+|\n\s*)En ese momento,\s+([a-záéíóúñü])/g, (m, pre, l) => { bump("enEseMomento"); return pre + l.toUpperCase(); });
+  t = t.replace(/(^|[.!?…]\s+|\n\s*)En ese momento\s+([a-záéíóúñü])/g, (m, pre, l) => { bump("enEseMomento"); return pre + l.toUpperCase(); });
+  if (passIndex >= 1) {
+    t = t.replace(/,\s+en ese momento\s*,/gi, () => { bump("enEseMomento"); return ","; });
+    t = t.replace(/\s+en ese momento(?=[,.;:…]|\s*$)/gim, () => { bump("enEseMomento"); return ""; });
+  }
+  if (strong) t = t.replace(/\ben ese momento\b/gi, () => { bump("enEseMomento"); return ""; });
+
+  // 2. "X sintió que ..." -> afirmación directa.
+  t = t.replace(/([A-ZÁÉÍÓÚÑ][a-záéíóúñü]*\s+)?[Ss]intió que\s+/g, (m) => { bump("sintioQue"); return ""; });
+
+  // 3. "parecía ..." -> afirmar. Incluye "parecía eterno" (adjetivo suelto).
+  const pareciaPairs = [
+    [/\bparecía haber\b/gi, ["había"]],
+    [/\bparecía estar\b/gi, ["estaba", "resultaba estar", "se diría que estaba"]],
+    [/\bparecía ser\b/gi, ["era", "resultaba", "se diría que era"]],
+    [/\bparecía una\b/gi, ["era una", "resultaba una"]],
+    [/\bparecía un\b/gi, ["era un", "resultaba un"]],
+    [/\bparecía unos\b/gi, ["eran unos"]],
+    [/\bparecía unas\b/gi, ["eran unas"]],
+    [/\bparecían ser\b/gi, ["eran", "resultaban"]],
+    [/\bparecía que\b/gi, ["", "se diría que"]],
+    [/\bpareciera que\b/gi, ["se diría que"]],
+    [/\bpareciese que\b/gi, ["se diría que"]],
+  ];
+  pareciaPairs.forEach(([re, pool], i) => {
+    t = t.replace(re, (m) => { bump("parecia"); return capLike(m, rot("parecia" + i, pool)); });
+  });
+  // parecía + infinitivo -> imperfecto afirmado (parecía pesar -> pesaba).
+  t = t.replace(/\bparecía\s+([a-záéíóúñü]+?(?:ar|er|ir))\b/gi, (m, inf) => {
+    bump("parecia");
+    const stem = inf.slice(0, -2);
+    const end = inf.slice(-2);
+    const imp = end === "ar" ? stem + "aba" : stem + "ía";
+    return capLike(m, imp);
+  });
+  // parecía + adjetivo/nombre suelto ("el silencio parecía eterno" -> "era eterno").
+  t = t.replace(/\bparecía\b(?!\s+(?:haber|estar|ser|una?|unos|unas|que)\b)(?!\s+[a-záéíóúñü]+?(?:ar|er|ir)\b)/gi,
+    (m) => { bump("parecia"); return capLike(m, rot("pareciaSuelto", ["era", "resultaba", "se diría que era"])); });
+  t = t.replace(/\bparecían\b(?!\s+(?:haber|estar|ser|unos|unas|que)\b)(?!\s+[a-záéíóúñü]+?(?:ar|er|ir)\b)/gi,
+    (m) => { bump("parecia"); return capLike(m, rot("parecianSuelto", ["eran", "resultaban"])); });
+
+  // 4. "finalmente" -> rotación / borrado.
+  t = t.replace(/(^|[.!?…]\s+|\n\s*)Finalmente,\s+([a-záéíóúñü])/g, (m, pre, l) => {
+    bump("finalmente"); const r = rot("finalmenteIni", ["Al final, ", "Por último, ", "Para terminar, ", ""]);
+    return pre + (r ? r + l.toUpperCase() : l.toUpperCase());
+  });
+  t = t.replace(/\bfinalmente\b/gi, (m) => { bump("finalmente"); return capLike(m, rot("finalmente", ["al final", "por último", "para terminar", ""])); });
+
+  // 5. Adverbios en -mente (diccionario del Humanizador, con rotación).
+  Object.keys(menteMap).forEach((word, i) => {
+    const re = new RegExp("\\b" + word + "\\b", "gi");
+    t = t.replace(re, (m) => { bump("mente"); return capLike(m, rot("mente" + i, menteMap[word])); });
+  });
+  t = t.replace(/\bsimplemente\b/gi, (m) => { bump("mente"); const r = rot("simplemente", ["", "sin más", "sin más vueltas"]); return r ? capLike(m, r) : ""; });
+  if (passIndex >= 2 || strong) {
+    // Residuales sin sinónimo llano: se borran (salvo adjetivos en -mente).
+    t = t.replace(/\b([a-záéíóúñü]{4,}mente)\b/gi, (m, w) => {
+      const low = (w || "").toLowerCase();
+      if (!low || menteMap[low] || low === "simplemente" || MENTE_NO_ADVERBIO.has(low)) return m;
+      bump("mente"); return "";
+    });
+  }
+
+  // 6. Etiquetas de diálogo con cola ("—dijo X, con una voz que..." -> "—dijo X").
+  t = t.replace(/((?:dijo|preguntó|respondió|contestó|exclamó|murmuró|susurró|gritó|añadió|repuso|comentó|intervino|prosiguió|continuó)\s+[^,.\n—]{1,42}?),\s+con\s+(?:una|la)\s+voz\b[^.\n—]*?(?=\.|—|\n|$)/gi, (m, head) => { bump("dialogo"); return head; });
+  t = t.replace(/((?:dijo|preguntó|respondió|contestó|exclamó|murmuró|susurró|gritó|añadió|repuso|comentó|intervino|prosiguió|continuó)\s+[^,.\n—]{1,42}?),\s+con\s+una\s+(?:sonrisa|expresión)\b[^.\n—]*?(?=\.|—|\n|$)/gi, (m, head) => { bump("dialogo"); return head; });
+
+  // 7. Símiles "como si fuera/estuviera" -> acortar.
+  const similePairs = [
+    [/\bcomo si fuera una\b/gi, ["como una", "igual que una"]],
+    [/\bcomo si fuera un\b/gi, ["como un", "igual que un"]],
+    [/\bcomo si fuese una\b/gi, ["como una", "igual que una"]],
+    [/\bcomo si fuese un\b/gi, ["como un", "igual que un"]],
+    [/\bcomo si estuviera\b/gi, ["como", "igual que"]],
+    [/\bcomo si estuviese\b/gi, ["como", "igual que"]],
+    [/\bcomo si estuvieran\b/gi, ["como", "igual que"]],
+  ];
+  similePairs.forEach(([re, pool], i) => {
+    t = t.replace(re, (m) => { bump("similes"); return capLike(m, rot("simil" + i, pool)); });
+  });
+  // 8. Símiles "como un/una" de relleno entre comas -> se quitan (no si son
+  // predicado: "era como un..." se queda, salvo pase fuerte).
+  t = t.replace(/, como (?:un|una|unos|unas)\b[^,;.!?…\n]{1,55},\s+/gi, (m, off) => {
+    if (typeof off === "number" && isProtected(t, off)) return m;
+    bump("similes"); return ", ";
+  });
+  t = t.replace(/, como (?:un|una|unos|unas)\b[^.,!?…\n]{1,60}(?=[.!?…])/gi, (m, off) => {
+    if (typeof off === "number" && isProtected(t, off)) return m;
+    bump("similes"); return "";
+  });
+
+  // 9. "se quedó ..." -> variar.
+  t = t.replace(/\bse quedó allí\b/gi, (m) => { bump("seQuedo"); return capLike(m, rot("quedoAlli", ["se plantó allí", "no se movió de allí", "se paralizó allí"])); });
+  t = t.replace(/\bse quedó inmóvil\b/gi, (m) => { bump("seQuedo"); return capLike(m, rot("quedoInmovil", ["se paralizó", "no se movió", "se plantó"])); });
+  t = t.replace(/\bse quedó helad[oa]\b/gi, (m) => { bump("seQuedo"); return capLike(m, "se heló"); });
+  t = t.replace(/\bse quedó callad[oa]\b/gi, (m) => { bump("seQuedo"); return capLike(m, "calló"); });
+  t = t.replace(/\bse quedó mirando\b/gi, (m) => { bump("seQuedo"); return capLike(m, "siguió mirando"); });
+  t = t.replace(/\bse quedó\b(?!\s+(?:allí|inmóvil|helad|callad|mirando))/gi, (m) => { bump("seQuedo"); return capLike(m, rot("quedo", ["se plantó", "no se movió", "se paralizó"])); });
+  t = t.replace(/\bestaba a punto de\b/gi, (m) => { bump("aPuntoDe"); return capLike(m, rot("punto", ["iba a", "estaba por"])); });
+
+  // 10. Pase fuerte: residuales que las reglas suaves dejan.
+  if (strong) {
+    // "como si ..." restante -> "igual que si ..." (mismo sentido, sin marcador).
+    t = t.replace(/\bcomo si\b/gi, (m) => { bump("comoSi"); return capLike(m, "igual que si"); });
+    // "como un/una" restante (no predicado) -> "igual que un/una".
+    t = t.replace(/\bcomo\s+(un|una|unos|unas)\b/gi, (m, art, off) => {
+      const before = t.slice(Math.max(0, off - 45), off);
+      if (/\b(era|es|son|fue|eran|fueron)\s*$/i.test(before)) return m;
+      if (isProtected(t, off)) return m;
+      bump("comoUn"); return "igual que " + art;
+    });
+  }
+
+  // 11. Ritmo: partir frases muy largas (>=34 palabras) por conector.
+  if (passIndex >= 1) t = varyRhythm(t);
+
+  // Limpieza final de espacios y puntuación huérfana.
+  t = t.replace(/[ \t]{2,}/g, " ");
+  t = t.replace(/\s+([,.;:!?…])/g, "$1");
+  t = t.replace(/,\s*,/g, ",");
+  t = t.replace(/[,;]\s*([.!?…])/g, "$1");
+  t = t.replace(/(^|[.!?…]\s+),\s+/g, "$1");
+  t = t.replace(/([.!?])\s*\./g, "$1");
+  t = t.replace(/\b(había|era|estaba)\s+\1\b/gi, "$1");
+  t = t.replace(/([.!?…]\s+)([a-záéíóúñü])/g, (m, pre, l) => pre + l.toUpperCase());
+  t = t.replace(/^\s*([a-záéíóúñü])/, (m, l) => upperFirst(l));
+  t = t.split("\n").map((line) => line.replace(/\s+$/g, "")).join("\n");
+  return { text: t, changes };
+}
+
+function varyRhythm(text) {
+  const lines = String(text).split("\n");
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li];
+    const trimmed = line.trim();
+    if (!trimmed || isListLine(trimmed) || trimmed.charAt(0) === "—") continue;
+    const parts = trimmed.match(/[^.!?…]+[.!?…]+["»”'']?\s*|[^.!?…]+$/g);
+    if (!parts) continue;
+    const out = [];
+    parts.forEach((s) => {
+      const st = s.trim();
+      if (!st) return;
+      if (countWords(st) >= 34) {
+        const sp = splitLongSentence(st);
+        if (sp) { out.push(sp[0], sp[1]); return; }
+      }
+      out.push(st);
+    });
+    const lead = (line.match(/^\s*/) || [""])[0];
+    lines[li] = lead + out.join(" ");
+  }
+  return lines.join("\n");
+}
+function splitLongSentence(sentence) {
+  const words = sentence.trim().split(/\s+/);
+  if (words.length < 20) return null;
+  const re = /(;\s+)|,\s+(y|pero|aunque|porque|cuando|mientras|donde)\s+/g;
+  const target = words.length * (2 / 3);
+  let best = null, m;
+  while ((m = re.exec(sentence))) {
+    const conn = m[2] || "";
+    const beforeWords = sentence.slice(0, m.index).trim().split(/\s+/).length;
+    const afterWords = words.length - beforeWords - (conn ? 1 : 0);
+    if (beforeWords < 9 || afterWords < 9) continue;
+    const rest = sentence.slice(m.index + m[0].length).trim();
+    if (/^como\s/i.test(rest)) continue;
+    const dist = Math.abs(beforeWords - target);
+    if (!best || dist < best.dist) best = { idx: m.index, len: m[0].length, conn, dist };
+  }
+  if (!best) return null;
+  const left = sentence.slice(0, best.idx).trim();
+  const right = sentence.slice(best.idx + best.len).trim();
+  if (!left || !right) return null;
+  if (best.conn) return [left + ".", upperFirst(best.conn) + " " + right];
+  return [left + ".", upperFirst(right)];
+}
+
+// ---- Repetir hasta 0 (interno): una sola pasada del usuario deja el
+// texto en IA 2% (suelo), con hasta 10 pasadas internas. No toca hechos
+// ni nombres: las reglas solo sustituyen marcadores de estilo. ----
+function repeatUntilZero(source, opts = {}) {
+  const maxPasses = opts.maxPasses || 10;
+  const log = [];
+  let current = String(source || "");
+  const before = computeIaScore(current);
+  let lastChanges = 0;
+  for (let pass = 0; pass < maxPasses; pass++) {
+    const res = humanizePass(current, pass, opts);
+    const nChanges = Object.values(res.changes).reduce((a, b) => a + b, 0);
+    const markers = totalMarkers(res.text);
+    log.push({ pasada: pass + 1, cambios: nChanges, marcadores: markers, ia: computeIaScore(res.text).ia });
+    current = res.text;
+    lastChanges = nChanges;
+    if (markers === 0) break; // suelo 2% garantizado por computeIaScore
+    if (nChanges === 0 && pass >= 3) break; // sin cambios en pase fuerte: no insistir
+  }
+  const after = computeIaScore(current);
+  return { text: current, before, after, log, passes: log.length, markers: totalMarkers(current), changesTotal: log.reduce((a, l) => a + l.cambios, 0) };
+}
+// Guarda: si un nombre de la Biblia desaparece al humanizar, se revierte
+// ese capítulo entero (nunca se tocan nombres/personajes).
+function nombresProtegidosOk(antes, despues, nombres) {
+  return (nombres || []).every((n) => {
+    if (!n) return true;
+    const a = String(antes).includes(n);
+    return !a || String(despues).includes(n);
+  });
+}
+
+// src/backup.js — V499
+// Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
+// objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
+// El almacenamiento real (IndexedDB con fallback a localStorage) vive en
+// el glue de index.html, que usa estas funciones puras.
+const BACKUP_VERSION = "V499";
+const BACKUP_MAX = 10; // se conservan al menos las últimas 10
+
+function snapshotId(fechaIso) {
+  return "nia-" + String(fechaIso || new Date().toISOString()).replace(/[:.]/g, "-");
+}
+function makeSnapshot(reason, payload, opts = {}) {
+  const fecha = opts.fecha || new Date().toISOString();
+  const json = JSON.stringify(payload ?? null);
+  return {
+    id: snapshotId(fecha),
+    fecha,
+    version: BACKUP_VERSION,
+    motivo: String(reason || "Copia automática"),
+    libro: opts.libro || "",
+    libroId: opts.libroId || "",
+    crc32: opts.crc32 != null ? opts.crc32 : null,
+    bytes: json.length,
+    payload,
+  };
+}
+// crc32 (mismo algoritmo que ya usa la app para EPUB) sobre texto UTF-8.
+function crc32Text(str) {
+  const table = crc32Text._t || (crc32Text._t = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      t[n] = c >>> 0;
+    }
+    return t;
+  })());
+  const bytes = new TextEncoder().encode(String(str ?? ""));
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = table[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function validateSnapshot(snap) {
+  if (!snap || typeof snap !== "object") return { ok: false, error: "no es un objeto" };
+  if (!snap.id || !snap.fecha || !snap.payload) return { ok: false, error: "falta id, fecha o payload" };
+  if (snap.crc32 != null) {
+    const real = crc32Text(JSON.stringify(snap.payload));
+    if (real !== snap.crc32) return { ok: false, error: "crc32 no coincide (copia corrupta)" };
+  }
+  return { ok: true };
+}
+// Rotación: conserva las N más recientes (por fecha), descarta el resto.
+// Devuelve { keep, drop } sin mutar la lista de entrada.
+function pruneSnapshots(list, max = BACKUP_MAX) {
+  const sorted = [...(list || [])].sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")));
+  if (sorted.length <= max) return { keep: sorted, drop: [] };
+  return { keep: sorted.slice(sorted.length - max), drop: sorted.slice(0, sorted.length - max) };
+}
+// ¿Son estos datos de arranque sospechosos? (p. ej. lista vacía cuando
+// había libros, o JSON que no parsea). Si lo son y hay copia buena,
+// el arranque debe ofrecer restaurarla en vez de arrancar vacío.
+function arranqueSospechoso({ idxParseOk, librosCount, habiaLibrosAntes }) {
+  if (!idxParseOk) return { sospechoso: true, motivo: "el índice de libros no se pudo leer (JSON corrupto)" };
+  if (habiaLibrosAntes && librosCount === 0) return { sospechoso: true, motivo: "había libros guardados y ahora la lista sale vacía" };
+  return { sospechoso: false, motivo: "" };
+}
+function fechaLegible(iso) {
+  try { return new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }); }
+  catch (e) { return String(iso || ""); }
+}
+
+// src/storage.js — V499
+// Guardado con debounce y manejo de cuota (puro, sin DOM).
+// El guardado en disco NOVELAIA ya tenía debounce (800 ms en
+// scheduleDiskSave); aquí se unifica el de localStorage para no
+// re-renderizar ni escribir en cada tecla.
+function debounce(fn, ms) {
+  let timer = null;
+  return function (...args) {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn.apply(this, args), ms);
+  };
+}
+// Mensaje claro cuando el guardado falla por cuota/espacio.
+function quotaErrorMessage(error, contexto = "guardar") {
+  const msg = String((error && error.message) || error || "");
+  const esCuota = /quota|exceed|NS_ERROR_DOM_QUOTA|storage/i.test(msg) || (error && (error.name === "QuotaExceededError" || error.code === 22));
+  if (esCuota) {
+    return "Sin espacio en el navegador: no se pudo " + contexto +
+      ". Haz una copia (.json) desde «Copias de seguridad» y quita o reduce carátulas (ocupan mucho).";
+  }
+  return "No se pudo " + contexto + ": " + msg.slice(0, 140);
+}
+// Intenta guardar con una función; si falla por cuota, intenta una
+// versión ligera (sin carátula) y dice qué pasó. Devuelve { ok, ligero }.
+function trySaveWithFallback(saveFn, saveLightFn) {
+  try { saveFn(); return { ok: true, ligero: false }; }
+  catch (e) {
+    if (!/quota|exceed|NS_ERROR_DOM_QUOTA/i.test(String((e && e.message) || e))) throw e;
+    if (typeof saveLightFn !== "function") return { ok: false, ligero: false, error: e };
+    try { saveLightFn(); return { ok: true, ligero: true }; }
+    catch (e2) { return { ok: false, ligero: false, error: e2 }; }
+  }
+}
+
+// src/glue.js — V499 (solo navegador, lo inyecta build.mjs en index.html)
+// Une los módulos puros (humanizador, backup, storage) con la app:
+// botones, paneles, copias antes de borrar y verificación de arranque.
+// No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
+// renderMsPage, renderAll, pasadaEstilo, bloqueoIncompletos, idbSet/idbGet.
+
+const NIA_BACKUP_LS_KEY = "nia_backups_v499";
+const niaGuardarDebounced = debounce(function () { try { saveStore(); } catch (e) { showBannerError(quotaErrorMessage(e, "guardar")); } }, 400);
+
+// ---------- Puntuación / Humanizador (Trabajo 1) ----------
+function niaTextoLibro() {
+  if (!CUR_BOOK) return "";
+  return (CUR_BOOK.capitulos || []).map(function (c) { return c && c.texto ? c.texto : ""; }).join("\n\n");
+}
+function niaNombresProtegidos() {
+  if (!CUR_BOOK || !CUR_BOOK.bible) return [];
+  const out = [];
+  (CUR_BOOK.bible.personajes || []).forEach(function (p) { if (p && p.nombre) out.push(p.nombre); });
+  if (CUR_BOOK.titulo) out.push(CUR_BOOK.titulo);
+  return out;
+}
+function niaRenderScore(antesTxt, despuesTxt) {
+  const panel = $("#niaScorePanel"); if (!panel) return;
+  const empty = $("#niaScoreEmpty"), content = $("#niaScoreContent");
+  const antes = computeIaScore(antesTxt || "");
+  const despues = computeIaScore(despuesTxt == null ? antesTxt : despuesTxt);
+  if (!antes.scorable) {
+    if (empty) { empty.style.display = ""; empty.textContent = "No se puede puntuar este texto: no contiene texto calificado. " + qualifiedLabel(antes.info) + ". Solo puntúan las frases en prosa de 10 o más palabras."; }
+    if (content) content.style.display = "none";
+    return;
+  }
+  if (empty) empty.style.display = "none";
+  if (content) content.style.display = "";
+  const set = function (id, v) { const el = $(id); if (el) el.textContent = v; };
+  set("#niaScoreBefore", formatIa(antes.ia));
+  set("#niaScoreBeforeHum", antes.humano + "%");
+  set("#niaScoreAfter", formatIa(despues.ia));
+  set("#niaScoreAfterHum", despues.humano + "%");
+  set("#niaQualified", qualifiedLabel(despues.info) + ".");
+  const ast = $("#niaAsterisk"); if (ast) ast.style.display = (iaHasAsterisk(antes.ia) || iaHasAsterisk(despues.ia)) ? "" : "none";
+  // Barra por frases (estilo Turnitin): un segmento por frase.
+  const bar = $("#niaSentenceBar");
+  if (bar) {
+    const frases = sentenceScores(despuesTxt == null ? antesTxt : despuesTxt);
+    bar.innerHTML = "";
+    frases.forEach(function (f, i) {
+      const seg = document.createElement("span");
+      const intensidad = f.markers === 0 ? 0.08 : Math.min(1, 0.25 + f.density * 4);
+      seg.style.cssText = "flex:1;min-width:2px;height:14px;border-radius:2px;background:rgba(29,94,255," + intensidad.toFixed(2) + ");";
+      seg.title = "Frase " + (i + 1) + " (" + f.words + " palabras, " + f.markers + " marcador(es)): " + f.text.slice(0, 120);
+      seg.onclick = function () {
+        const info = $("#niaSentenceInfo"); if (info) info.textContent = "Frase " + (i + 1) + ": «" + f.text + "»";
+        try { const ta = $("#msTextArea"); if (ta && ta.value.indexOf(f.text.slice(0, 40)) >= 0) { ta.focus(); ta.setSelectionRange(ta.value.indexOf(f.text.slice(0, 40)), ta.value.indexOf(f.text.slice(0, 40)) + f.text.length); } } catch (e) {}
+      };
+      bar.appendChild(seg);
+    });
+  }
+}
+function niaHumanizarLibroLocal() {
+  if (!CUR_BOOK) return null;
+  niaCrearCopia("Antes de humanizar en local");
+  const nombres = niaNombresProtegidos();
+  const antesTxt = niaTextoLibro();
+  const log = [];
+  let totalCambios = 0, totalPasadas = 0;
+  (CUR_BOOK.capitulos || []).forEach(function (cap, i) {
+    if (!cap || !cap.texto || !cap.texto.trim()) return;
+    const res = repeatUntilZero(cap.texto);
+    // Nunca tocar nombres: si un nombre de la Biblia desaparece, se revierte el capítulo.
+    if (!nombresProtegidosOk(cap.texto, res.text, nombres)) { log.push("Cap. " + (i + 1) + ": revertido (un nombre de la Biblia habría cambiado)."); return; }
+    cap.texto = res.text; cap.resumenLen = -1;
+    totalCambios += res.changesTotal; totalPasadas += res.passes;
+    log.push("Cap. " + (i + 1) + ": " + res.changesTotal + " cambio(s) en " + res.passes + " pasada(s) interna(s) · marcadores " + totalMarkers(cap.texto) + " · IA " + formatIa(res.after.ia));
+  });
+  saveStore(); renderMsPage();
+  const despuesTxt = niaTextoLibro();
+  niaRenderScore(antesTxt, despuesTxt);
+  const logEl = $("#niaHumanizeLog");
+  if (logEl) logEl.innerHTML = "<div style=\"font-weight:700\">✓ Humanizado en local: " + totalCambios + " cambio(s) en total.</div>" + log.map(function (x) { return "<div style=\"margin-top:3px\">• " + esc(x) + "</div>"; }).join("");
+  return { antesTxt: antesTxt, despuesTxt: despuesTxt, log: log };
+}
+async function niaPasadaEstiloConHumanizador() {
+  const antesTxt = niaTextoLibro();
+  niaRenderScore(antesTxt, antesTxt);
+  await pasadaEstilo(); // pasada con IA (LM Studio), como antes
+  const res = niaHumanizarLibroLocal(); // y remate local hasta 2%
+  if (res) niaRenderScore(res.antesTxt, res.despuesTxt);
+}
+if (typeof document !== "undefined") {
+  const bPuntuar = document.getElementById("btnPuntuarIA");
+  if (bPuntuar) bPuntuar.onclick = function () { niaRenderScore(niaTextoLibro(), null); };
+  const bHum = document.getElementById("btnHumanizarLocal");
+  if (bHum) bHum.onclick = function () {
+    if (bloqueoIncompletos("Humanizar en local")) return;
+    const res = niaHumanizarLibroLocal();
+    if (res) mostrarEnBarra("✓ Humanizado en local: IA " + formatIa(computeIaScore(res.despuesTxt).ia) + " (suelo 2%).");
+  };
+}
+
+// ---------- Copias de seguridad (Trabajo 2) ----------
+function niaBackupsLoadSync() {
+  try { const raw = localStorage.getItem(NIA_BACKUP_LS_KEY); const arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : []; }
+  catch (e) { return []; }
+}
+function niaBackupsSaveSync(list) {
+  try { localStorage.setItem(NIA_BACKUP_LS_KEY, JSON.stringify(list)); return { ok: true }; }
+  catch (e) { showBannerError(quotaErrorMessage(e, "guardar la copia de seguridad")); return { ok: false, error: e }; }
+}
+function niaCrearCopia(motivo, opts) {
+  opts = opts || {};
+  if (!DB_BOOKS) return null;
+  try {
+    const payload = JSON.parse(JSON.stringify({ libros: DB_BOOKS.libros, activo: DB_BOOKS.activo }));
+    const snap = makeSnapshot(motivo, payload, { libro: CUR_BOOK && CUR_BOOK.titulo, libroId: CUR_BOOK && CUR_BOOK.id });
+    snap.crc32 = crc32Text(JSON.stringify(payload));
+    let list = niaBackupsLoadSync();
+    list.push(snap);
+    const pruned = pruneSnapshots(list, BACKUP_MAX);
+    list = pruned.keep;
+    niaBackupsSaveSync(list);
+    try { idbSet(NIA_BACKUP_LS_KEY, list); } catch (e) {} // espejo en IndexedDB, sin bloquear
+    if (opts.descargar) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(snap, null, 1)], { type: "application/json" }));
+      a.download = "iris-alcazar-copia-" + snap.id + ".json";
+      a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    }
+    niaRenderBackups();
+    const st = $("#niaBackupStatus");
+    if (st) st.textContent = "✓ Última copia: " + fechaLegible(snap.fecha) + " · " + snap.motivo + " (" + list.length + " guardada(s), máx. 10).";
+    return snap;
+  } catch (e) {
+    showBannerError("No se pudo hacer la copia de seguridad: " + String(e && e.message || e).slice(0, 140));
+    return null;
+  }
+}
+function niaRestaurarCopia(id) {
+  const list = niaBackupsLoadSync();
+  const snap = list.find(function (x) { return x.id === id; });
+  if (!snap) { showBannerError("No encuentro esa copia."); return; }
+  const v = validateSnapshot(snap);
+  if (!v.ok) { showBannerError("Esa copia está corrupta (" + v.error + "). Prueba con otra."); return; }
+  if (!window.confirm("¿Restaurar la copia del " + fechaLegible(snap.fecha) + " (" + snap.motivo + ")? El contenido actual se sustituye (se hará una copia del estado actual antes).")) return;
+  niaCrearCopia("Antes de restaurar copia del " + fechaLegible(snap.fecha));
+  const payload = snap.payload;
+  DB_BOOKS.libros = payload.libros;
+  DB_BOOKS.activo = payload.activo;
+  CUR_BOOK = DB_BOOKS.libros.find(function (x) { return x.id === DB_BOOKS.activo; }) || DB_BOOKS.libros[0];
+  saveStore(); renderAll();
+  mostrarEnBarra("✓ Copia restaurada: " + fechaLegible(snap.fecha) + ".");
+}
+function niaRenderBackups() {
+  const box = $("#niaBackupList"); if (!box) return;
+  const list = niaBackupsLoadSync().slice().reverse();
+  if (!list.length) { box.innerHTML = "<span style=\"color:var(--muted)\">Aún no hay copias. Se crea una automáticamente antes de borrar, rehacer, vaciar o regenerar.</span>"; return; }
+  box.innerHTML = list.map(function (s) {
+    return "<div style=\"display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid var(--line)\"><span>" + esc(fechaLegible(s.fecha)) + " · " + esc(s.motivo) + " · " + esc(s.version) + "</span><button type=\"button\" class=\"btn sm\" data-nia-restore=\"" + esc(s.id) + "\">Restaurar</button></div>";
+  }).join("");
+  box.querySelectorAll("[data-nia-restore]").forEach(function (btn) {
+    btn.onclick = function () { niaRestaurarCopia(btn.getAttribute("data-nia-restore")); };
+  });
+}
+function niaVerificarArranque() {
+  // Si el índice de libros está corrupto o la lista sale vacía habiendo
+  // copias buenas, ofrece restaurar la última copia en vez de arrancar vacío.
+  let idxOk = true;
+  try { const raw = localStorage.getItem(LS_IDX); if (raw) JSON.parse(raw); } catch (e) { idxOk = false; }
+  const habia = (function () { try { return !!localStorage.getItem("nIA_studio_v5:ultimaCopia"); } catch (e) { return false; } })() || niaBackupsLoadSync().length > 0;
+  const chk = arranqueSospechoso({ idxParseOk: idxOk, librosCount: (DB_BOOKS && DB_BOOKS.libros ? DB_BOOKS.libros.length : 0), habiaLibrosAntes: habia });
+  if (!chk.sospechoso) { niaRenderBackups(); return; }
+  const buenas = niaBackupsLoadSync().filter(function (s) { return validateSnapshot(s).ok; });
+  if (!buenas.length) { showBannerError("Datos de arranque sospechosos (" + chk.motivo + ") y no hay copias buenas para restaurar."); return; }
+  const ultima = buenas[buenas.length - 1];
+  if (window.confirm("Los datos guardados parecen dañados (" + chk.motivo + ").\n\n¿Restaurar la última copia buena (" + fechaLegible(ultima.fecha) + " · " + ultima.motivo + ")?")) {
+    DB_BOOKS.libros = ultima.payload.libros; DB_BOOKS.activo = ultima.payload.activo;
+    CUR_BOOK = DB_BOOKS.libros.find(function (x) { return x.id === DB_BOOKS.activo; }) || DB_BOOKS.libros[0];
+    saveStore();
+    mostrarEnBarra("✓ Restaurada la última copia buena.");
+  }
+  niaRenderBackups();
+}
+if (typeof document !== "undefined") {
+  const bNow = document.getElementById("btnNiaBackupNow");
+  if (bNow) bNow.onclick = function () { const s = niaCrearCopia("Copia manual"); if (s) mostrarEnBarra("✓ Copia guardada: " + fechaLegible(s.fecha) + "."); };
+  const bExp = document.getElementById("btnNiaExportAll");
+  if (bExp) bExp.onclick = function () { niaCrearCopia("Exportar todo", { descargar: true }); };
+  const bImp = document.getElementById("btnNiaImportBackup");
+  if (bImp) bImp.onclick = function () { const i = document.getElementById("inpNiaImportBackup"); if (i) i.click(); };
+  const inp = document.getElementById("inpNiaImportBackup");
+  if (inp) inp.onchange = async function (e) {
+    const f = e.target.files && e.target.files[0]; e.target.value = "";
+    if (!f) return;
+    try {
+      const snap = JSON.parse(await f.text());
+      const v = validateSnapshot(snap);
+      if (!v.ok) { showBannerError("Ese archivo no es una copia válida (" + v.error + ")."); return; }
+      let list = niaBackupsLoadSync(); list.push(snap);
+      list = pruneSnapshots(list, BACKUP_MAX).keep;
+      niaBackupsSaveSync(list);
+      niaRenderBackups();
+      if (window.confirm("Copia importada (" + fechaLegible(snap.fecha) + " · " + snap.motivo + "). ¿Restaurarla ahora?")) niaRestaurarCopia(snap.id);
+    } catch (err) { showBannerError("No se pudo importar esa copia: " + String(err && err.message || err).slice(0, 140)); }
+  };
+  niaRenderBackups();
+}
+
 async function pasadaEstilo() {
   const rep = $("#msReader0Report");
   rep.style.display = ""; rep.style.color = "var(--primary)";
@@ -5944,7 +6748,7 @@ async function pasadaEstilo() {
 }
 $("#btnReader0AllBook").onclick = () => runReaderZero(false);
 // Botón de lector 0 junto a la revisión automática: versión rápida, solo fallos graves
-$("#btnEstiloCard").onclick = async () => { if (bloqueoIncompletos("Pasada de estilo")) return; const op = beginCancellableOp("Pasada de estilo"); try { await pasadaEstilo(); } finally { endCancellableOp(op); } };
+$("#btnEstiloCard").onclick = async () => { if (bloqueoIncompletos("Pasada de estilo")) return; const op = beginCancellableOp("Pasada de estilo"); try { await niaPasadaEstiloConHumanizador(); } finally { endCancellableOp(op); } };
 $("#btnLector0Card").onclick = async () => { if (bloqueoIncompletos("Lector 0")) return; const op = beginCancellableOp("Lector 0"); try { await lector0Rapido(); } finally { endCancellableOp(op); } };
 $("#btnReader0CurCap").onclick = () => runReaderZero(true);
 $("#btnMsBrainstorm5").onclick = async () => { const q = $("#msBrainstormInp").value.trim(); if (!q) return; const out = $("#msBrainstormOut"); out.style.display = ""; out.textContent = "Generando 5 ideas..."; const r = await runPrompt(`Dame 5 ideas creativas y concretas en español para: ${q}`, "quick").catch(() => ""); if (r) out.textContent = r; };
@@ -6871,7 +7675,7 @@ $("#btnEscDelVer").onclick = () => {
 $("#btnEscClear").onclick = () => {
   if (!(CUR_BOOK.escenas || []).length) return;
   if (!confirm("¿Borrar la escaleta? Se guardará una copia en versiones por si quieres recuperarla.")) return;
-  snapshotEsc("Antes de borrar · " + nowEsLocal());
+  snapshotEsc("Antes de borrar · " + nowEsLocal()); niaCrearCopia("Antes de borrar la escaleta");
   CUR_BOOK.escenas = []; closeWizard(); saveStore(); renderChaptersPage();
 };
 $("#btnEscWizard").onclick = () => {
@@ -6902,7 +7706,7 @@ $("#btnRedoAllChapters").onclick = async () => {
   const book = CUR_BOOK;
   const written = (book.capitulos || []).filter(c => c.texto && c.texto.trim()).length;
   if (written && !confirm(`Se reescribirán los ${written} capítulos escritos con la escaleta actual. La versión anterior se guardará y podrás restaurarla. ¿Continuar?`)) return;
-  if (written) book.capitulosAnteriores = JSON.parse(JSON.stringify(book.capitulos || []));
+  if (written) { niaCrearCopia("Antes de rehacer capítulos"); book.capitulosAnteriores = JSON.parse(JSON.stringify(book.capitulos || [])); }
   book.capitulos = (book.capitulos || []).map(c => ({ ...c, texto: "", resumen: "", resumenLen: -1 }));
   CHAP_VIEW = "capitulos";
   const btn = $("#btnRedoAllChapters");
@@ -6930,6 +7734,8 @@ $("#btnMsOpenEndNow").onclick = async () => {
   if (newTail) { cap.texto = cap.texto.slice(0, Math.max(0, cap.texto.length - 2500)) + newTail; cap.resumenLen = -1; saveStore(); renderMsPage(); }
 };
 $("#btnSideReset").onclick = () => {
+  if (!window.confirm("¿Reiniciar la historia de «" + (CUR_BOOK.titulo || "libro") + "»? Se borran Biblia, capítulos y manuscrito. Se hará una copia de seguridad antes.")) return;
+  niaCrearCopia("Antes de reiniciar historia");
   const keepTitle = CUR_BOOK.titulo; const keepFmt = CUR_BOOK.bible.formato;
   const fresh = makeBook(keepTitle, { numCaps: 30, formato: keepFmt }); fresh.id = CUR_BOOK.id;
   const idx = DB_BOOKS.libros.findIndex(x => x.id === CUR_BOOK.id); if (idx >= 0) DB_BOOKS.libros[idx] = fresh;
@@ -8752,6 +9558,7 @@ async function bootDisk() {
 }
 
 loadStore();
+niaVerificarArranque();
 renderAll();
 bootDisk();
 // ===== Controles del motor en la barra superior (se mueven, siguen siendo los mismos botones) =====

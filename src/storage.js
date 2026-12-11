@@ -1,0 +1,33 @@
+// src/storage.js — V499
+// Guardado con debounce y manejo de cuota (puro, sin DOM).
+// El guardado en disco NOVELAIA ya tenía debounce (800 ms en
+// scheduleDiskSave); aquí se unifica el de localStorage para no
+// re-renderizar ni escribir en cada tecla.
+export function debounce(fn, ms) {
+  let timer = null;
+  return function (...args) {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn.apply(this, args), ms);
+  };
+}
+// Mensaje claro cuando el guardado falla por cuota/espacio.
+export function quotaErrorMessage(error, contexto = "guardar") {
+  const msg = String((error && error.message) || error || "");
+  const esCuota = /quota|exceed|NS_ERROR_DOM_QUOTA|storage/i.test(msg) || (error && (error.name === "QuotaExceededError" || error.code === 22));
+  if (esCuota) {
+    return "Sin espacio en el navegador: no se pudo " + contexto +
+      ". Haz una copia (.json) desde «Copias de seguridad» y quita o reduce carátulas (ocupan mucho).";
+  }
+  return "No se pudo " + contexto + ": " + msg.slice(0, 140);
+}
+// Intenta guardar con una función; si falla por cuota, intenta una
+// versión ligera (sin carátula) y dice qué pasó. Devuelve { ok, ligero }.
+export function trySaveWithFallback(saveFn, saveLightFn) {
+  try { saveFn(); return { ok: true, ligero: false }; }
+  catch (e) {
+    if (!/quota|exceed|NS_ERROR_DOM_QUOTA/i.test(String((e && e.message) || e))) throw e;
+    if (typeof saveLightFn !== "function") return { ok: false, ligero: false, error: e };
+    try { saveLightFn(); return { ok: true, ligero: true }; }
+    catch (e2) { return { ok: false, ligero: false, error: e2 }; }
+  }
+}

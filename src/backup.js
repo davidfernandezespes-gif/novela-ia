@@ -1,0 +1,70 @@
+// src/backup.js — V499
+// Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
+// objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
+// El almacenamiento real (IndexedDB con fallback a localStorage) vive en
+// el glue de index.html, que usa estas funciones puras.
+export const BACKUP_VERSION = "V499";
+export const BACKUP_MAX = 10; // se conservan al menos las últimas 10
+
+export function snapshotId(fechaIso) {
+  return "nia-" + String(fechaIso || new Date().toISOString()).replace(/[:.]/g, "-");
+}
+export function makeSnapshot(reason, payload, opts = {}) {
+  const fecha = opts.fecha || new Date().toISOString();
+  const json = JSON.stringify(payload ?? null);
+  return {
+    id: snapshotId(fecha),
+    fecha,
+    version: BACKUP_VERSION,
+    motivo: String(reason || "Copia automática"),
+    libro: opts.libro || "",
+    libroId: opts.libroId || "",
+    crc32: opts.crc32 != null ? opts.crc32 : null,
+    bytes: json.length,
+    payload,
+  };
+}
+// crc32 (mismo algoritmo que ya usa la app para EPUB) sobre texto UTF-8.
+export function crc32Text(str) {
+  const table = crc32Text._t || (crc32Text._t = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      t[n] = c >>> 0;
+    }
+    return t;
+  })());
+  const bytes = new TextEncoder().encode(String(str ?? ""));
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = table[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+export function validateSnapshot(snap) {
+  if (!snap || typeof snap !== "object") return { ok: false, error: "no es un objeto" };
+  if (!snap.id || !snap.fecha || !snap.payload) return { ok: false, error: "falta id, fecha o payload" };
+  if (snap.crc32 != null) {
+    const real = crc32Text(JSON.stringify(snap.payload));
+    if (real !== snap.crc32) return { ok: false, error: "crc32 no coincide (copia corrupta)" };
+  }
+  return { ok: true };
+}
+// Rotación: conserva las N más recientes (por fecha), descarta el resto.
+// Devuelve { keep, drop } sin mutar la lista de entrada.
+export function pruneSnapshots(list, max = BACKUP_MAX) {
+  const sorted = [...(list || [])].sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")));
+  if (sorted.length <= max) return { keep: sorted, drop: [] };
+  return { keep: sorted.slice(sorted.length - max), drop: sorted.slice(0, sorted.length - max) };
+}
+// ¿Son estos datos de arranque sospechosos? (p. ej. lista vacía cuando
+// había libros, o JSON que no parsea). Si lo son y hay copia buena,
+// el arranque debe ofrecer restaurarla en vez de arrancar vacío.
+export function arranqueSospechoso({ idxParseOk, librosCount, habiaLibrosAntes }) {
+  if (!idxParseOk) return { sospechoso: true, motivo: "el índice de libros no se pudo leer (JSON corrupto)" };
+  if (habiaLibrosAntes && librosCount === 0) return { sospechoso: true, motivo: "había libros guardados y ahora la lista sale vacía" };
+  return { sospechoso: false, motivo: "" };
+}
+export function fechaLegible(iso) {
+  try { return new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }); }
+  catch (e) { return String(iso || ""); }
+}
