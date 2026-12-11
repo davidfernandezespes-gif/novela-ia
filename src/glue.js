@@ -1,4 +1,4 @@
-// src/glue.js — V500 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V503 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -139,35 +139,74 @@ function niaCrearCopia(motivo, opts) {
     return null;
   }
 }
-function niaRestaurarCopia(id) {
+// V503: Restaurar se confirma en dos clics dentro de la app (ver
+// crearArmadorRestaurar en src/backup.js), sin window.confirm: en la
+// prueba de navegador del 2026-12-11 el diálogo nativo se descartaba
+// solo y Restaurar no hacía nada, sin ningún mensaje. El armador y su
+// temporizador viven aquí; niaRenderBackups pinta el botón armado.
+const niaArmadorRestaurar = crearArmadorRestaurar();
+let niaArmadoTimer = null;
+function niaDesarmarRestaurar(id) {
+  niaArmadorRestaurar.desarmar(id);
+  if (niaArmadoTimer) { clearTimeout(niaArmadoTimer); niaArmadoTimer = null; }
+}
+function niaRestaurarCopia(id, opts) {
+  opts = opts || {};
   const list = niaBackupsLoadSync();
   const snap = list.find(function (x) { return x.id === id; });
-  if (!snap) { showBannerError("No encuentro esa copia."); return; }
+  if (!snap) { showBannerError("No encuentro esa copia."); return false; }
   const v = validateSnapshot(snap);
-  if (!v.ok) { showBannerError("Esa copia está corrupta (" + v.error + "). Prueba con otra."); return; }
-  if (!window.confirm("¿Restaurar la copia del " + fechaLegible(snap.fecha) + " (" + snap.motivo + ")? El contenido actual se sustituye (se hará una copia del estado actual antes).")) return;
+  if (!v.ok) { showBannerError("Esa copia está corrupta (" + v.error + "). Prueba con otra."); return false; }
+  // Sin confirmación previa (segundo clic del botón armado, que pasa
+  // skipConfirm) NO se restaura: se avisa de forma visible, nunca en
+  // silencio. Las llamadas programáticas usan { skipConfirm: true }.
+  if (!opts.skipConfirm) {
+    mostrarEnBarra("Para restaurar la copia del " + fechaLegible(snap.fecha) + " (" + snap.motivo + "), pulsa «Restaurar» en esa copia y luego otra vez para confirmar. Antes se hará una copia del estado actual.");
+    return false;
+  }
   // V500: la copia previa no puede podar la que se va a restaurar.
   niaCrearCopia("Antes de restaurar copia del " + fechaLegible(snap.fecha), { keepId: snap.id });
   const payload = snap.payload;
   // V500: validateSnapshot ya lo comprueba, pero se verifica otra vez
   // antes de asignar: sin libros (array) la app se rompería.
-  if (!Array.isArray(payload.libros)) { showBannerError("Esa copia no trae libros válidos; no se ha restaurado nada."); return; }
+  if (!Array.isArray(payload.libros)) { showBannerError("Esa copia no trae libros válidos; no se ha restaurado nada."); return false; }
   DB_BOOKS.libros = payload.libros;
   DB_BOOKS.activo = payload.activo;
   CUR_BOOK = DB_BOOKS.libros.find(function (x) { return x.id === DB_BOOKS.activo; }) || DB_BOOKS.libros[0];
-  if (!CUR_BOOK) { showBannerError("La copia se restauró pero no trae ningún libro; revisa la lista de copias."); niaRenderBackups(); return; }
+  if (!CUR_BOOK) { showBannerError("La copia se restauró pero no trae ningún libro; revisa la lista de copias."); niaRenderBackups(); return false; }
   saveStore(); renderAll(); niaRenderBackups();
   mostrarEnBarra("✓ Copia restaurada: " + (CUR_BOOK.titulo || "sin título") + " · " + fechaLegible(snap.fecha) + " (" + snap.motivo + ").");
+  return true;
 }
 function niaRenderBackups() {
   const box = $("#niaBackupList"); if (!box) return;
   const list = niaBackupsLoadSync().slice().reverse();
   if (!list.length) { box.innerHTML = "<span style=\"color:var(--muted)\">Aún no hay copias. Se crea una automáticamente antes de borrar, rehacer, vaciar o regenerar.</span>"; return; }
+  const idArmado = niaArmadorRestaurar.idArmado();
   box.innerHTML = list.map(function (s) {
-    return "<div style=\"display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid var(--line)\"><span>" + esc(fechaLegible(s.fecha)) + " · " + esc(s.motivo) + " · " + esc(s.version) + "</span><button type=\"button\" class=\"btn sm\" data-nia-restore=\"" + esc(s.id) + "\">Restaurar</button></div>";
+    const armado = s.id === idArmado;
+    return "<div style=\"display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid var(--line)\"><span>" + esc(fechaLegible(s.fecha)) + " · " + esc(s.motivo) + " · " + esc(s.version) + "</span><button type=\"button\" class=\"btn sm\" data-nia-restore=\"" + esc(s.id) + "\">" + (armado ? "¿Seguro? Pulsa otra vez para restaurar" : "Restaurar") + "</button></div>";
   }).join("");
   box.querySelectorAll("[data-nia-restore]").forEach(function (btn) {
-    btn.onclick = function () { niaRestaurarCopia(btn.getAttribute("data-nia-restore")); };
+    btn.onclick = function () {
+      const id = btn.getAttribute("data-nia-restore");
+      // V503: primer clic arma (no restaura), segundo clic en la misma
+      // copia dentro de ~6 s restaura. Sin diálogos nativos.
+      if (niaArmadorRestaurar.pulsar(id) === "confirmado") {
+        niaDesarmarRestaurar(id);
+        niaRestaurarCopia(id, { skipConfirm: true });
+        return;
+      }
+      niaRenderBackups();
+      const snap = niaBackupsLoadSync().find(function (x) { return x.id === id; });
+      mostrarEnBarra("¿Restaurar la copia del " + (snap ? fechaLegible(snap.fecha) + " (" + snap.motivo + ")" : id) + "? Pulsa otra vez «Restaurar» en esa copia para confirmar; el contenido actual se sustituye y antes se hará una copia del estado actual.");
+      if (niaArmadoTimer) clearTimeout(niaArmadoTimer);
+      niaArmadoTimer = setTimeout(function () {
+        niaArmadoTimer = null;
+        niaArmadorRestaurar.desarmar(id);
+        niaRenderBackups(); // el botón vuelve a decir «Restaurar»
+      }, RESTORE_ARM_MS);
+    };
   });
 }
 function niaVerificarArranque() {
@@ -220,7 +259,9 @@ if (typeof document !== "undefined") {
       list = pruneSnapshots(list, BACKUP_MAX, [snap.id]).keep;
       niaBackupsSaveSync(list);
       niaRenderBackups();
-      if (window.confirm("Copia importada (" + fechaLegible(snap.fecha) + " · " + snap.motivo + "). ¿Restaurarla ahora?")) niaRestaurarCopia(snap.id);
+      // V503: sin window.confirm tampoco al importar. La copia queda en
+      // la lista y se aplica con el Restaurar de dos clics, como las demás.
+      mostrarEnBarra("✓ Copia importada (" + fechaLegible(snap.fecha) + " · " + snap.motivo + "). Está en la lista de copias: pulsa «Restaurar» en esa copia (dos veces) para aplicarla.");
     } catch (err) { showBannerError("No se pudo importar esa copia: " + String(err && err.message || err).slice(0, 140)); }
   };
   niaRenderBackups();

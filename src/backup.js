@@ -1,9 +1,9 @@
-// src/backup.js — V502
+// src/backup.js — V503
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // El almacenamiento real (IndexedDB con fallback a localStorage) vive en
 // el glue de index.html, que usa estas funciones puras.
-export const BACKUP_VERSION = "V502";
+export const BACKUP_VERSION = "V503";
 export const BACKUP_MAX = 10; // se conservan al menos las últimas 10
 
 export function snapshotId(fechaIso) {
@@ -81,4 +81,33 @@ export function arranqueSospechoso({ idxParseOk, librosCount, habiaLibrosAntes }
 export function fechaLegible(iso) {
   try { return new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }); }
   catch (e) { return String(iso || ""); }
+}
+// V503: confirmación de Restaurar en dos clics, sin window.confirm.
+// En la prueba de navegador del 2026-12-11 el diálogo nativo se
+// descartaba solo (confirm devolvía false) y Restaurar no hacía nada,
+// sin ningún mensaje. Máquina de estados pura y testeable: el primer
+// clic en una copia la "arma" durante una ventana corta; solo el
+// segundo clic en la MISMA copia dentro de la ventana confirma.
+// Pulsar otra copia re-arma esa otra (nunca confirma la anterior) y
+// pasado el plazo el armado caduca (el siguiente clic vuelve a armar).
+export const RESTORE_ARM_MS = 6000;
+export function crearArmadorRestaurar(opts = {}) {
+  const ventanaMs = opts.ventanaMs != null ? opts.ventanaMs : RESTORE_ARM_MS;
+  const ahora = typeof opts.ahora === "function" ? opts.ahora : function () { return Date.now(); };
+  let armadoId = null;
+  let armadoHasta = 0;
+  function estaArmado(id) { return id != null && armadoId === id && ahora() <= armadoHasta; }
+  function desarmar(id) { if (id == null || armadoId === id) { armadoId = null; armadoHasta = 0; } }
+  return {
+    // Devuelve "armado" (primer clic: aún NO se restaura) o
+    // "confirmado" (segundo clic en la misma copia dentro del plazo).
+    pulsar: function (id) {
+      if (estaArmado(id)) { desarmar(id); return "confirmado"; }
+      armadoId = id; armadoHasta = ahora() + ventanaMs;
+      return "armado";
+    },
+    desarmar: desarmar,
+    armado: estaArmado,
+    idArmado: function () { return estaArmado(armadoId) ? armadoId : null; },
+  };
 }

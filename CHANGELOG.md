@@ -1,5 +1,35 @@
 # CHANGELOG
 
+## V503 — 2026-12-11
+
+### Restaurar sin diálogos del navegador: confirmación en dos clics
+- Caso real (prueba de navegador 2026-12-11, 08:55-09:05): al pulsar
+  «Restaurar» no pasaba **nada**, sin ningún mensaje. Causa:
+  `niaRestaurarCopia` dependía de `window.confirm()`, y en ese navegador
+  los diálogos nativos se descartaban solos (`confirm` devolvía
+  `false`), así que la restauración se cancelaba en silencio. En el
+  Chrome normal de David el diálogo sí sale, pero un no-op silencioso
+  es un fallo real en cualquier caso.
+- Arreglo: confirmación en **dos clics dentro de la app**. El primer
+  clic en «Restaurar» arma el botón («¿Seguro? Pulsa otra vez para
+  restaurar») y avisa en la barra de qué copia es; el segundo clic en la
+  misma copia dentro de ~6 s restaura. Si no se pulsa otra vez, el botón
+  se desarma solo y vuelve a decir «Restaurar». Pulsar otra copia arma
+  esa otra, nunca confirma la anterior.
+- La lógica de armado es una máquina de estados pura
+  (`crearArmadorRestaurar` en `src/backup.js`) con tests propios.
+  `niaRestaurarCopia(id, opts)` acepta `opts.skipConfirm` para llamadas
+  programáticas; sin confirmación previa no restaura y avisa de forma
+  visible (nunca en silencio).
+- Importar una copia ya no pregunta con `window.confirm`: tras importar,
+  avisa de que la copia está en la lista y se aplica con el Restaurar de
+  dos clics, como las demás. Solo la verificación de arranque dañado
+  conserva su `window.confirm` (usuario presente al abrir la app).
+- Sin cambios en el humanizador, la puntuación de modelos ni el perfil.
+  Versión visible V503, caché `novela-ia-v503`, copias nuevas V503.
+  Tests 32/32 en verde (24 anteriores + 8 nuevos de Restaurar).
+
+
 ## V502 — 2026-12-11
 
 ### Renombre del perfil «Ares Iriarte» → «Iris Alcázar»

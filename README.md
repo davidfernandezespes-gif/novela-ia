@@ -1,4 +1,4 @@
-# Iris Alcázar — V502
+# Iris Alcázar — V503
 
 App de un solo archivo para escribir novelas con IA local: idea → Biblia y
 canon → escaleta → manuscrito → revisión editorial (continuidad, RAE,
@@ -25,7 +25,7 @@ servidor estático).
    «Humanizar en local (hasta 2%)» limpia los marcadores en una sola
    pasada del usuario, sin tocar hechos ni nombres.
 5. En **Manual → Copias de seguridad** están las copias versionadas
-   (últimas 10), con Restaurar, exportar e importar.
+   (últimas 10), con Restaurar (confirmación en dos clics dentro de la app, sin diálogos del navegador), exportar e importar.
 
 ## Desarrollo
 
