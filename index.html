@@ -774,7 +774,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V496</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V497</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -890,7 +890,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
       <section id="tab-ideas" class="page-tab">
         <div class="card" id="cardLoteIdeas">
           <strong>Lote de libros para dejar preparados</strong>
-          <div class="desc" style="margin:2px 0 8px">Crea libros nuevos con idea, Biblia y escaleta. Unos 15 % son trilogías (3 libros cada una), con géneros, formatos y orientaciones variados. Los capítulos no se redactan: quedan para cuando vuelvas. Necesita el ordenador encendido, LM Studio abierto y esta pestaña abierta.</div>
+          <div class="desc" style="margin:2px 0 8px">Crea libros nuevos con idea, Biblia, escaleta, capítulos y revisión. Unos 15 % son trilogías (3 libros cada una), con géneros, formatos y orientaciones variados. Se hacen uno detrás de otro, así que los primeros salen terminados antes. Necesita el ordenador encendido, LM Studio abierto y esta pestaña abierta.</div>
           <div class="row" style="gap:8px;align-items:center">
             <input type="number" id="loteTotalInp" value="200" min="1" max="300" style="width:90px">
             <span class="desc" style="margin:0">libros</span>
@@ -4614,16 +4614,11 @@ async function prepararLote() {
   }
   saveStore();
   scheduleDiskSave(nuevos.map(b => b.id));
-  // Solo se encolan la Biblia y la escaleta; los capítulos quedan para cuando vuelvas
+  // Se encola el libro entero, en orden: Biblia, escaleta, capítulos y revisión final. Un libro termina antes de empezar el siguiente
   let pasos = 0;
-  nuevos.forEach(b => {
-    faltasLibro(b).filter(f => f.btn === "btnExtractBibleFull" || f.btn === "btnGenChaptersOutline").forEach(f => {
-      pasos += 1;
-      enqueueJob(f.label + " · " + b.titulo, () => JOB_HANDLERS[f.btn] ? JOB_HANDLERS[f.btn]() : document.getElementById(f.btn).click(), f.btn, b.id);
-    });
-  });
+  nuevos.forEach(b => { pasos += encolarFaltasDeLibro(b) || 0; });
   renderSidebar && renderSidebar();
-  msg.textContent = "✓ " + nuevos.length + " libro(s) creados" + (fallos ? " (" + fallos + " idea(s) no salieron bien y se saltaron)" : "") + ". En cola: " + pasos + " paso(s) de Biblia y escaleta.";
+  msg.textContent = "✓ " + nuevos.length + " libro(s) creados" + (fallos ? " (" + fallos + " idea(s) no salieron bien y se saltaron)" : "") + ". En cola: " + pasos + " paso(s) (Biblia, escaleta, capítulos y revisión).";
 }
 $("#btnLoteIdeas").onclick = () => { if (bloqueoIncompletos("Lote de libros")) return; prepararLote(); };
 // Traducción por bloques de párrafos. Si un bloque sale vacío o demasiado corto, se deja el original y se cuenta.
