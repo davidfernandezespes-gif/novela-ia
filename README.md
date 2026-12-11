@@ -1,4 +1,4 @@
-# Iris Alcázar — V507
+# Iris Alcázar — V508
 
 App de un solo archivo para escribir novelas con IA local: idea → Biblia y
 canon → escaleta → manuscrito → revisión editorial (continuidad, RAE,
@@ -29,7 +29,15 @@ servidor estático).
    capítulo que se esté redactando en streaming—, la cola y la
    configuración, sin parar los trabajos; con la carpeta NOVELAIA
    conectada escribe en ella al momento, sin esperar.
-6. En **Manual → Copias de seguridad** están las copias versionadas
+6. **Velocidad** (barra lateral o Motor IA): **Ahorro** es el
+   comportamiento de siempre y el defecto; **Rápido** envía un contexto
+   compacto (canon recortado conservando principio y final, sin duplicarlo
+   en el capítulo, diario y final anterior más cortos, menos referencias
+   y guías, límites de salida explícitos al 85 %) para que el primer
+   token llegue antes con cualquier motor; **Calidad** envía el contexto
+   completo y amplía los topes (diario, final anterior, guías y límites
+   de salida al 120 %).
+7. En **Manual → Copias de seguridad** están las copias versionadas
    (últimas 10), con Restaurar (confirmación en dos clics dentro de la app, sin diálogos del navegador), exportar e importar.
 
 ## Desarrollo
@@ -54,8 +62,9 @@ node --check src/humanizador.js src/backup.js src/storage.js src/glue.js
   Nemotron 253B Q3 queda como último recurso.
 - `src/backup.js` — snapshots versionados con crc32, rotación (10) y
   detección de arranque corrupto.
-- `src/storage.js` — debounce de guardado, mensajes de cuota y
-  helpers puros de Guardar todo (volcado del streaming y títulos con trabajo).
+- `src/storage.js` — debounce de guardado, mensajes de cuota, helpers
+  puros de Guardar todo y de reacción V508 (configuración por velocidad,
+  recorte de contexto, esperas de reintento y detección de cola parada).
 - `src/glue.js` — unión con la app (botones, paneles, copias, arranque).
 
 No hay push automático: los cambios se revisan en local y se suben a

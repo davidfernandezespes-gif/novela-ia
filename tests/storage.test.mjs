@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nombrePerfilVisible, debeVolcarStreaming, titulosLibrosConTrabajo } from "../src/storage.js";
+import { nombrePerfilVisible, debeVolcarStreaming, titulosLibrosConTrabajo, configVelocidad, truncarContexto, ajustarMaxTokens, esperaReintentoLocal, esperaReintentoTrabajo, colaParada, debePintarIntervalo } from "../src/storage.js";
 
 // V502: el perfil "Ares Iriarte" pasa a verse como "Iris Alcázar".
 // El id interno no cambia (es la clave de guardado); solo el nombre visible.
@@ -105,4 +105,70 @@ test("V505: botón Humanizar grande al final de Escribir, antes de la revisión 
   assert.equal(INDEX_HTML.split('id="btnHumanizarLocal"').length - 1, 1);
   assert.equal(INDEX_HTML.split('id="btnPuntuarIA"').length - 1, 1);
   assert.equal(INDEX_HTML.split('id="btnGuardarManual"').length - 1, 1);
+});
+
+
+// V508: Ahorro = comportamiento anterior exacto; Rápido compacta;
+// Calidad amplía. El defecto histórico "equilibrada" no cambia.
+test("configVelocidad: Ahorro reproduce los topes anteriores", () => {
+  const c = configVelocidad("equilibrada");
+  assert.equal(c.refsMax, 20); assert.equal(c.refChars, 600);
+  assert.equal(c.guiasMax, 3); assert.equal(c.guiaChars, 1200);
+  assert.equal(c.canonChars, Infinity); assert.equal(c.sinopsisChars, Infinity);
+  assert.equal(c.diarioChars, 6000); assert.equal(c.previoChars, 1400);
+  assert.equal(c.duplicarCanonEnCapitulo, true); assert.equal(c.maxTokensFactor, 1);
+  assert.deepEqual(configVelocidad(undefined), c);
+  assert.deepEqual(configVelocidad("desconocida"), c);
+});
+
+test("configVelocidad: Rápido compacta y Calidad amplía", () => {
+  const r = configVelocidad("rapida"), q = configVelocidad("calidad"), a = configVelocidad("equilibrada");
+  assert.ok(r.canonChars < 10000 && r.diarioChars < a.diarioChars && r.previoChars < a.previoChars);
+  assert.equal(r.duplicarCanonEnCapitulo, false);
+  assert.ok(r.maxTokensFactor < 1 && q.maxTokensFactor > 1);
+  assert.ok(q.diarioChars > a.diarioChars && q.previoChars > a.previoChars && q.guiasMax > a.guiasMax);
+});
+
+test("truncarContexto: conserva principio y final; sin límite no toca", () => {
+  const t = "INICIO-" + "x".repeat(500) + "-FINAL";
+  const c = truncarContexto(t, 200);
+  assert.ok(c.length <= 200 && c.startsWith("INICIO-") && c.endsWith("-FINAL"));
+  assert.equal(truncarContexto(t, Infinity), t);
+  assert.equal(truncarContexto("corto", 200), "corto");
+});
+
+test("ajustarMaxTokens: escala solo límites explícitos", () => {
+  assert.equal(ajustarMaxTokens(1000, "equilibrada"), 1000);
+  assert.equal(ajustarMaxTokens(1000, "rapida"), 850);
+  assert.equal(ajustarMaxTokens(1000, "calidad"), 1200);
+  assert.equal(ajustarMaxTokens(undefined, "rapida"), undefined);
+  assert.equal(ajustarMaxTokens(0, "rapida"), undefined);
+});
+
+test("esperas de reintento: cortas y escalonadas", () => {
+  assert.deepEqual([0, 1, 2, 9].map(esperaReintentoLocal), [5000, 15000, 30000, 30000]);
+  assert.deepEqual([1, 2, 3, 4, 20].map(esperaReintentoTrabajo), [5000, 15000, 60000, 300000, 300000]);
+});
+
+test("colaParada: no actúa con pausa, programación ni trabajo sano", () => {
+  const ahora = 1000000;
+  assert.equal(colaParada({ ahora, pausada: true, pendientesLibres: 2 }).parada, false);
+  assert.equal(colaParada({ ahora, programadaPara: ahora + 60000, pendientesLibres: 2 }).parada, false);
+  assert.equal(colaParada({ ahora, hayTrabajo: true, llamadaDesde: ahora - 148100, ultimaActividad: ahora - 148100 }).parada, false);
+  assert.equal(colaParada({ ahora, hayTrabajo: true, ultimaActividad: ahora - 30000, trabajoDesde: ahora - 30000 }).parada, false);
+});
+
+test("colaParada: detecta llamada colgada, inactividad y sin arrancar", () => {
+  const ahora = 1000000;
+  assert.equal(colaParada({ ahora, hayTrabajo: true, llamadaDesde: ahora - 600001 }).motivo, "llamada-colgada");
+  assert.equal(colaParada({ ahora, hayTrabajo: true, ultimaActividad: ahora - 75001, trabajoDesde: ahora - 90000 }).motivo, "sin-actividad");
+  assert.equal(colaParada({ ahora, pendientesLibres: 1 }).motivo, "sin-arrancar");
+  assert.equal(colaParada({ ahora, pendientesLibres: 0 }).parada, false);
+});
+
+test("debePintarIntervalo: oculto o pestaña no activa no pinta", () => {
+  assert.equal(debePintarIntervalo(true, true, false), false);
+  assert.equal(debePintarIntervalo(false, false, true), false);
+  assert.equal(debePintarIntervalo(false, true, true), true);
+  assert.equal(debePintarIntervalo(false, false, false), true);
 });

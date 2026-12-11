@@ -1,4 +1,4 @@
-// src/storage.js — V505
+// src/storage.js — V508
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -73,4 +73,108 @@ export function titulosLibrosConTrabajo(libros, jobs) {
     if (!titulos.includes(titulo)) titulos.push(titulo);
   });
   return titulos;
+}
+
+
+// V508: velocidad real. Ahorro reproduce exactamente el contexto que
+// la app ya enviaba; Rápido compacta el contexto para que el primer
+// token llegue antes con cualquier motor; Calidad amplía los topes.
+// El valor guardado histórico es "equilibrada" (= Ahorro, el defecto).
+export function configVelocidad(nombre) {
+  const n = String(nombre || "").toLowerCase();
+  if (n === "rapida" || n === "rapido" || n === "rápida" || n === "rápido") {
+    return {
+      nombre: "rapida", refsMax: 6, refChars: 300,
+      guiasMax: 1, guiaChars: 600, canonChars: 5000,
+      sinopsisChars: 1400, diarioChars: 2600, previoChars: 750,
+      refsBibliotecaMax: 1, refBibliotecaChars: 350,
+      duplicarCanonEnCapitulo: false, maxTokensFactor: 0.85
+    };
+  }
+  if (n === "calidad") {
+    return {
+      nombre: "calidad", refsMax: 20, refChars: 900,
+      guiasMax: 6, guiaChars: 1800, canonChars: Infinity,
+      sinopsisChars: Infinity, diarioChars: 9000, previoChars: 2400,
+      refsBibliotecaMax: 3, refBibliotecaChars: 1000,
+      duplicarCanonEnCapitulo: true, maxTokensFactor: 1.2
+    };
+  }
+  return {
+    nombre: "equilibrada", refsMax: 20, refChars: 600,
+    guiasMax: 3, guiaChars: 1200, canonChars: Infinity,
+    sinopsisChars: Infinity, diarioChars: 6000, previoChars: 1400,
+    refsBibliotecaMax: 3, refBibliotecaChars: 700,
+    duplicarCanonEnCapitulo: true, maxTokensFactor: 1
+  };
+}
+
+// Recorta un contexto largo conservando principio y final (donde suelen
+// estar los nombres/hechos clave y lo más reciente). Con max no finito
+// o texto corto devuelve el texto tal cual.
+export function truncarContexto(texto, max) {
+  const t = String(texto || "");
+  const limite = Number(max);
+  if (!Number.isFinite(limite) || limite <= 0 || t.length <= limite) return t;
+  const marca = "\n[…contexto recortado por el modo Rápido…]\n";
+  if (limite <= marca.length + 20) return t.slice(0, limite);
+  const util = limite - marca.length;
+  const cabeza = Math.ceil(util * 0.65);
+  const cola = util - cabeza;
+  return t.slice(0, cabeza) + marca + t.slice(-cola);
+}
+
+// Ajusta un límite de salida explícito según el modo. Sin límite
+// explícito no inventa uno: un capítulo nunca se trunca por sorpresa.
+export function ajustarMaxTokens(maxTokens, nombreVelocidad) {
+  const n = Number(maxTokens);
+  if (!Number.isFinite(n) || n <= 0) return undefined;
+  const factor = configVelocidad(nombreVelocidad).maxTokensFactor;
+  return Math.max(64, Math.round(n * factor));
+}
+
+// V508: reintentos cortos escalonados. Motor local: 5 s, 15 s, 30 s
+// (antes 15/30/60). Trabajo de cola fallido: 5 s, 15 s, 60 s y después
+// la pausa larga de 5 min (antes siempre 5 min).
+export function esperaReintentoLocal(intento) {
+  const esperas = [5000, 15000, 30000];
+  const i = Math.max(0, Math.min(esperas.length - 1, Math.floor(Number(intento) || 0)));
+  return esperas[i];
+}
+export function esperaReintentoTrabajo(reintentos) {
+  const r = Math.max(1, Math.floor(Number(reintentos) || 1));
+  if (r === 1) return 5000;
+  if (r === 2) return 15000;
+  if (r === 3) return 60000;
+  return 300000;
+}
+
+// V508: decisión pura del vigilante de cola. Solo declara parada si de
+// verdad no hay progreso: llamada colgada (>10 min, como antes) o
+// trabajo en marcha sin llamada y sin actividad durante 75 s. Con la
+// cola pausada o programada nunca actúa.
+export function colaParada(estado) {
+  const e = estado || {};
+  const ahora = Number(e.ahora) || Date.now();
+  if (e.pausada) return { parada: false, motivo: "pausa" };
+  if (e.programadaPara && ahora < Number(e.programadaPara)) return { parada: false, motivo: "programada" };
+  if (e.hayTrabajo) {
+    if (e.llamadaDesde && ahora - Number(e.llamadaDesde) > 600000) return { parada: true, motivo: "llamada-colgada" };
+    const ultima = Number(e.ultimaActividad) || 0;
+    const desde = Number(e.trabajoDesde) || 0;
+    if (!e.llamadaDesde && ultima && ahora - ultima > 75000 && (!desde || ahora - desde > 75000)) {
+      return { parada: true, motivo: "sin-actividad" };
+    }
+    return { parada: false, motivo: "trabajando" };
+  }
+  if (Number(e.pendientesLibres) > 0) return { parada: true, motivo: "sin-arrancar" };
+  return { parada: false, motivo: "libre" };
+}
+
+// V508: un intervalo de pintado solo trabaja si el documento se ve y,
+// cuando el panel pertenece a una pestaña, esa pestaña está activa.
+export function debePintarIntervalo(oculto, pestanaActiva, requierePestana) {
+  if (oculto) return false;
+  if (requierePestana && !pestanaActiva) return false;
+  return true;
 }

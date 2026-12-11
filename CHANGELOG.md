@@ -1,5 +1,88 @@
 # CHANGELOG
 
+## V508 — 2026-12-11
+
+### Reaccionar antes, lo más rápido posible (petición de David, 09:34)
+La app comparte PC con LM Studio: todo trabajo de CPU/DOM en segundo
+plano compite con la inferencia. Esta versión quita esperas artificiales
+y trabajo de fondo sin cambiar la calidad por defecto.
+
+**Latencias antes → después**
+- Forzar la cola («Forzar trabajo en IA» y vigilante): espera artificial
+  de 1500 ms → arranque en el acto. El trabajo apartado queda marcado
+  como zombie (su limpieza ya no toca la cola ni el contexto nuevos).
+  Entre trabajo y trabajo normal ya no había espera y sigue sin haberla.
+- Vigilante de cola: comprobación cada 300 s → cada 15 s. Solo actúa si
+  de verdad no hay progreso (marca de última actividad: encolar,
+  empezar/terminar trabajo o llamada, streaming): llamada colgada
+  >10 min (igual que antes) o trabajo sin llamada y sin actividad
+  durante 75 s. Con pausa o inicio programado nunca actúa. Avisar solo
+  si actúa, cambia el estado o como latido cada 5 min: comprobar no
+  pisa los mensajes de trabajo ni guarda la cola sin motivo.
+- Reintento de trabajos fallidos: siempre 5 min → 5 s, 15 s, 60 s y
+  después 5 min, por trabajo (cada uno con su vencimiento). Si LM Studio
+  sigue caído, sondea como mucho cada 30 s y avisa como mucho cada
+  60 s. Comprobación de fondo cada 300 s → 15 s.
+- Reintento del motor local ante error 5xx/corte: 15/30/60 s → 5/15/30 s.
+- Piloto automático: ronda cada 60 s y primera a los 90 s → reacción en
+  el acto al quedar la cola libre (y al activarlo o volver a la
+  pestaña), comprobación cada 15 s y primera al 1 s. Las rondas
+  anti-atasco se cuentan por tiempo real (≥50 s), no por comprobación,
+  y la misma firma recién encolada no se re-encola en bucle. Si un
+  trabajo espera su reintento por fallo, el piloto no duplica pasos.
+- Hora programada de la cola: revisión cada 30 s → 5 s.
+- Escritura pendiente en carpeta NOVELAIA: reintento cada 120 s → 20 s.
+- Al reanudar una cola pausada, la llamada frenada reacciona en
+  400 ms → 100 ms.
+- Streaming de capítulo: contador y texto cada 400 ms → ~100 ms, y ya
+  no se cuentan las palabras de todo el texto en cada trozo recibido.
+- Cada llamada a LM Studio hacía dos consultas previas de modelos antes
+  del primer token; la lista se cachea 30 s (se invalida si ningún
+  modelo responde).
+
+**Menos trabajo en segundo plano**
+- Los intervalos de pintado no hacen trabajo DOM con el documento
+  oculto; los de Ideas/Referencias, Escribir, Biblioteca solo pintan si
+  su pestaña está activa (al entrar en la pestaña se refrescan).
+- La barra lateral no se reconstruye si una firma barata dice que nada
+  visible cambió (antes cada guardado contaba las palabras de todos los
+  libros); igual con el widget de libros y la barra «Siguiente paso».
+- Los botones IA no se recorren en cada mensaje de streaming: solo se
+  actualiza el detalle activo; la revisión completa pasa de 1 s a 2 s y
+  se salta con la pestaña oculta.
+- Comprobación de versión y refresco de biblioteca desde disco se
+  saltan con el documento oculto (al volver visible se refresca).
+
+**Velocidad de verdad (antes era un control muerto)**
+- **Ahorro** (defecto, sin cambio): exactamente el contexto anterior
+  (20 referencias × 600, 3 guías × 1200, canon y sinopsis completos y
+  duplicados como antes, diario 6000, final anterior 1400, salida 100 %).
+- **Rápido**: contexto compacto para que el primer token llegue antes
+  con cualquier motor: 6 referencias × 300, 1 guía × 600, canon ≤5000
+  conservando principio y final y sin duplicarlo en el prompt del
+  capítulo (ya va en el sistema), sinopsis ≤1400, diario 2600, final
+  anterior 750, 1 referencia de biblioteca × 350 y límites de salida
+  explícitos al 85 % (también en nube, que antes los ignoraba). Sin
+  límite explícito no se inventa ninguno: un capítulo no se trunca.
+- **Calidad**: contexto completo y topes ampliados (referencias × 900,
+  6 guías × 1800, diario 9000, final anterior 2400, biblioteca × 1000,
+  salida explícita al 120 %).
+- Los botones de velocidad del modal Motor IA ahora guardan la elección
+  (antes solo la pintaban). El defecto de David no cambia: sigue Ahorro
+  hasta que él elija otro modo.
+- La descripción «pausa de 3 min ante fallos» era solo texto: la cascada
+  ya pasaba al siguiente motor sin esa pausa; el texto ahora dice
+  «reintentos cortos escalonados ante fallos».
+
+**Tests y límites**
+- Helpers puros nuevos en `src/storage.js` (`configVelocidad`,
+  `truncarContexto`, `ajustarMaxTokens`, `esperaReintentoLocal`,
+  `esperaReintentoTrabajo`, `colaParada`, `debePintarIntervalo`) con
+  8 tests nuevos: 49/49 en verde.
+- Sin probar en navegador real: la reacción con el LM Studio y la cola
+  reales de David (no se interrumpió su redacción); debe verla él o
+  probarse después en la nube sin tocar su sesión.
+
 ## V507 — 2026-12-11
 
 ### «+ Nuevo libro» al final de la lista de libros
