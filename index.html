@@ -774,7 +774,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V497</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V498</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1309,7 +1309,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
       <section id="tab-publicar" class="page-tab">
         <div class="card" id="cardTraducir">
           <strong>Traducir el libro</strong>
-          <div class="desc" style="margin:2px 0 8px">Traduce capítulos, título y gancho por bloques, sin cambiar los hechos. Cada idioma queda guardado y puedes crear un libro nuevo con esa traducción para maquetarlo y exportarlo.</div>
+          <div class="desc" style="margin:2px 0 8px">Traduce al inglés o al italiano los capítulos, el título, el gancho y la Biblia, con los mismos nombres. Crea un libro nuevo en ese idioma para maquetarlo y exportarlo.</div>
           <div class="row" id="tradChecks" style="flex-wrap:wrap;gap:12px;margin-bottom:8px"></div>
           <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
             <button type="button" class="btn primary sm" id="btnTraducirLibro">🌍 Traducir a los idiomas marcados</button>
@@ -4622,7 +4622,7 @@ async function prepararLote() {
 }
 $("#btnLoteIdeas").onclick = () => { if (bloqueoIncompletos("Lote de libros")) return; prepararLote(); };
 // Traducción por bloques de párrafos. Si un bloque sale vacío o demasiado corto, se deja el original y se cuenta.
-const IDIOMAS_TRAD = [["en", "inglés"], ["it", "italiano"], ["ro", "rumano"], ["zh", "chino simplificado"], ["fr", "francés"], ["pt", "portugués"], ["de", "alemán"]];
+const IDIOMAS_TRAD = [["en", "inglés"], ["it", "italiano"]];
 let TRAD_FALLOS = 0;
 function trocearParrafos(texto, max = 1400) {
   const out = []; let cur = "";
@@ -4664,6 +4664,12 @@ async function traducirLibro() {
     msg.textContent = "Traduciendo el título a " + nombre + "…";
     tr.titulo = (await traducirTexto(CUR_BOOK.titulo, nombre)) || CUR_BOOK.titulo;
     if (CUR_BOOK.pub && CUR_BOOK.pub.gancho) tr.gancho = await traducirTexto(CUR_BOOK.pub.gancho, nombre);
+    // La Biblia también se traduce: sinopsis, mundo, braindump, canon y descripciones. Los nombres se quedan iguales
+    const bi = CUR_BOOK.bible || {};
+    msg.textContent = "Traduciendo la Biblia a " + nombre + "…";
+    tr.bible = { sinopsis: await traducirTexto(bi.sinopsis, nombre), mundo: await traducirTexto(bi.mundo, nombre), braindump: await traducirTexto(bi.braindump, nombre), personajes: [] };
+    if (typeof bi.canon === "string") tr.bible.canon = await traducirTexto(bi.canon, nombre);
+    for (const p of (bi.personajes || [])) tr.bible.personajes.push({ ...p, descripcion: await traducirTexto(p && p.descripcion, nombre) });
     for (let k = 0; k < caps.length; k++) {
       if (CANCEL_REQUESTED) break;
       msg.textContent = "Traduciendo a " + nombre + ": capítulo " + (k + 1) + " de " + caps.length + "…";
@@ -4688,10 +4694,12 @@ function crearLibroTraducido(code) {
   nb.pub = JSON.parse(JSON.stringify(CUR_BOOK.pub || {}));
   nb.pub.gancho = tr.gancho || ""; nb.pub.indice = "";
   nb.bible = JSON.parse(JSON.stringify(CUR_BOOK.bible || {}));
+  if (tr.bible) Object.keys(tr.bible).forEach(k => { if (tr.bible[k] !== undefined && tr.bible[k] !== "") nb.bible[k] = tr.bible[k]; });
+  nb.bible.idioma = code;
   DB_BOOKS.libros.push(nb);
   saveStore(); scheduleDiskSave([nb.id]);
   switchToBook(nb);
-  mostrarEnBarra("✓ Libro creado en " + ((IDIOMAS_TRAD.find(x => x[0] === code) || [code, code])[1]) + ". La Biblia sigue en el idioma original; la puedes traducir aparte.");
+  mostrarEnBarra("✓ Libro creado en " + ((IDIOMAS_TRAD.find(x => x[0] === code) || [code, code])[1]) + ", con la Biblia traducida y los mismos nombres.");
 }
 $("#btnTraducirLibro").onclick = () => { if (bloqueoIncompletos("Traducción")) return; const op = beginCancellableOp("Traducción"); traducirLibro().finally(() => endCancellableOp(op)); };
 $("#btnTradCrear").onclick = () => { const c = $("#tradCrearSel").value; if (c) crearLibroTraducido(c); };
