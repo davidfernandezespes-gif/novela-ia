@@ -1,5 +1,35 @@
 # CHANGELOG
 
+## V517 — 2026-12-11
+
+### Copia en OneDrive cada minuto y Client IDs validados en claro
+
+David: «que se conecte mejor a onedrive». OneDrive pasa a ser
+destino de primera clase junto al disco y Drive (disco + OneDrive,
+disco + Drive, o los tres), con las mismas garantías: cada minuto
+solo si algo cambió (hash), todos los libros con el capítulo en
+streaming, cola y configuración sin claves API, mismo formato
+importable y rotación 10 + 1/hora 24 h + 1/día 14 días borrando
+solo copias de la app.
+
+- Conexión Microsoft Graph desde el navegador con OAuth código +
+  PKCE en ventana emergente (sin secreto, PWA estática), ámbito
+  mínimo Files.ReadWrite.AppFolder: la app solo ve su carpeta de
+  aplicación en OneDrive. Token solo en memoria, renovación
+  silenciosa mientras la página esté abierta y estado claro
+  «Reconectar con OneDrive» al recargar.
+- Tarjeta «☁ Copia en OneDrive» en Manual con los pasos exactos de
+  Azure en español (registro SPA, cuentas personales, URI de
+  redirección calculada y copiable, permiso delegado) y campo para
+  el Id. de aplicación (cliente). Estado también en la barra
+  lateral y Guardar informa disco / OneDrive / Drive por separado.
+  La autoactualización guarda en disco y en la nube conectada antes
+  de recargar, como hasta ahora.
+- Validación de Client IDs antes de conectar, en los dos campos:
+  si pegas el nombre del proyecto («My Project 53721») o el ID del
+  otro servicio, la app lo dice en claro y te dice qué copiar, en
+  vez de fallar sin explicar nada.
+
 ## V516 — 2026-12-11
 
 ### Recuadro «💬 Dile a la IA qué hacer» y rescate al arrancar

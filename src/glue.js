@@ -1,4 +1,4 @@
-// src/glue.js — V516 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V517 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -662,10 +662,11 @@ async function niaDriveCopiar(opts) {
 async function niaDriveConectar() {
   const inp = document.getElementById("inpDriveClientId");
   const clientId = String((inp && inp.value) || "").trim();
-  if (!clientIdValido(clientId)) {
-    niaDriveUltimoError = "Ese Client ID no parece válido: debe terminar en .apps.googleusercontent.com. Créalo en Google Cloud Console (abajo tienes los pasos) y pégalo aquí.";
+  const validacionDrive = validarClientIdGoogle(clientId);
+  if (!validacionDrive.ok) {
+    niaDriveUltimoError = validacionDrive.mensaje;
     niaDrivePintar();
-    mostrarEnBarra("⚠ " + niaDriveUltimoError);
+    mostrarEnBarra("⚠ " + validacionDrive.mensaje);
     return;
   }
   niaDriveGuardarEstado({ clientId: clientId });
@@ -1002,4 +1003,310 @@ function niaOcultarRescate() {
   window.NIA_RESCATE_PENDIENTE = null;
   const banner = typeof document !== "undefined" && document.getElementById("niaRescateBanner");
   if (banner) banner.style.display = "none";
+}
+
+// ---------- V517: copia automática en OneDrive cada minuto ----------
+// David (2026-12-11 19:56): «que se conecte mejor a onedrive».
+// OneDrive es destino de primera clase junto al disco y Drive: cada
+// minuto, solo si algo cambió (hash), sube la misma foto que Drive
+// (todos los libros con el capítulo en streaming, cola y
+// configuración sin claves) a la carpeta de aplicación de OneDrive,
+// con la misma rotación. OAuth código+PKCE en ventana emergente, sin
+// secreto (PWA estática); el token vive solo en memoria y se renueva
+// en silencio con el refresh token mientras la página esté abierta.
+// Al recargar, el estado dice «Reconectar con OneDrive» en claro.
+const NIA_ONEDRIVE_LS_KEY = "nIA_studio_v5:onedrive";
+let niaOneDriveToken = null;
+let niaOneDriveTokenExp = 0;
+let niaOneDriveRefresh = null;
+let niaOneDriveEnCurso = false;
+let niaOneDriveUltimoError = "";
+function niaOneDriveEstado() {
+  try { return JSON.parse(localStorage.getItem(NIA_ONEDRIVE_LS_KEY) || "{}") || {}; }
+  catch (e) { return {}; }
+}
+function niaOneDriveGuardarEstado(patch) {
+  const st = Object.assign(niaOneDriveEstado(), patch || {});
+  try { localStorage.setItem(NIA_ONEDRIVE_LS_KEY, JSON.stringify(st)); } catch (e) {}
+  return st;
+}
+function niaOneDriveRedirectUri() {
+  return location.origin + location.pathname;
+}
+function niaOneDrivePintar(extra) {
+  const st = niaOneDriveEstado();
+  const el = document.getElementById("niaOneDriveStatus");
+  const side = document.getElementById("niaOneDriveSideStatus");
+  const btnConectar = document.getElementById("btnOneDriveConectar");
+  const btnAhora = document.getElementById("btnOneDriveGuardarAhora");
+  const btnDesconectar = document.getElementById("btnOneDriveDesconectar");
+  const inp = document.getElementById("inpOneDriveClientId");
+  const uri = document.getElementById("niaOneDriveRedirectUri");
+  if (uri) uri.textContent = niaOneDriveRedirectUri();
+  if (inp && st.clientId && !inp.value) inp.value = st.clientId;
+  let msg, sideMsg;
+  if (!st.connected || !st.clientId) {
+    msg = "Sin conectar. Pega tu Id. de aplicación (cliente) de Microsoft y pulsa «Conectar con OneDrive» una sola vez; después la copia en OneDrive será automática cada minuto (solo sube si algo ha cambiado).";
+    sideMsg = "☁ OneDrive: sin conectar";
+  } else if (!niaOneDriveToken && !niaOneDriveRefresh) {
+    msg = "⚠ OneDrive estaba conectado, pero la sesión se cerró al recargar (el permiso vive solo en memoria). Pulsa «Reconectar con OneDrive» para seguir con la copia cada minuto." +
+      (st.lastOkAt ? " Última copia buena: " + niaDriveHora(st.lastOkAt) + "." : "");
+    sideMsg = "☁ OneDrive: reconectar";
+  } else if (niaOneDriveUltimoError) {
+    msg = "⚠ " + niaOneDriveUltimoError + (st.lastOkAt ? " Última copia buena en OneDrive: " + niaDriveHora(st.lastOkAt) + "." : " Aún no hay ninguna copia en OneDrive.");
+    sideMsg = "☁ OneDrive: error (mira Manual → Copia en OneDrive)";
+  } else if (st.lastOkAt) {
+    msg = "✓ Última copia en OneDrive: " + niaDriveHora(st.lastOkAt) + (st.lastFile ? " · " + st.lastFile : "") +
+      ". Al día: se revisa cada minuto y solo sube si algo ha cambiado." + (extra ? " " + extra : "");
+    sideMsg = "☁ OneDrive: copia a las " + niaDriveHora(st.lastOkAt) + " ✓";
+  } else {
+    msg = "Conectado con Microsoft. La primera copia se hará en el siguiente minuto, o pulsa «Guardar en OneDrive ahora».";
+    sideMsg = "☁ OneDrive: conectado, primera copia en camino";
+  }
+  if (el) el.textContent = msg;
+  if (side) side.textContent = sideMsg;
+  if (btnConectar) btnConectar.textContent = st.connected ? "☁ Reconectar con OneDrive" : "☁ Conectar con OneDrive";
+  if (btnAhora) btnAhora.disabled = niaOneDriveEnCurso;
+  if (btnDesconectar) btnDesconectar.style.display = st.connected ? "" : "none";
+}
+async function niaOneDriveTokenDesdeRespuesta(resp) {
+  const datos = await resp.json().catch(function () { return {}; });
+  if (!resp.ok || !datos.access_token) {
+    throw { status: resp.status, message: (datos.error || "") + " " + (datos.error_description || "") };
+  }
+  niaOneDriveToken = datos.access_token;
+  niaOneDriveTokenExp = Date.now() + Math.max(60, (Number(datos.expires_in) || 3600) - 120) * 1000;
+  if (datos.refresh_token) niaOneDriveRefresh = datos.refresh_token;
+  return niaOneDriveToken;
+}
+async function niaOneDriveRenovarSilencioso() {
+  const st = niaOneDriveEstado();
+  if (!niaOneDriveRefresh || !st.clientId) return null;
+  const resp = await fetch(ONEDRIVE_AUTH_BASE + "/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: st.clientId, grant_type: "refresh_token",
+      refresh_token: niaOneDriveRefresh, scope: ONEDRIVE_SCOPE,
+    }).toString(),
+  });
+  return niaOneDriveTokenDesdeRespuesta(resp);
+}
+// Pide token: en memoria si vale; si caducó, renovación silenciosa;
+// solo con clic (interactivo) abre la ventana de Microsoft.
+async function niaOneDrivePedirToken(interactivo) {
+  if (niaOneDriveToken && Date.now() < niaOneDriveTokenExp) return niaOneDriveToken;
+  if (niaOneDriveRefresh) {
+    try { return await niaOneDriveRenovarSilencioso(); }
+    catch (e) { niaOneDriveToken = null; niaOneDriveRefresh = null; if (!interactivo) throw e; }
+  }
+  if (!interactivo) {
+    throw { status: 401, message: "token expired: reconectar con OneDrive" };
+  }
+  const st = niaOneDriveEstado();
+  const verificador = generarAleatorioOneDrive(64);
+  const estado = generarAleatorioOneDrive(24);
+  const desafio = await desafioPkceOneDrive(verificador);
+  const url = construirUrlAutorizacionOneDrive({
+    clientId: st.clientId, redirectUri: niaOneDriveRedirectUri(),
+    codeChallenge: desafio, state: estado,
+  });
+  const codigo = await new Promise(function (resolve, reject) {
+    const ventana = window.open(url, "nia-onedrive", "width=520,height=680");
+    if (!ventana) { reject({ message: "popup blocked" }); return; }
+    let hecho = false;
+    const fin = function (fn, v) {
+      if (hecho) return; hecho = true;
+      window.removeEventListener("message", alMensaje);
+      clearInterval(vigilante);
+      fn(v);
+    };
+    const alMensaje = function (ev) {
+      if (ev.origin !== location.origin) return;
+      const d = ev.data || {};
+      if (d.tipo !== "nia-onedrive-codigo") return;
+      if (d.state !== estado) { fin(reject, { message: "state no coincide" }); return; }
+      if (d.error) { fin(reject, { message: d.error + " " + (d.error_description || "") }); return; }
+      fin(resolve, d.code);
+    };
+    window.addEventListener("message", alMensaje);
+    const vigilante = setInterval(function () {
+      if (ventana.closed) fin(reject, { message: "popup closed" });
+    }, 500);
+    setTimeout(function () { fin(reject, { message: "popup timeout" }); }, 180000);
+  });
+  const resp = await fetch(ONEDRIVE_AUTH_BASE + "/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: st.clientId, grant_type: "authorization_code",
+      code: codigo, redirect_uri: niaOneDriveRedirectUri(),
+      code_verifier: verificador, scope: ONEDRIVE_SCOPE,
+    }).toString(),
+  });
+  return niaOneDriveTokenDesdeRespuesta(resp);
+}
+async function niaOneDriveFetch(url, opts) {
+  const o = Object.assign({}, opts || {});
+  o.headers = Object.assign({ Authorization: "Bearer " + niaOneDriveToken }, o.headers || {});
+  const resp = await fetch(url, o);
+  if (!resp.ok) {
+    let detalle = "";
+    try { detalle = (await resp.text()).slice(0, 300); } catch (e) {}
+    if (resp.status === 401) { niaOneDriveToken = null; niaOneDriveTokenExp = 0; }
+    throw { status: resp.status, message: detalle || resp.statusText };
+  }
+  return resp;
+}
+async function niaOneDriveSubir(nombre, contenido) {
+  const bytes = new TextEncoder().encode(contenido);
+  const ruta = "/me/drive/special/approot:/" + encodeURIComponent(nombre) + ":";
+  if (bytes.length <= 4 * 1024 * 1024) {
+    const resp = await niaOneDriveFetch(ONEDRIVE_GRAPH + ruta + "/content", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: bytes,
+    });
+    return resp.json();
+  }
+  // Grande (carátulas): sesión de subida por trozos de 5 MiB
+  // (múltiplo de 320 KiB, como exige Microsoft Graph).
+  const sesion = await (await niaOneDriveFetch(ONEDRIVE_GRAPH + ruta + "/createUploadSession", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ item: { "@microsoft.graph.conflictBehavior": "replace", name: nombre } }),
+  })).json();
+  if (!sesion.uploadUrl) throw { status: 500, message: "OneDrive no dio sesión de subida" };
+  const TROZO = 5 * 1024 * 1024;
+  let ultimo = null;
+  for (let desde = 0; desde < bytes.length; desde += TROZO) {
+    const hasta = Math.min(bytes.length, desde + TROZO);
+    const resp = await fetch(sesion.uploadUrl, {
+      method: "PUT",
+      headers: {
+        "Content-Length": String(hasta - desde),
+        "Content-Range": "bytes " + desde + "-" + (hasta - 1) + "/" + bytes.length,
+      },
+      body: bytes.slice(desde, hasta),
+    });
+    if (!resp.ok && resp.status !== 202) {
+      throw { status: resp.status, message: (await resp.text().catch(function () { return ""; })).slice(0, 300) };
+    }
+    ultimo = resp;
+  }
+  return ultimo ? ultimo.json().catch(function () { return { name: nombre }; }) : { name: nombre };
+}
+async function niaOneDriveRotar(protegerId) {
+  const url = ONEDRIVE_GRAPH + "/me/drive/special/approot/children?" + new URLSearchParams({
+    "$top": "200",
+    "$select": "id,name,createdDateTime,lastModifiedDateTime,size,file,folder",
+  }).toString();
+  const lista = await (await niaOneDriveFetch(url)).json();
+  const plan = planRotacionOneDrive(lista.value || [], { ahora: Date.now(), protegerId: protegerId });
+  let borradas = 0;
+  for (const f of plan.drop) {
+    try {
+      await niaOneDriveFetch(ONEDRIVE_GRAPH + "/me/drive/items/" + encodeURIComponent(f.id), { method: "DELETE" });
+      borradas++;
+    } catch (e) { /* se reintenta en la próxima copia */ }
+  }
+  return borradas;
+}
+// Una comprobación de copia, igual que Drive: nunca lanza ni bloquea.
+async function niaOneDriveCopiar(opts) {
+  opts = opts || {};
+  const st = niaOneDriveEstado();
+  if (!st.connected || !st.clientId) { niaOneDrivePintar(); return { ok: false, motivo: "sin-conectar" }; }
+  if (niaOneDriveEnCurso) return { ok: false, motivo: "en-curso" };
+  niaOneDriveEnCurso = true;
+  niaOneDrivePintar();
+  try {
+    const payload = niaDrivePayload(); // misma foto que Drive/disco
+    const payloadTxt = JSON.stringify(payload);
+    const hash = await hashTextoDrive(payloadTxt);
+    if (!debeSubirOneDrive(hash, st.lastHash, !!opts.forzar)) {
+      niaOneDriveUltimoError = "";
+      niaOneDrivePintar("Sin cambios desde la última copia.");
+      return { ok: true, sinCambios: true };
+    }
+    await niaOneDrivePedirToken(!!opts.interactivo);
+    const snap = makeSnapshot(opts.forzar ? "Copia en OneDrive (manual)" : "Copia automática en OneDrive", payload, {
+      libro: CUR_BOOK && CUR_BOOK.titulo, libroId: CUR_BOOK && CUR_BOOK.id,
+    });
+    snap.crc32 = crc32Text(payloadTxt);
+    const nombre = driveFileName(new Date());
+    const subido = await niaOneDriveSubir(nombre, JSON.stringify(snap));
+    niaOneDriveGuardarEstado({ lastHash: hash, lastOkAt: Date.now(), lastFile: (subido && subido.name) || nombre });
+    niaOneDriveUltimoError = "";
+    try { await niaOneDriveRotar(subido && subido.id); } catch (e) { /* la copia ya está subida */ }
+    niaOneDrivePintar();
+    if (opts.interactivo) mostrarEnBarra("✓ Copia guardada en OneDrive a las " + niaDriveHora(Date.now()) + " (" + nombre + ").");
+    return { ok: true, subido: subido };
+  } catch (e) {
+    niaOneDriveUltimoError = mensajeErrorOneDrive(e);
+    niaOneDrivePintar();
+    if (opts.interactivo) mostrarEnBarra("⚠ " + niaOneDriveUltimoError);
+    return { ok: false, error: e };
+  } finally {
+    niaOneDriveEnCurso = false;
+    niaOneDrivePintar();
+  }
+}
+async function niaOneDriveConectar() {
+  const inp = document.getElementById("inpOneDriveClientId");
+  const clientId = String((inp && inp.value) || "").trim();
+  const validacion = validarClientIdMicrosoft(clientId);
+  if (!validacion.ok) {
+    niaOneDriveUltimoError = validacion.mensaje;
+    niaOneDrivePintar();
+    mostrarEnBarra("⚠ " + validacion.mensaje);
+    return;
+  }
+  niaOneDriveGuardarEstado({ clientId: clientId });
+  niaOneDriveToken = null; niaOneDriveTokenExp = 0; niaOneDriveRefresh = null;
+  try {
+    await niaOneDrivePedirToken(true);
+    niaOneDriveGuardarEstado({ connected: true });
+    niaOneDriveUltimoError = "";
+    niaOneDrivePintar();
+    mostrarEnBarra("✓ Conectado con Microsoft. Haciendo la primera copia en OneDrive…");
+    await niaOneDriveCopiar({ forzar: true, interactivo: true });
+  } catch (e) {
+    niaOneDriveUltimoError = mensajeErrorOneDrive(e);
+    niaOneDrivePintar();
+    mostrarEnBarra("⚠ " + niaOneDriveUltimoError);
+  }
+}
+function niaOneDriveDesconectar() {
+  niaOneDriveToken = null; niaOneDriveTokenExp = 0; niaOneDriveRefresh = null;
+  niaOneDriveGuardarEstado({ connected: false, lastHash: null });
+  niaOneDriveUltimoError = "";
+  niaOneDrivePintar();
+  mostrarEnBarra("Copia en OneDrive desconectada. Las copias que ya están en tu OneDrive se quedan ahí.");
+}
+if (typeof document !== "undefined") {
+  const bConectarOD = document.getElementById("btnOneDriveConectar");
+  if (bConectarOD) bConectarOD.onclick = function () { niaOneDriveConectar(); };
+  const bAhoraOD = document.getElementById("btnOneDriveGuardarAhora");
+  if (bAhoraOD) bAhoraOD.onclick = function () { niaOneDriveCopiar({ forzar: true, interactivo: true }); };
+  const bDesconectarOD = document.getElementById("btnOneDriveDesconectar");
+  if (bDesconectarOD) bDesconectarOD.onclick = function () { niaOneDriveDesconectar(); };
+  const bCopiarUri = document.getElementById("btnOneDriveCopiarUri");
+  if (bCopiarUri) bCopiarUri.onclick = function () {
+    const uri = niaOneDriveRedirectUri();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(uri).then(function () {
+        mostrarEnBarra("✓ URI de redirección copiada: " + uri);
+      }).catch(function () { mostrarEnBarra("URI de redirección: " + uri); });
+    } else mostrarEnBarra("URI de redirección: " + uri);
+  };
+  const bSideOD = document.getElementById("btnSideOneDrive");
+  if (bSideOD) bSideOD.onclick = function () {
+    try { switchPage("manual"); } catch (e) {}
+    const card = document.getElementById("niaOneDriveCard");
+    if (card) setTimeout(function () { card.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
+  };
+  niaOneDrivePintar();
+  setInterval(function () { niaOneDriveCopiar({}); }, ONEDRIVE_INTERVAL_MS);
+  setTimeout(function () { if (niaOneDriveEstado().connected) niaOneDriveCopiar({}); }, 6000);
 }

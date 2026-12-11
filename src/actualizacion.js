@@ -1,10 +1,10 @@
-// src/actualizacion.js — V516
+// src/actualizacion.js — V517
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-export const ACTUALIZACION_VERSION = "V516";
+export const ACTUALIZACION_VERSION = "V517";
 
 export function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);

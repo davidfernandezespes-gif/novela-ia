@@ -154,12 +154,12 @@ test("V510 cableado: disco+Drive cada minuto, Guardar honesto, rescate", () => {
   assert.match(html, /V510/);
   assert.match(html, /async function niaDiscoGuardar\(opts\)/);
   assert.match(html, /setInterval\(function \(\) \{\s*try \{ niaDiscoGuardar\(\{\}\); \}/);
-  assert.match(html, /niaDriveCopiar\(\{\}\); \} catch \(e\) \{\}\s*\}, DISCO_INTERVAL_MS\)/);
+  assert.match(html, /niaOneDriveCopiar\(\{\}\); \} catch \(e\) \{\}\s*\}, DISCO_INTERVAL_MS\)/); // V517: disco+OneDrive+Drive
   assert.match(html, /_estado\.json/);
   assert.match(html, /id="niaDiscoStatus"/);
   assert.match(html, /id="niaDiscoSideStatus"/);
   assert.match(html, /id="niaUsoNavegador"/);
-  assert.match(html, /NO GUARDADO en disco ni en Drive/);
+  assert.match(html, /NO GUARDADO en disco, OneDrive ni Drive/);
   assert.match(html, /fusionarLibros\(enMemoria, libros\)/);
   assert.match(html, /archivosDanados/);
   assert.match(glue, /niaBackupsMigrarIdb/);
