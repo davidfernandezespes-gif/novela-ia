@@ -1,4 +1,4 @@
-// src/storage.js — V511
+// src/storage.js — V512
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -355,4 +355,194 @@ export function fusionarLibros(memoria, disco) {
     else deDisco.push(b.id);
   });
   return { libros: Array.from(porId.values()), deMemoria: deMemoria, deDisco: deDisco };
+}
+
+// ===== V512: perfiles aislados y revisión al arrancar sin falsos avisos =====
+// David creó un perfil nuevo («que no debería haber nada») y le salió
+// «Revisión al arrancar» con «El susurro del espejo» y «Nueva novela»:
+// «Tiene 1 capítulos en la lista, pero se han pedido 30». Causa doble:
+// (1) loadStore sembraba esos dos libros por defecto en CUALQUIER
+// perfil sin libros guardados, también en uno recién creado vacío
+// (esPerfilVacio existía pero no se usaba en ningún sitio), y
+// (2) el diagnóstico trataba como error un libro en curso (1 capítulo
+// en la lista de 30 pedidos), que es lo normal al empezar. Además,
+// «Ahora no» no se recordaba y el aviso volvía en cada arranque.
+// Dueño de un libro: el perfil que lo creó. Los libros sin dueño (los
+// anteriores a los perfiles) son del id «Ares Iriarte», que se conserva
+// a propósito desde V502 para no huérfanos libros ni copias.
+export const PERFIL_DUENO_LEGADO = "Ares Iriarte";
+export function duenoLibro(libro) {
+  return (libro && libro.perfil) || PERFIL_DUENO_LEGADO;
+}
+export function librosDelPerfil(libros, perfil) {
+  const yo = perfil || "Principal";
+  return (Array.isArray(libros) ? libros : []).filter(function (b) { return b && duenoLibro(b) === yo; });
+}
+// Perfiles creados con «Crear vacío» (id np_…): empiezan sin libros,
+// sin cola y sin avisos de otros perfiles. Los perfiles antiguos con
+// nombre siguen viendo lo suyo (sus libros llevan su id de dueño).
+export function esPerfilNuevoVacio(perfil) {
+  return typeof perfil === "string" && perfil.indexOf("np_") === 0;
+}
+// Solo el perfil histórico siembra los libros de ejemplo la primera
+// vez. Un perfil nuevo (o cualquier otro) sin libros empieza vacío.
+export function debeSembrarLibrosEjemplo(perfil) {
+  return !perfil || perfil === "Principal" || perfil === PERFIL_DUENO_LEGADO;
+}
+// Archivos de estado en la carpeta compartida: cada perfil tiene los
+// suyos para no pisarse el índice ni la cola/configuración. El perfil
+// histórico conserva los nombres de siempre (_indice.json,
+// _estado.json) para no huérfanos nada de David.
+export function nombreArchivoPerfil(base, perfil) {
+  if (!perfil || perfil === "Principal" || perfil === PERFIL_DUENO_LEGADO) return base;
+  return base.replace(/\.json$/, "") + "_" + String(perfil).replace(/[^A-Za-z0-9_-]/g, "_") + ".json";
+}
+// Clave del historial de copias: la histórica no se renombra (las
+// copias de David viven ahí); cada perfil nuevo tiene la suya, así
+// ningún perfil ve ni restaura las copias de otro.
+export function claveCopiasPerfil(perfil) {
+  if (!perfil || perfil === "Principal" || perfil === PERFIL_DUENO_LEGADO) return "nia_backups_v499";
+  return "nia_backups_v499@" + perfil;
+}
+export function textoCapitulos(n) {
+  return n + (n === 1 ? " capítulo" : " capítulos");
+}
+function capituloConContenido(c) {
+  return !!(c && typeof c === "object" &&
+    ((typeof c.texto === "string" && c.texto.trim()) || (typeof c.titulo === "string" && c.titulo.trim())));
+}
+// Diagnóstico de coherencia al arrancar (puro): solo inconsistencias
+// reales. Un libro en curso (menos capítulos en la lista que los
+// pedidos, escaleta más corta que el objetivo) NO es un error y no
+// avisa. Cada aviso lleva clave + firma: si David pulsa «Ahora no» se
+// recuerda esa firma y no se repite; si la situación cambia, la firma
+// cambia y vuelve a avisar. fix = tipo de corrección automática o
+// null si hay que revisarlo a mano (aviso explica qué hacer).
+export function diagnosticarCoherencia(libros, perfil) {
+  const out = [];
+  librosDelPerfil(libros, perfil).forEach(function (b) {
+    const capsEsLista = Array.isArray(b.capitulos);
+    const caps = capsEsLista ? b.capitulos : [];
+    const n = +b.numCaps || 0;
+    const escenas = Array.isArray(b.escenas) ? b.escenas : [];
+    const base = { libroId: b.id, titulo: b.titulo || "Sin título" };
+    const push = function (tipo, texto, fix, aviso, firmaExtra) {
+      out.push(Object.assign({}, base, {
+        tipo: tipo, texto: texto, fix: fix || null, aviso: aviso || "",
+        clave: b.id + ":" + tipo,
+        firma: [caps.length, n, escenas.length, firmaExtra || ""].join("/"),
+      }));
+    };
+    // Datos dañados: lista de capítulos que no es lista, entradas que
+    // no son capítulos o número pedido inválido habiendo capítulos.
+    const entradasDanadas = caps.filter(function (c) { return !c || typeof c !== "object"; }).length;
+    if (!capsEsLista || entradasDanadas > 0 || (n < 1 && caps.length > 0)) {
+      push("datos-danados",
+        "Sus datos de capítulos están dañados (" +
+          (!capsEsLista ? "la lista de capítulos no es una lista" :
+            entradasDanadas > 0 ? entradasDanadas + " entrada(s) de capítulo no válidas" :
+            "el número de capítulos pedidos no es válido") +
+          "). Corrección: dejar la lista limpia y el número pedido en " +
+          textoCapitulos(Math.max(1, caps.length)) + ", sin borrar texto.",
+        "reparar-datos", "", entradasDanadas);
+    }
+    // Sobran capítulos CON contenido por encima de los pedidos: eso sí
+    // no cuadra. Corrección: subir el número pedido, nunca borrar texto.
+    if (n >= 1 && caps.length > n && caps.slice(n).some(capituloConContenido)) {
+      push("sobran-con-texto",
+        "Tiene " + textoCapitulos(caps.length) + " en la lista con contenido, pero se han pedido " + n +
+          ". Corrección: subir el número pedido a " + caps.length + " (no se borra ningún texto).",
+        "subir-numcaps", "", caps.slice(n).filter(capituloConContenido).length);
+    }
+    // Huecos en medio: capítulo vacío con capítulos escritos después.
+    let ultimoEscrito = -1;
+    caps.forEach(function (c, i) { if (c && typeof c.texto === "string" && c.texto.trim()) ultimoEscrito = i; });
+    const huecos = [];
+    for (let i = 0; i < ultimoEscrito; i++) {
+      const c = caps[i];
+      if (!c || typeof c.texto !== "string" || !c.texto.trim()) huecos.push(i + 1);
+    }
+    if (huecos.length) {
+      push("hueco-en-medio",
+        "El capítulo " + huecos.join(", ") + " está vacío y hay capítulos escritos después. " +
+          "Eso suele ser una generación que falló a medias.",
+        null, "Escríbelo o genéralo desde Capítulos; no se rellena solo para no inventar texto.",
+        huecos.join(",") + "@" + ultimoEscrito);
+    }
+    // Capítulos duplicados: mismo texto largo repetido tal cual.
+    const vistos = new Map(), duplicados = [];
+    caps.forEach(function (c, i) {
+      const t = c && typeof c.texto === "string" ? c.texto.trim().replace(/\s+/g, " ") : "";
+      if (t.length < 200) return;
+      if (vistos.has(t)) duplicados.push((vistos.get(t) + 1) + " y " + (i + 1));
+      else vistos.set(t, i);
+    });
+    if (duplicados.length) {
+      push("capitulos-duplicados",
+        "Los capítulos " + duplicados.join("; ") + " tienen exactamente el mismo texto.",
+        null, "Revisa cuál sobra y bórralo a mano; no se borra solo para no perder texto.",
+        duplicados.join(";"));
+    }
+    // Escaleta más larga que el libro pedido: no cuadra. Más corta es
+    // normal (se está planificando) y no avisa.
+    if (n >= 1 && escenas.length > n) {
+      push("escaleta-mas-larga",
+        "La escaleta tiene " + escenas.length + " escenas y el libro pide " + textoCapitulos(n) +
+          ". Corrección: subir el número pedido a " + escenas.length + " para que quepa la escaleta entera.",
+        "subir-numcaps-escaleta", "");
+    }
+    if (b.pipelineJob && b.pipelineJob.status === "running") {
+      push("revision-en-marcha",
+        "La revisión automática quedó marcada como «en marcha» de una sesión anterior. " +
+          "Corrección: dejarla en pausa para poder continuarla cuando quieras.",
+        "pausar-revision", "", b.pipelineJob.stage || "");
+    }
+  });
+  return out;
+}
+// Aplica la corrección automática de un aviso sobre el libro (mutación
+// pura, sin DOM ni guardado: guardar es cosa de la app). Devuelve true
+// si cambió algo. Nunca borra texto.
+export function aplicarCorreccionCoherencia(libro, tipo) {
+  if (!libro || !tipo) return false;
+  if (tipo === "subir-numcaps") {
+    const total = Array.isArray(libro.capitulos) ? libro.capitulos.length : 0;
+    if (total > (+libro.numCaps || 0)) { libro.numCaps = total; return true; }
+    return false;
+  }
+  if (tipo === "subir-numcaps-escaleta") {
+    const total = Array.isArray(libro.escenas) ? libro.escenas.length : 0;
+    if (total > (+libro.numCaps || 0)) { libro.numCaps = total; return true; }
+    return false;
+  }
+  if (tipo === "reparar-datos") {
+    let cambio = false;
+    if (!Array.isArray(libro.capitulos)) { libro.capitulos = []; cambio = true; }
+    libro.capitulos = libro.capitulos.map(function (c) {
+      if (c && typeof c === "object") return c;
+      cambio = true;
+      return { titulo: "", texto: "", resumen: "", resumenLen: -1 };
+    });
+    if (!(+libro.numCaps >= 1)) { libro.numCaps = Math.max(1, libro.capitulos.length); cambio = true; }
+    return cambio;
+  }
+  if (tipo === "pausar-revision") {
+    if (libro.pipelineJob && libro.pipelineJob.status === "running") {
+      libro.pipelineJob.status = "paused";
+      return true;
+    }
+    return false;
+  }
+  return false;
+}
+// «Ahora no» recordado: ignorados = { clave: firma }. Un aviso se
+// oculta solo si su firma sigue siendo la misma que cuando se ignoró.
+export function filtrarAvisosIgnorados(avisos, ignorados) {
+  const ig = ignorados && typeof ignorados === "object" ? ignorados : {};
+  return (Array.isArray(avisos) ? avisos : []).filter(function (a) { return ig[a.clave] !== a.firma; });
+}
+export function registrarAvisosIgnorados(ignorados, avisos) {
+  const ig = Object.assign({}, ignorados && typeof ignorados === "object" ? ignorados : {});
+  (Array.isArray(avisos) ? avisos : []).forEach(function (a) { ig[a.clave] = a.firma; });
+  return ig;
 }

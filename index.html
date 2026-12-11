@@ -8,6 +8,13 @@
   var BASE = "nIA_studio_v5:";
   var perfil = null;
   try { perfil = sessionStorage.getItem("nIA_perfil"); } catch (e) {}
+  // V512 (urgente): al reiniciar, sessionStorage se pierde y la app
+  // arrancaba en «Principal», que no ve los libros del perfil de David
+  // (dueño «Ares Iriarte»): cargaba solo los dos de ejemplo y guardaba
+  // ese estado incompleto en disco. El último perfil elegido se
+  // recuerda en localStorage y es el que abre al reiniciar; la sesión
+  // de cada pestaña sigue mandando si elige otro.
+  if (!perfil) { try { perfil = localStorage.getItem("nIA_perfil_activo"); } catch (e) {} }
   var tr = function (k) {
     return (perfil && perfil !== "Principal" && typeof k === "string" && k.indexOf(BASE) === 0)
       ? "nIA_studio_v5@" + perfil + ":" + k.slice(BASE.length) : k;
@@ -774,7 +781,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V511</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V512</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1759,7 +1766,7 @@ const esc = s => String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 
 function perfilMisLibros() { try { return JSON.parse(localStorage.getItem("nIA_studio_v5:mis_libros") || "[]") || []; } catch (e) { return []; } }
 // Dueño de un libro: el perfil que lo creó (su ID). Los libros sin dueño (todos los anteriores) son del perfil con id «Ares Iriarte» (en pantalla se ve como «Iris Alcázar»; el id no se cambia para no perder los guardados).
-function duenoDe(b) { return (b && b.perfil) || "Ares Iriarte"; }
+function duenoDe(b) { return duenoLibro(b); }
 function makeBook(title, opts = {}) {
   const b = makeBookRaw(title, opts);
   b.perfil = window.NIA_PERFIL || "Principal";
@@ -1970,12 +1977,23 @@ function loadStore() {
       } catch (e) {}
     });
   }
-  if (!list.length) {
-    list.push(makeBook("El susurro del espejo", { numCaps: 30 }));
-    list.push(makeBook("Nueva novela", { numCaps: 30 }));
+  // V512: un perfil nuevo empieza vacío de verdad. Antes se sembraban
+  // «El susurro del espejo» y «Nueva novela» en cualquier perfil sin
+  // libros guardados, y la revisión al arrancar los marcaba (1 capítulo
+  // en la lista de 30 pedidos). Solo el perfil histórico siembra los
+  // libros de ejemplo la primera vez. Y solo se cargan los libros del
+  // perfil activo: ningún perfil ve los de otro.
+  const yoPerfil = window.NIA_PERFIL || "Principal";
+  const propios = librosDelPerfil(list, yoPerfil);
+  window.__SEMILLAS_ARRANQUE = [];
+  if (!propios.length && debeSembrarLibrosEjemplo(yoPerfil)) {
+    const s1 = makeBook("El susurro del espejo", { numCaps: 30 });
+    const s2 = makeBook("Nueva novela", { numCaps: 30 });
+    propios.push(s1, s2);
+    window.__SEMILLAS_ARRANQUE = [s1.id, s2.id];
   }
-  DB_BOOKS = { libros: list, activo: (idxData && list.some(x => x.id === idxData.activo)) ? idxData.activo : list[0].id };
-  CUR_BOOK = DB_BOOKS.libros.find(x => x.id === DB_BOOKS.activo) || DB_BOOKS.libros[0];
+  DB_BOOKS = { libros: propios, activo: (idxData && propios.some(x => x.id === idxData.activo)) ? idxData.activo : (propios[0] ? propios[0].id : null) };
+  CUR_BOOK = DB_BOOKS.libros.find(x => x.id === DB_BOOKS.activo) || DB_BOOKS.libros[0] || null;
   MS_AUDIT_DATA = (CUR_BOOK && CUR_BOOK.auditData) || null;
   migrateBigCovers();
   try { repararFormatoCapitulos(); } catch (e) { console.warn("No pude reparar el formato", e); }
@@ -2623,7 +2641,7 @@ function guiasGuardar(g) { try { localStorage.setItem(GUIAS_KEY, JSON.stringify(
 // Archivo «_biblioteca_referencias.json» dentro de la carpeta de libros (junto a los libros y _indice.json)
 const REFS_FILE = "_biblioteca_referencias.json";
 // Perfil distinto de Principal: su biblioteca va en su propio archivo, que empieza vacío
-function esPerfilVacio() { return !!(window.NIA_PERFIL && window.NIA_PERFIL.indexOf("np_") === 0); }   // perfiles creados con vacío (los antiguos siguen con lo compartido)
+function esPerfilVacio() { return esPerfilNuevoVacio(window.NIA_PERFIL); }   // V512: perfiles creados con vacío; ahora sí se usa (arranque sin libros sembrados)
 function refsFileName() { return (window.NIA_PERFIL === "Ares Iriarte" || !window.NIA_PERFIL) ? REFS_FILE : "_biblioteca_referencias_" + window.NIA_PERFIL + ".json"; } // V502: el id «Ares Iriarte» se mantiene aquí a propósito (es la clave de la biblioteca); solo cambia el nombre visible.
 let REFS_TIMER = null;
 function scheduleRefsDiskSave() {
@@ -3004,13 +3022,13 @@ async function borrarArchivoDeLibro(id) {
     let name = BOOK_FILE_NAMES[id];
     if (!name) {
       for await (const [n, fh] of DIR_HANDLE.entries()) {
-        if (fh.kind !== "file" || !n.endsWith(".json") || n === "_indice.json") continue;
+        if (fh.kind !== "file" || !n.endsWith(".json") || n.indexOf("_indice") === 0 || n.indexOf("_estado") === 0 || n === "_perfiles.json") continue;
         try { const d = JSON.parse(await (await fh.getFile()).text()); if (d && d.libro && d.libro.id === id) { name = n; break; } } catch (e) {}
       }
     }
     if (name) await DIR_HANDLE.removeEntry(name);
     delete BOOK_FILE_NAMES[id];
-    await writeFileIn("_indice.json", diskIndexPayload());
+    await writeFileIn(archivoIndicePerfil(), diskIndexPayload());
   } catch (e) {
     showBannerError("No pude borrar el archivo del libro en la carpeta (" + e.message + "). Bórralo a mano o volverá al recargar.");
   }
@@ -3551,6 +3569,7 @@ function switchPage(tabName) {
 
 function renderIdeasPage() {
   cargarIdeasGuardadas();
+  if (!CUR_BOOK) { pintarSinLibros(); return; }
   pintarIdeasGuardadas();
   $("#bookTitleInput").value = CUR_BOOK.titulo || "";
   $("#ideasFormatSelect").value = CUR_BOOK.bible.formato || "novela";
@@ -3622,6 +3641,7 @@ function renderIdeasPage() {
 }
 
 function renderBiblePage() {
+  if (!CUR_BOOK) { pintarSinLibros(); return; }
   const bb = CUR_BOOK.bible;
   if (!bb.pov) bb.pov = "tercera limitada";
   if (!bb.tiempo) bb.tiempo = "pasado";
@@ -3705,6 +3725,7 @@ function sincronizarCapitulos(book) {
   }
 }
 function renderChaptersPage() {
+  if (!CUR_BOOK) { pintarSinLibros(); return; }
   sincronizarCapitulos(CUR_BOOK);
   const ci = $("#chapCountInp"); if (ci && document.activeElement !== ci) ci.value = String(CUR_BOOK.numCaps || 30);
   const written = (CUR_BOOK.capitulos || []).filter(c => c.texto && c.texto.trim()).length;
@@ -3913,6 +3934,7 @@ function renderMsAuditFindings() {
   });
 }
 function renderPublishPage() {
+  if (!CUR_BOOK) { pintarSinLibros(); return; }
   if (typeof refrescarTrad === "function") refrescarTrad();
   if (!CUR_BOOK.pub) CUR_BOOK.pub = {};
   $("#pubBookSub").textContent = `Prepara la edición profesional de «${CUR_BOOK.titulo || "Sin título"}» y descárgala en .epub, .pdf o .docx.`;
@@ -6570,13 +6592,13 @@ function nombresProtegidosOk(antes, despues, nombres) {
   });
 }
 
-// src/backup.js — V511
+// src/backup.js — V512
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-const BACKUP_VERSION = "V511";
+const BACKUP_VERSION = "V512";
 const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 function snapshotId(fechaIso) {
@@ -6685,7 +6707,7 @@ function crearArmadorRestaurar(opts = {}) {
   };
 }
 
-// src/drive.js — V511
+// src/drive.js — V512
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -6695,7 +6717,7 @@ const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 const DRIVE_APP_PROP_KEY = "irisAlcazar";
 const DRIVE_APP_PROP_VALUE = "copia-drive";
-const DRIVE_VERSION = "V511";
+const DRIVE_VERSION = "V512";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json
@@ -6846,7 +6868,7 @@ function clientIdValido(id) {
   return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(id || "").trim());
 }
 
-// src/storage.js — V511
+// src/storage.js — V512
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -7205,7 +7227,197 @@ function fusionarLibros(memoria, disco) {
   return { libros: Array.from(porId.values()), deMemoria: deMemoria, deDisco: deDisco };
 }
 
-// src/revision.js — V511
+// ===== V512: perfiles aislados y revisión al arrancar sin falsos avisos =====
+// David creó un perfil nuevo («que no debería haber nada») y le salió
+// «Revisión al arrancar» con «El susurro del espejo» y «Nueva novela»:
+// «Tiene 1 capítulos en la lista, pero se han pedido 30». Causa doble:
+// (1) loadStore sembraba esos dos libros por defecto en CUALQUIER
+// perfil sin libros guardados, también en uno recién creado vacío
+// (esPerfilVacio existía pero no se usaba en ningún sitio), y
+// (2) el diagnóstico trataba como error un libro en curso (1 capítulo
+// en la lista de 30 pedidos), que es lo normal al empezar. Además,
+// «Ahora no» no se recordaba y el aviso volvía en cada arranque.
+// Dueño de un libro: el perfil que lo creó. Los libros sin dueño (los
+// anteriores a los perfiles) son del id «Ares Iriarte», que se conserva
+// a propósito desde V502 para no huérfanos libros ni copias.
+const PERFIL_DUENO_LEGADO = "Ares Iriarte";
+function duenoLibro(libro) {
+  return (libro && libro.perfil) || PERFIL_DUENO_LEGADO;
+}
+function librosDelPerfil(libros, perfil) {
+  const yo = perfil || "Principal";
+  return (Array.isArray(libros) ? libros : []).filter(function (b) { return b && duenoLibro(b) === yo; });
+}
+// Perfiles creados con «Crear vacío» (id np_…): empiezan sin libros,
+// sin cola y sin avisos de otros perfiles. Los perfiles antiguos con
+// nombre siguen viendo lo suyo (sus libros llevan su id de dueño).
+function esPerfilNuevoVacio(perfil) {
+  return typeof perfil === "string" && perfil.indexOf("np_") === 0;
+}
+// Solo el perfil histórico siembra los libros de ejemplo la primera
+// vez. Un perfil nuevo (o cualquier otro) sin libros empieza vacío.
+function debeSembrarLibrosEjemplo(perfil) {
+  return !perfil || perfil === "Principal" || perfil === PERFIL_DUENO_LEGADO;
+}
+// Archivos de estado en la carpeta compartida: cada perfil tiene los
+// suyos para no pisarse el índice ni la cola/configuración. El perfil
+// histórico conserva los nombres de siempre (_indice.json,
+// _estado.json) para no huérfanos nada de David.
+function nombreArchivoPerfil(base, perfil) {
+  if (!perfil || perfil === "Principal" || perfil === PERFIL_DUENO_LEGADO) return base;
+  return base.replace(/\.json$/, "") + "_" + String(perfil).replace(/[^A-Za-z0-9_-]/g, "_") + ".json";
+}
+// Clave del historial de copias: la histórica no se renombra (las
+// copias de David viven ahí); cada perfil nuevo tiene la suya, así
+// ningún perfil ve ni restaura las copias de otro.
+function claveCopiasPerfil(perfil) {
+  if (!perfil || perfil === "Principal" || perfil === PERFIL_DUENO_LEGADO) return "nia_backups_v499";
+  return "nia_backups_v499@" + perfil;
+}
+function textoCapitulos(n) {
+  return n + (n === 1 ? " capítulo" : " capítulos");
+}
+function capituloConContenido(c) {
+  return !!(c && typeof c === "object" &&
+    ((typeof c.texto === "string" && c.texto.trim()) || (typeof c.titulo === "string" && c.titulo.trim())));
+}
+// Diagnóstico de coherencia al arrancar (puro): solo inconsistencias
+// reales. Un libro en curso (menos capítulos en la lista que los
+// pedidos, escaleta más corta que el objetivo) NO es un error y no
+// avisa. Cada aviso lleva clave + firma: si David pulsa «Ahora no» se
+// recuerda esa firma y no se repite; si la situación cambia, la firma
+// cambia y vuelve a avisar. fix = tipo de corrección automática o
+// null si hay que revisarlo a mano (aviso explica qué hacer).
+function diagnosticarCoherencia(libros, perfil) {
+  const out = [];
+  librosDelPerfil(libros, perfil).forEach(function (b) {
+    const capsEsLista = Array.isArray(b.capitulos);
+    const caps = capsEsLista ? b.capitulos : [];
+    const n = +b.numCaps || 0;
+    const escenas = Array.isArray(b.escenas) ? b.escenas : [];
+    const base = { libroId: b.id, titulo: b.titulo || "Sin título" };
+    const push = function (tipo, texto, fix, aviso, firmaExtra) {
+      out.push(Object.assign({}, base, {
+        tipo: tipo, texto: texto, fix: fix || null, aviso: aviso || "",
+        clave: b.id + ":" + tipo,
+        firma: [caps.length, n, escenas.length, firmaExtra || ""].join("/"),
+      }));
+    };
+    // Datos dañados: lista de capítulos que no es lista, entradas que
+    // no son capítulos o número pedido inválido habiendo capítulos.
+    const entradasDanadas = caps.filter(function (c) { return !c || typeof c !== "object"; }).length;
+    if (!capsEsLista || entradasDanadas > 0 || (n < 1 && caps.length > 0)) {
+      push("datos-danados",
+        "Sus datos de capítulos están dañados (" +
+          (!capsEsLista ? "la lista de capítulos no es una lista" :
+            entradasDanadas > 0 ? entradasDanadas + " entrada(s) de capítulo no válidas" :
+            "el número de capítulos pedidos no es válido") +
+          "). Corrección: dejar la lista limpia y el número pedido en " +
+          textoCapitulos(Math.max(1, caps.length)) + ", sin borrar texto.",
+        "reparar-datos", "", entradasDanadas);
+    }
+    // Sobran capítulos CON contenido por encima de los pedidos: eso sí
+    // no cuadra. Corrección: subir el número pedido, nunca borrar texto.
+    if (n >= 1 && caps.length > n && caps.slice(n).some(capituloConContenido)) {
+      push("sobran-con-texto",
+        "Tiene " + textoCapitulos(caps.length) + " en la lista con contenido, pero se han pedido " + n +
+          ". Corrección: subir el número pedido a " + caps.length + " (no se borra ningún texto).",
+        "subir-numcaps", "", caps.slice(n).filter(capituloConContenido).length);
+    }
+    // Huecos en medio: capítulo vacío con capítulos escritos después.
+    let ultimoEscrito = -1;
+    caps.forEach(function (c, i) { if (c && typeof c.texto === "string" && c.texto.trim()) ultimoEscrito = i; });
+    const huecos = [];
+    for (let i = 0; i < ultimoEscrito; i++) {
+      const c = caps[i];
+      if (!c || typeof c.texto !== "string" || !c.texto.trim()) huecos.push(i + 1);
+    }
+    if (huecos.length) {
+      push("hueco-en-medio",
+        "El capítulo " + huecos.join(", ") + " está vacío y hay capítulos escritos después. " +
+          "Eso suele ser una generación que falló a medias.",
+        null, "Escríbelo o genéralo desde Capítulos; no se rellena solo para no inventar texto.",
+        huecos.join(",") + "@" + ultimoEscrito);
+    }
+    // Capítulos duplicados: mismo texto largo repetido tal cual.
+    const vistos = new Map(), duplicados = [];
+    caps.forEach(function (c, i) {
+      const t = c && typeof c.texto === "string" ? c.texto.trim().replace(/\s+/g, " ") : "";
+      if (t.length < 200) return;
+      if (vistos.has(t)) duplicados.push((vistos.get(t) + 1) + " y " + (i + 1));
+      else vistos.set(t, i);
+    });
+    if (duplicados.length) {
+      push("capitulos-duplicados",
+        "Los capítulos " + duplicados.join("; ") + " tienen exactamente el mismo texto.",
+        null, "Revisa cuál sobra y bórralo a mano; no se borra solo para no perder texto.",
+        duplicados.join(";"));
+    }
+    // Escaleta más larga que el libro pedido: no cuadra. Más corta es
+    // normal (se está planificando) y no avisa.
+    if (n >= 1 && escenas.length > n) {
+      push("escaleta-mas-larga",
+        "La escaleta tiene " + escenas.length + " escenas y el libro pide " + textoCapitulos(n) +
+          ". Corrección: subir el número pedido a " + escenas.length + " para que quepa la escaleta entera.",
+        "subir-numcaps-escaleta", "");
+    }
+    if (b.pipelineJob && b.pipelineJob.status === "running") {
+      push("revision-en-marcha",
+        "La revisión automática quedó marcada como «en marcha» de una sesión anterior. " +
+          "Corrección: dejarla en pausa para poder continuarla cuando quieras.",
+        "pausar-revision", "", b.pipelineJob.stage || "");
+    }
+  });
+  return out;
+}
+// Aplica la corrección automática de un aviso sobre el libro (mutación
+// pura, sin DOM ni guardado: guardar es cosa de la app). Devuelve true
+// si cambió algo. Nunca borra texto.
+function aplicarCorreccionCoherencia(libro, tipo) {
+  if (!libro || !tipo) return false;
+  if (tipo === "subir-numcaps") {
+    const total = Array.isArray(libro.capitulos) ? libro.capitulos.length : 0;
+    if (total > (+libro.numCaps || 0)) { libro.numCaps = total; return true; }
+    return false;
+  }
+  if (tipo === "subir-numcaps-escaleta") {
+    const total = Array.isArray(libro.escenas) ? libro.escenas.length : 0;
+    if (total > (+libro.numCaps || 0)) { libro.numCaps = total; return true; }
+    return false;
+  }
+  if (tipo === "reparar-datos") {
+    let cambio = false;
+    if (!Array.isArray(libro.capitulos)) { libro.capitulos = []; cambio = true; }
+    libro.capitulos = libro.capitulos.map(function (c) {
+      if (c && typeof c === "object") return c;
+      cambio = true;
+      return { titulo: "", texto: "", resumen: "", resumenLen: -1 };
+    });
+    if (!(+libro.numCaps >= 1)) { libro.numCaps = Math.max(1, libro.capitulos.length); cambio = true; }
+    return cambio;
+  }
+  if (tipo === "pausar-revision") {
+    if (libro.pipelineJob && libro.pipelineJob.status === "running") {
+      libro.pipelineJob.status = "paused";
+      return true;
+    }
+    return false;
+  }
+  return false;
+}
+// «Ahora no» recordado: ignorados = { clave: firma }. Un aviso se
+// oculta solo si su firma sigue siendo la misma que cuando se ignoró.
+function filtrarAvisosIgnorados(avisos, ignorados) {
+  const ig = ignorados && typeof ignorados === "object" ? ignorados : {};
+  return (Array.isArray(avisos) ? avisos : []).filter(function (a) { return ig[a.clave] !== a.firma; });
+}
+function registrarAvisosIgnorados(ignorados, avisos) {
+  const ig = Object.assign({}, ignorados && typeof ignorados === "object" ? ignorados : {});
+  (Array.isArray(avisos) ? avisos : []).forEach(function (a) { ig[a.clave] = a.firma; });
+  return ig;
+}
+
+// src/revision.js — V512
 // Revisión automática del libro (continuidad + RAE + lector 0), lógica
 // pura sin DOM: caché por hash, deduplicación y verificación de fallos,
 // correcciones por fragmentos verificados, parada temprana e informe.
@@ -7221,7 +7433,7 @@ function fusionarLibros(memoria, disco) {
 // comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
 // tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
 // no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
-const REVISION_VERSION = "V511";
+const REVISION_VERSION = "V512";
 const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
 
 // Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
@@ -7498,7 +7710,7 @@ function trocearPorParrafos(texto, maxChars) {
   return bloques;
 }
 
-// src/glue.js — V511 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V512 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -7507,7 +7719,9 @@ function trocearPorParrafos(texto, maxChars) {
 // V500: la clave NO se renombra a v500 a propósito: las copias de la
 // V499 viven bajo esta clave y renombrarla las dejaría huérfanas.
 // La versión de cada copia va dentro del snapshot (BACKUP_VERSION).
-const NIA_BACKUP_LS_KEY = "nia_backups_v499";
+// V512: cada perfil nuevo tiene su propio historial de copias; el
+// perfil histórico conserva la clave de siempre (claveCopiasPerfil).
+const NIA_BACKUP_LS_KEY = claveCopiasPerfil(typeof window !== "undefined" ? window.NIA_PERFIL : "");
 const niaGuardarDebounced = debounce(function () { try { saveStore(); } catch (e) { showBannerError(quotaErrorMessage(e, "guardar")); } }, 400);
 
 // ---------- Puntuación / Humanizador (Trabajo 1) ----------
@@ -7775,7 +7989,13 @@ function niaRestaurarCopia(id, opts) {
   // V500: validateSnapshot ya lo comprueba, pero se verifica otra vez
   // antes de asignar: sin libros (array) la app se rompería.
   if (!Array.isArray(payload.libros)) { showBannerError("Esa copia no trae libros válidos; no se ha restaurado nada."); return false; }
-  DB_BOOKS.libros = payload.libros;
+  // V512: ningún perfil ve ni toca los libros de otro. Si la copia es
+  // de este perfil se restauran los suyos; si no trae ninguno de este
+  // perfil (copia importada a mano), al restaurarla aquí pasan a ser
+  // de este perfil, que es lo que David está pidiendo al pulsar.
+  const yoPerfil = (typeof window !== "undefined" && window.NIA_PERFIL) || "Principal";
+  const propios = librosDelPerfil(payload.libros, yoPerfil);
+  DB_BOOKS.libros = propios.length ? propios : payload.libros.map(function (b) { return Object.assign({}, b, { perfil: yoPerfil }); });
   DB_BOOKS.activo = payload.activo;
   CUR_BOOK = DB_BOOKS.libros.find(function (x) { return x.id === DB_BOOKS.activo; }) || DB_BOOKS.libros[0];
   if (!CUR_BOOK) { showBannerError("La copia se restauró pero no trae ningún libro; revisa la lista de copias."); niaRenderBackups(); return false; }
@@ -7833,7 +8053,10 @@ function niaVerificarArranque() {
     if (!Array.isArray(ultima.payload.libros)) {
       showBannerError("La última copia buena no trae libros válidos; no se ha restaurado nada.");
     } else {
-      DB_BOOKS.libros = ultima.payload.libros; DB_BOOKS.activo = ultima.payload.activo;
+      const yoPerfil = (typeof window !== "undefined" && window.NIA_PERFIL) || "Principal";
+      const propios = librosDelPerfil(ultima.payload.libros, yoPerfil);
+      DB_BOOKS.libros = propios.length ? propios : ultima.payload.libros.map(function (b) { return Object.assign({}, b, { perfil: yoPerfil }); });
+      DB_BOOKS.activo = ultima.payload.activo;
       CUR_BOOK = DB_BOOKS.libros.find(function (x) { return x.id === DB_BOOKS.activo; }) || DB_BOOKS.libros[0];
       if (!CUR_BOOK) {
         showBannerError("La última copia buena no trae ningún libro; no se ha restaurado nada.");
@@ -10323,8 +10546,16 @@ function pintarMarcaLibro() {
   const el = document.getElementById("brandBook");
   if (el) el.textContent = CUR_BOOK && CUR_BOOK.titulo ? "· " + CUR_BOOK.titulo : "";
 }
+// V512: perfil sin libros (recién creado): estado vacío claro, sin
+// libros de otros perfiles y sin diálogo de revisión.
+function pintarSinLibros() {
+  const t = $("#bookTitleInput"); if (t) t.value = "";
+  const bb = document.getElementById("brandBook"); if (bb) bb.textContent = "";
+  mostrarEnBarra("Este perfil está vacío. Pulsa «+ Nuevo libro» para crear tu primer libro aquí.");
+}
 function renderAll() {
   renderSidebar();
+  if (!CUR_BOOK) { pintarMarcaLibro(); pintarSinLibros(); return; }
   pintarMarcaLibro();
   const activeBtn = document.querySelector("#topTabs button.active");
   switchPage(activeBtn ? activeBtn.dataset.tab : "ideas");
@@ -11069,6 +11300,14 @@ let DIRTY = false;
 let DIRTY_IDS = new Set();  // libros pendientes de escribir (solo esos se reescriben)
 let DISK_TIMER = null;
 let BOOK_FILE_NAMES = {};   // id de libro -> nombre de su archivo
+// V512 (urgente): hasta que la carpeta se ha leído y fusionado una vez,
+// NO se escribe nada en disco. Antes, al reiniciar en el perfil
+// equivocado, el estado incompleto (los dos libros de ejemplo) se
+// guardaba encima del índice/estado de la carpeta a los pocos segundos.
+let DISCO_CARGADO = false;
+let DISCO_LIBROS_OTROS_PERFILES = 0;
+function archivoIndicePerfil() { return nombreArchivoPerfil("_indice.json", window.NIA_PERFIL); }
+function archivoEstadoPerfil() { return nombreArchivoPerfil("_estado.json", window.NIA_PERFIL); }
 
 function idbOpen() {
   return new Promise((res, rej) => {
@@ -11286,6 +11525,7 @@ function writeToDisk() {
 }
 async function writeDirtyNow() {
   if (!DIR_HANDLE || FILE_PENDING) return;
+  if (!DISCO_CARGADO) return;   // V512: primero leer y fusionar la carpeta, luego escribir
   const ids = [...DIRTY_IDS];
   if (!ids.length) return;
   DIRTY_IDS.clear();
@@ -11297,7 +11537,7 @@ async function writeDirtyNow() {
     try { await writeOneBookFile(b); }
     catch (e) { DIRTY_IDS.add(id); fallidos.push(b.titulo); }
   }
-  try { await writeFileIn("_indice.json", diskIndexPayload()); } catch (e) {}
+  try { await writeFileIn(archivoIndicePerfil(), diskIndexPayload()); } catch (e) {}
   BUSY_SAVING = false;
   if (fallidos.length) {
     BUSY_SAVE_MSG = "Guardado pendiente"; renderBusyBar();
@@ -11387,6 +11627,7 @@ async function niaDiscoGuardar(opts) {
   opts = opts || {};
   if (DISCO_EN_CURSO) return { ok: false, motivo: "en-curso" };
   if (!DIR_HANDLE || FILE_PENDING) { niaDiscoPintar(); return { ok: false, motivo: DIR_HANDLE ? "pendiente-permiso" : "sin-carpeta" }; }
+  if (!DISCO_CARGADO) return { ok: false, motivo: "cargando-carpeta" };   // V512: nunca pisar el disco con un estado sin fusionar
   DISCO_EN_CURSO = true;
   try {
     const payload = niaDrivePayload(); // todos los libros (con streaming), cola, config sin claves, ideas
@@ -11402,8 +11643,8 @@ async function niaDiscoGuardar(opts) {
       try { await writeOneBookFile(b); }
       catch (e) { fallidos.push((b.titulo || "Sin título") + ": " + String(e && e.message || e).slice(0, 120)); }
     }
-    await writeFileIn("_indice.json", JSON.stringify({ version: 4, guardado: new Date().toISOString(), activo: payload.activo, orden: payload.libros.map(x => x.id) }, null, 1));
-    await writeFileIn("_estado.json", JSON.stringify({
+    await writeFileIn(archivoIndicePerfil(), JSON.stringify({ version: 4, guardado: new Date().toISOString(), activo: payload.activo, orden: payload.libros.map(x => x.id) }, null, 1));
+    await writeFileIn(archivoEstadoPerfil(), JSON.stringify({
       version: 1, guardado: new Date().toISOString(), activo: payload.activo,
       cola: payload.cola, config: payload.config, configSinClaves: true,
       ideas: payload.ideas, perfil: payload.perfil,
@@ -11455,18 +11696,25 @@ async function connectFolder(legacyLibros = null) {
   }
   for await (const [name, fh] of DIR_HANDLE.entries()) {
     if (fh.kind !== "file" || !name.endsWith(".json")) continue;
-    if (name === "_indice.json") { try { indice = JSON.parse(await (await fh.getFile()).text()); } catch (e) {} continue; }
+    if (name === archivoIndicePerfil()) { try { indice = JSON.parse(await (await fh.getFile()).text()); } catch (e) {} continue; }
     if (name === "_perfiles.json") continue;   // lista de perfiles: ya se leyó arriba
-    if (name === "_estado.json") continue;     // cola/configuración (V510), no es un libro
+    if (name.indexOf("_indice") === 0 || name.indexOf("_estado") === 0) continue;   // índice/estado de este u otro perfil, no son libros
     if (name === refsFileName()) { try { refsDoc = JSON.parse(await (await fh.getFile()).text()); } catch (e) {} continue; }
     if (name.indexOf("_biblioteca_referencias") === 0) continue;   // las bibliotecas de otros perfiles no son libros
     try { const b = await readBookFileHandle(fh); libros.push(b); nombres[b.id] = name; }
     catch (e) { archivosDanados.push(name); console.warn("Archivo ignorado: " + name + " (" + e.message + ")"); }
   }
-  // Cada perfil solo ve los libros que creó (dueño = perfil)
+  // Cada perfil solo ve los libros que creó (dueño = perfil). V512: los
+  // de otros perfiles NO se ignoran en silencio: se cuentan y, si este
+  // perfil tiene pocos o ninguno, se avisa para cambiar al perfil dueño
+  // (era el caso de David al reiniciar: sus libros seguían en la
+  // carpeta, pero el perfil activo no era el suyo).
   const yo = window.NIA_PERFIL || "Principal";
+  const deOtros = libros.filter(b => duenoDe(b) !== yo);
+  DISCO_LIBROS_OTROS_PERFILES = deOtros.length;
   libros = libros.filter(b => duenoDe(b) === yo);
-  BOOK_FILE_NAMES = nombres;
+  BOOK_FILE_NAMES = {};
+  libros.forEach(b => { if (nombres[b.id]) BOOK_FILE_NAMES[b.id] = nombres[b.id]; });
   FILE_PENDING = false; DIRTY = false;
   // La biblioteca de referencias: si hay archivo en la carpeta, manda; si no, se crea con lo que hay en el navegador
   if (refsDoc && typeof window.bibliotecaCargar === "function") window.bibliotecaCargar(refsDoc);
@@ -11480,6 +11728,13 @@ async function connectFolder(legacyLibros = null) {
     const enMemoria = (DB_BOOKS.libros || []).filter(b => duenoDe(b) === yo);
     const fusion = fusionarLibros(enMemoria, libros);
     libros = fusion.libros;
+    // V512: si el disco trae libros reales, los de ejemplo sembrados en
+    // este arranque y aún vacíos no deben quedarse tapando la lista.
+    const semillas = window.__SEMILLAS_ARRANQUE || [];
+    if (semillas.length && libros.some(b => semillas.indexOf(b.id) < 0)) {
+      libros = libros.filter(b => semillas.indexOf(b.id) < 0 || contenidoLibro(b).palabras > 0 || (b.escenas || []).length > 0);
+      window.__SEMILLAS_ARRANQUE = [];
+    }
     const orden = indice && Array.isArray(indice.orden) ? indice.orden : [];
     const pos = id => (orden.indexOf(id) >= 0 ? orden.indexOf(id) : 9999);
     libros.sort((x, y) => pos(x.id) - pos(y.id));
@@ -11494,10 +11749,17 @@ async function connectFolder(legacyLibros = null) {
       mostrarEnBarra("✓ Rescatados " + fusion.deMemoria.length + " libro(s) más nuevos que había en el navegador y volcados a la carpeta «" + DIR_HANDLE.name + "».");
     }
   } else {
-    if (legacyLibros && legacyLibros.length) { DB_BOOKS.libros = legacyLibros; CUR_BOOK = DB_BOOKS.libros.find(x => x.id === DB_BOOKS.activo) || DB_BOOKS.libros[0]; DB_BOOKS.activo = CUR_BOOK.id; }
+    const legacyPropios = librosDelPerfil(legacyLibros || [], yo);
+    if (legacyPropios.length) { DB_BOOKS.libros = legacyPropios; CUR_BOOK = DB_BOOKS.libros.find(x => x.id === DB_BOOKS.activo) || DB_BOOKS.libros[0]; DB_BOOKS.activo = CUR_BOOK ? CUR_BOOK.id : null; }
     DB_BOOKS.libros.forEach(b => DIRTY_IDS.add(b.id));
+    DISCO_CARGADO = true;   // carpeta leída: ya se puede escribir (solo lo de este perfil)
     await writeToDisk();
     renderAll();
+  }
+  DISCO_CARGADO = true;
+  if (DISCO_LIBROS_OTROS_PERFILES > 0 && DB_BOOKS.libros.length <= 2) {
+    const duenos = [...new Set(deOtros.map(b => nombrePerfilVisible(duenoDe(b))))];
+    showBannerError("⚠ En la carpeta «" + DIR_HANDLE.name + "» hay " + DISCO_LIBROS_OTROS_PERFILES + " libro(s) de otro perfil (" + duenos.join(", ") + ") que no se ven en este perfil («" + nombrePerfilVisible(yo) + "»). No se han borrado ni tocado. Si son los tuyos, cambia de perfil con el botón 👤 de abajo a la izquierda.");
   }
   setFileStatus("✓ Carpeta «" + DIR_HANDLE.name + "» · " + DB_BOOKS.libros.length + " libro(s)");
   updateDiskButton();
@@ -11630,33 +11892,35 @@ document.addEventListener("click", e => {
   enqueueJob(etiqueta, () => { const r = b.onclick.call(b, new MouseEvent("click")); return r; }, b.id, libro);
 }, true);
 
-// ===== Revisión al arrancar: detecta datos que no cuadran y deja elegir qué corregir =====
+// ===== Revisión al arrancar (V512): solo inconsistencias reales =====
+// Antes marcaba como error un libro en curso (1 capítulo en la lista de
+// 30 pedidos) y salía en cada arranque, también en un perfil nuevo
+// recién creado (loadStore sembraba dos libros de ejemplo). Ahora el
+// diagnóstico es puro (diagnosticarCoherencia en src/storage.js), solo
+// mira los libros del perfil activo, «Ahora no» se recuerda por aviso
+// y firma, y «Aplicar las marcadas» guarda de verdad en disco.
+const COHER_IGNORADOS_KEY = "nIA_studio_v5:coher_ignorados";   // clave por perfil (envoltorio de perfiles)
+function coherIgnoradosLeer() {
+  try { return JSON.parse(localStorage.getItem(COHER_IGNORADOS_KEY) || "{}") || {}; } catch (e) { return {}; }
+}
+function coherIgnoradosGuardar(ig) {
+  try { localStorage.setItem(COHER_IGNORADOS_KEY, JSON.stringify(ig || {})); } catch (e) {}
+}
 function diagnosticarLibros() {
-  const out = [];
-  DB_BOOKS.libros.forEach(b => {
-    const caps = Array.isArray(b.capitulos) ? b.capitulos : [];
-    const n = +b.numCaps || 0;
-    const fmt = (b.bible && b.bible.formato) || "novela";
-    const rec = CAPS_RECOMENDADOS[fmt];
-    const hayTexto = caps.some(c => c && (c.texto || "").trim());
-    const hayEsc = (b.escenas || []).length > 0;
-    if (caps.length !== n) out.push({ libro: b, texto: "Tiene " + caps.length + " capítulos en la lista, pero se han pedido " + n + ".", fix: () => sincronizarCapitulos(b) });
-    if (rec && fmt !== "novela" && n === 30 && !hayTexto && !hayEsc) out.push({ libro: b, texto: "Formato «" + fmt + "» con 30 capítulos. El sugerido es " + rec[0] + ". Aún no tiene escaleta ni texto.", fix: () => { b.numCaps = rec[0]; sincronizarCapitulos(b); } });
-    if (hayEsc && b.escenas.length !== n) out.push({ libro: b, texto: "La escaleta tiene " + b.escenas.length + " escenas y el libro pide " + n + " capítulos.", fix: null, aviso: "Regenera la escaleta desde Capítulos para que cuadre." });
-    if (b.pipelineJob && b.pipelineJob.status === "running") out.push({ libro: b, texto: "Quedó marcado como «en marcha» de una sesión anterior.", fix: () => { b.pipelineJob.status = "paused"; } });
-  });
-  return out;
+  return diagnosticarCoherencia(DB_BOOKS.libros || [], window.NIA_PERFIL || "Principal")
+    .map(it => Object.assign({}, it, { libro: (DB_BOOKS.libros || []).find(b => b.id === it.libroId) }))
+    .filter(it => it.libro);
 }
 function revisarCoherenciaInicio() {
   if (JOB_QUEUE.length || JOB_RUNNING || document.getElementById("coherModalBg")) return;
-  const lista = diagnosticarLibros();
+  const lista = filtrarAvisosIgnorados(diagnosticarLibros(), coherIgnoradosLeer());
   if (!lista.length) return;
   const bg = document.createElement("div");
   bg.id = "coherModalBg";
   bg.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px";
   bg.innerHTML = '<div style="background:#fff;color:#0f172a;border-radius:12px;max-width:560px;width:100%;max-height:80vh;overflow:auto;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,.3)">'
     + '<h3 style="margin:0 0 6px">Revisión al arrancar</h3>'
-    + '<p style="margin:0 0 10px;font-size:.9rem">He encontrado ' + lista.length + ' cosa(s) que no cuadran. Marca las que quieres corregir automáticamente.</p>'
+    + '<p style="margin:0 0 10px;font-size:.9rem">He encontrado ' + lista.length + (lista.length === 1 ? ' cosa que no cuadra' : ' cosas que no cuadran') + ' en este perfil. Marca las que quieres corregir automáticamente; cada aviso dice qué hará la corrección. Si pulsas «Ahora no», no te lo vuelvo a enseñar salvo que la situación cambie.</p>'
     + '<div id="coherList"></div>'
     + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button type="button" class="btn sm" id="coherNo">Ahora no</button><button type="button" class="btn primary sm" id="coherOk">Aplicar las marcadas</button></div></div>';
   document.body.appendChild(bg);
@@ -11665,17 +11929,36 @@ function revisarCoherenciaInicio() {
     const row = document.createElement("label");
     row.style.cssText = "display:flex;gap:8px;align-items:flex-start;border:1px solid #cbd5e1;border-radius:8px;padding:8px;margin-bottom:6px;font-size:.88rem";
     row.innerHTML = '<input type="checkbox" data-i="' + i + '" style="margin-top:3px"' + (it.fix ? ' checked' : ' disabled') + '>'
-      + '<span><strong>«' + esc(it.libro.titulo || "libro") + '»</strong><br>' + esc(it.texto) + (it.fix ? '' : '<br><em>' + esc(it.aviso || "Revísalo a mano.") + '</em>') + '</span>';
+      + '<span><strong>«' + esc(it.titulo) + '»</strong><br>' + esc(it.texto) + (it.fix ? '' : '<br><em>' + esc(it.aviso || "Revísalo a mano.") + '</em>') + '</span>';
     cont.appendChild(row);
   });
-  bg.querySelector("#coherNo").onclick = () => bg.remove();
-  bg.querySelector("#coherOk").onclick = () => {
-    const marcados = [...bg.querySelectorAll("input[type=checkbox]:checked")].map(c => lista[+c.dataset.i]);
-    marcados.forEach(it => { try { it.fix(); } catch (e) {} });
-    [...new Set(marcados.map(m => m.libro))].forEach(b => saveSpecificBook(b, true));
+  bg.querySelector("#coherNo").onclick = () => {
+    // Se recuerda la decisión para estos avisos concretos: no vuelven
+    // a salir en cada arranque; solo si su firma cambia.
+    coherIgnoradosGuardar(registrarAvisosIgnorados(coherIgnoradosLeer(), lista));
+    bg.remove();
+  };
+  bg.querySelector("#coherOk").onclick = async () => {
+    const marcados = [...bg.querySelectorAll("input[type=checkbox]:checked")].map(c => lista[+c.dataset.i]).filter(it => it && it.fix);
+    let aplicadas = 0;
+    marcados.forEach(it => { try { if (aplicarCorreccionCoherencia(it.libro, it.fix)) aplicadas++; } catch (e) {} });
+    const librosTocados = [...new Set(marcados.map(m => m.libro))];
+    librosTocados.forEach(b => saveSpecificBook(b, true));
+    // Los avisos sin corrección automática también quedan recordados
+    // para no repetir el diálogo en cada arranque.
+    coherIgnoradosGuardar(registrarAvisosIgnorados(coherIgnoradosLeer(), lista.filter(it => !it.fix)));
     bg.remove();
     renderAll();
-    mostrarEnBarra("✓ " + marcados.length + " corrección(es) aplicada(s).");
+    // Guardado de verdad: disco NOVELAIA ahora mismo, no solo caché.
+    let discoOk = false, discoMotivo = "";
+    if (DIR_HANDLE && !FILE_PENDING && DISCO_CARGADO) {
+      try { await writeToDisk(); discoOk = true; }
+      catch (e) { discoMotivo = String(e && e.message || e).slice(0, 120); marcarCarpetaPendiente(e); }
+    } else {
+      discoMotivo = !DIR_HANDLE ? "sin carpeta conectada" : FILE_PENDING ? "carpeta pendiente de permiso" : "carpeta aún cargando";
+    }
+    mostrarEnBarra("✓ " + aplicadas + (aplicadas === 1 ? " corrección aplicada" : " correcciones aplicadas") +
+      (discoOk ? " y guardadas en la carpeta «" + DIR_HANDLE.name + "»." : ". Guardadas en este navegador; en disco no (" + discoMotivo + "): se guardarán en el próximo guardado automático."));
   };
 }
 
@@ -14275,6 +14558,7 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
   function nombreDe(id) { var p = perfiles().filter(function (x) { return x.id === id; })[0]; return p ? p.nombre : id; }
   function abrir(id) {
     try { sessionStorage.setItem("nIA_perfil", id); } catch (e) {}
+    try { localStorage.setItem("nIA_perfil_activo", id); } catch (e) {}
     location.reload();
   }
   function ventana() {

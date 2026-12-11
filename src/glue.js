@@ -1,4 +1,4 @@
-// src/glue.js — V511 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V512 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -7,7 +7,9 @@
 // V500: la clave NO se renombra a v500 a propósito: las copias de la
 // V499 viven bajo esta clave y renombrarla las dejaría huérfanas.
 // La versión de cada copia va dentro del snapshot (BACKUP_VERSION).
-const NIA_BACKUP_LS_KEY = "nia_backups_v499";
+// V512: cada perfil nuevo tiene su propio historial de copias; el
+// perfil histórico conserva la clave de siempre (claveCopiasPerfil).
+const NIA_BACKUP_LS_KEY = claveCopiasPerfil(typeof window !== "undefined" ? window.NIA_PERFIL : "");
 const niaGuardarDebounced = debounce(function () { try { saveStore(); } catch (e) { showBannerError(quotaErrorMessage(e, "guardar")); } }, 400);
 
 // ---------- Puntuación / Humanizador (Trabajo 1) ----------
@@ -275,7 +277,13 @@ function niaRestaurarCopia(id, opts) {
   // V500: validateSnapshot ya lo comprueba, pero se verifica otra vez
   // antes de asignar: sin libros (array) la app se rompería.
   if (!Array.isArray(payload.libros)) { showBannerError("Esa copia no trae libros válidos; no se ha restaurado nada."); return false; }
-  DB_BOOKS.libros = payload.libros;
+  // V512: ningún perfil ve ni toca los libros de otro. Si la copia es
+  // de este perfil se restauran los suyos; si no trae ninguno de este
+  // perfil (copia importada a mano), al restaurarla aquí pasan a ser
+  // de este perfil, que es lo que David está pidiendo al pulsar.
+  const yoPerfil = (typeof window !== "undefined" && window.NIA_PERFIL) || "Principal";
+  const propios = librosDelPerfil(payload.libros, yoPerfil);
+  DB_BOOKS.libros = propios.length ? propios : payload.libros.map(function (b) { return Object.assign({}, b, { perfil: yoPerfil }); });
   DB_BOOKS.activo = payload.activo;
   CUR_BOOK = DB_BOOKS.libros.find(function (x) { return x.id === DB_BOOKS.activo; }) || DB_BOOKS.libros[0];
   if (!CUR_BOOK) { showBannerError("La copia se restauró pero no trae ningún libro; revisa la lista de copias."); niaRenderBackups(); return false; }
@@ -333,7 +341,10 @@ function niaVerificarArranque() {
     if (!Array.isArray(ultima.payload.libros)) {
       showBannerError("La última copia buena no trae libros válidos; no se ha restaurado nada.");
     } else {
-      DB_BOOKS.libros = ultima.payload.libros; DB_BOOKS.activo = ultima.payload.activo;
+      const yoPerfil = (typeof window !== "undefined" && window.NIA_PERFIL) || "Principal";
+      const propios = librosDelPerfil(ultima.payload.libros, yoPerfil);
+      DB_BOOKS.libros = propios.length ? propios : ultima.payload.libros.map(function (b) { return Object.assign({}, b, { perfil: yoPerfil }); });
+      DB_BOOKS.activo = ultima.payload.activo;
       CUR_BOOK = DB_BOOKS.libros.find(function (x) { return x.id === DB_BOOKS.activo; }) || DB_BOOKS.libros[0];
       if (!CUR_BOOK) {
         showBannerError("La última copia buena no trae ningún libro; no se ha restaurado nada.");

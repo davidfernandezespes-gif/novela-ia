@@ -1,4 +1,4 @@
-// build.mjs — V511
+// build.mjs — V512
 // Genera el index.html desplegable (un solo archivo, GitHub Pages) a
 // partir de src/*.js. Los módulos viven en src/ como fuente; el build
 // los inyecta en los marcadores /*__NIA_*__*/ de index.html, quitando

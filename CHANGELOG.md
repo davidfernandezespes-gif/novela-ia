@@ -1,5 +1,58 @@
 # CHANGELOG
 
+## V512 — 2026-12-11
+
+### Perfiles aislados, revisión al arrancar sin falsos avisos y reinicio que carga tus libros
+
+David creó un perfil nuevo («que no debería haber nada») y le salió
+«Revisión al arrancar» con «El susurro del espejo» y «Nueva novela»
+(«Tiene 1 capítulos en la lista, pero se han pedido 30»). Y al
+reiniciar, su perfil solo cargaba esos dos libros: «REINICIO Y NO ME
+CARGA EN EL PERFIL LOS QUE TENIA, ME SIGUE CARGANDO ESTO».
+
+**Causa raíz.** Tres cosas a la vez: (1) `loadStore` sembraba los dos
+libros de ejemplo en cualquier perfil sin libros guardados, también en
+uno recién creado vacío (`esPerfilVacio` existía pero no se usaba);
+(2) el diagnóstico trataba como error un libro en curso (1 capítulo en
+la lista de 30 pedidos), que es lo normal al empezar, y «Ahora no» no
+se recordaba, así que salía en cada arranque; (3) el perfil elegido
+vivía solo en `sessionStorage`, que se pierde al cerrar: al reiniciar
+la app arrancaba en «Principal», que no ve los libros cuyo dueño es
+«Ares Iriarte» (id interno conservado desde V502), cargaba solo los de
+ejemplo y guardaba ese estado incompleto en disco a los pocos segundos.
+
+- **Perfil nuevo vacío de verdad:** sin libros sembrados, sin cola y
+  sin avisos de otros perfiles; estado vacío claro con «+ Nuevo
+  libro». Solo el perfil histórico siembra los de ejemplo la primera
+  vez. Ningún perfil ve ni toca los libros de otro: carga, disco,
+  copias (historial por perfil; el histórico conserva su clave) y
+  restauración filtran por dueño. `_indice`/`_estado` por perfil en la
+  carpeta compartida; el histórico conserva los nombres de siempre.
+- **Reinicio con tus libros:** el último perfil elegido se recuerda en
+  `localStorage` y es el que abre al reiniciar. Hasta leer y fusionar
+  la carpeta no se escribe nada en disco (nunca pisar NOVELAIA con un
+  estado incompleto); la fusión memoria↔disco trae todos los libros
+  del perfil y retira los de ejemplo vacíos sembrados en ese arranque.
+  Si en la carpeta hay libros de otro perfil y este tiene pocos o
+  ninguno, aviso visible de rescate (no se borran ni se tocan; cambia
+  de perfil con el botón 👤).
+- **Revisión al arrancar solo con inconsistencias reales:** huecos en
+  medio de la lista, capítulos duplicados, datos dañados, capítulos
+  con contenido por encima de los pedidos, escaleta más larga que el
+  libro y revisión que quedó «en marcha». Un libro en curso no avisa.
+  Texto correcto («1 capítulo») y cada aviso explica qué hará la
+  corrección. «Ahora no» se recuerda por aviso y firma (solo reavisa
+  si la situación cambia); «Aplicar las marcadas» aplica y guarda en
+  disco en el momento, diciendo la verdad por destino.
+- Lógica pura nueva en `src/storage.js` (`diagnosticarCoherencia`,
+  `aplicarCorreccionCoherencia`, `librosDelPerfil`, avisos ignorados,
+  nombres por perfil) y tests nuevos
+  `tests/perfiles-coherencia.test.mjs`: perfil nuevo vacío sin
+  diálogo, aislamiento entre perfiles, libro en curso sin aviso,
+  «Ahora no» recordado, aplicar persiste y no reaparece, reinicio con
+  libros en disco y estado por defecto que no pisa los reales.
+  Tests 91/91 en verde, build idempotente.
+
 ## V511 — 2026-12-11
 
 ### Revisión automática: cuatro auditores, fiable y rápido
