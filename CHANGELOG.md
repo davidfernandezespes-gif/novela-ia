@@ -1,5 +1,66 @@
 # CHANGELOG
 
+## V510 — 2026-12-11
+
+### Urgente: parar la pérdida de datos — disco + Drive cada minuto
+
+David: «AHORA MISMO POR MUCHO QUE LE DE A GUARDAR Y LUEGO CIERRO O
+ACTUALIZO, ABRO DE NUEVO Y NO SE ME HA GUARDADO NI LA MITAD. QUIERO QUE
+CADA MINUTO SE HAGA UNA COPIA DE SEGURIDAD DE TODOS LOS LIBROS
+EMPEZADOS, TERMINADOS, A MEDIAS, TODO EN DRIVE» y a la vez en el disco
+duro. El navegador no hace falta como almacén: solo caché.
+
+**Causa raíz exacta.** Los libros y hasta **10 copias completas** (con
+las carátulas en base64 repetidas en cada copia) vivían en
+`localStorage`, cuya cuota ronda los 5 MB: guardar fallaba por cuota o
+a medias (el aviso de su captura) y Guardar aun así decía «✓ Guardado
+todo… guardado en este navegador». Al reabrir se cargaba ese estado
+viejo/parcial, y al conectar la carpeta el disco **pisaba la memoria
+tal cual** (aunque lo de memoria fuera más nuevo); los archivos de
+libro dañados o a medias se ignoraban en silencio. La cola y la
+configuración solo vivían en el navegador, y Drive (V509) aún no estaba
+conectado (falta el Client ID de David).
+
+- **Cada minuto, a los dos destinos a la vez** y solo si algo cambió
+  (hash): carpeta del disco NOVELAIA (un archivo por libro verificado
+  tras escribir + `_indice.json` + `_estado.json` con cola y
+  configuración sin claves) y Google Drive (V509). Todos los libros
+  empezados, terminados y a medias, incluido el capítulo en streaming.
+  El fallo de un destino no bloquea el otro ni la escritura ni la cola.
+  Estado visible de cada destino por separado (barra lateral y Manual →
+  Copias de seguridad): último guardado en disco, última copia en
+  Drive, error claro si alguno falla. OneDrive queda fuera.
+- **Guardar ya no finge:** informa por destino (💾 disco ✓/✗ motivo ·
+  ☁ Drive ✓/✗ motivo · caché) y si no guarda ni en disco ni en Drive
+  lo dice en mayúsculas y pide no cerrar la pestaña.
+- **Al arrancar gana lo más nuevo:** fusión libro a libro entre memoria
+  y disco (fecha y texto), sin perder ningún libro; lo más nuevo de
+  memoria se vuelca a disco. Archivos de libro dañados en la carpeta:
+  aviso visible con sus nombres, sin borrarlos. Si la copia más
+  reciente tiene más contenido que lo cargado, se ofrece rescatarla.
+- **Navegador como caché que no alarma:** historial de copias (10) en
+  IndexedDB con migración segura (primero IndexedDB, después poda);
+  en `localStorage` solo 1 copia si el disco guarda (3 si no), con poda
+  automática y reintento ante cuota. Indicador de uso del navegador por
+  categorías (libros, copias, cola, configuración, carátulas) y error
+  de cuota con ese detalle y qué hacer.
+- **Carátulas:** compresión al subir/generar (lado máximo 800 px, JPEG,
+  bajando calidad/tamaño hasta ~135 KB) y compresión de las ya
+  guardadas si pesan, solo si el resultado es más pequeño.
+
+**Tests y límites**
+- 8 tests nuevos (`tests/disco-cuota.test.mjs`), incluida la simulación
+  de cuota llena + reapertura sin perder datos (10 copias no caben, la
+  poda libera la caché, el payload disco/Drive lleva los 3 libros y la
+  fusión al reabrir conserva todo el texto). **71/71 en verde**;
+  build idempotente y sintaxis de los scripts inline verificada.
+- Sin probar en real: el navegador y los datos de David (no se tocaron
+  mientras pierde trabajo), su carpeta NOVELAIA con permiso concedido
+  y la conexión de Drive (sigue necesitando su Client ID y su clic de
+  autorización; hasta entonces el estado de Drive dirá «sin conectar»
+  y el disco es el guardado que le protege).
+
+
 ## V509 — 2026-12-11
 
 ### Copia automática en Google Drive cada minuto (petición de David, 17:34)

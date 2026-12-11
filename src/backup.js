@@ -1,10 +1,11 @@
-// src/backup.js — V509
+// src/backup.js — V510
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
-// El almacenamiento real (IndexedDB con fallback a localStorage) vive en
-// el glue de index.html, que usa estas funciones puras.
-export const BACKUP_VERSION = "V509";
-export const BACKUP_MAX = 10; // se conservan al menos las últimas 10
+// V510: el historial (10) vive en IndexedDB y el disco manda; en
+// localStorage solo queda una caché mínima (1-3 copias), porque 10
+// copias completas con carátulas llenaban su cuota (~5 MB).
+export const BACKUP_VERSION = "V510";
+export const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 export function snapshotId(fechaIso) {
   return "nia-" + String(fechaIso || new Date().toISOString()).replace(/[:.]/g, "-");

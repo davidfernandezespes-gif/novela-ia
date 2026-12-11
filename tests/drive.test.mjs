@@ -1,4 +1,4 @@
-// tests/drive.test.mjs — V509
+// tests/drive.test.mjs — V510
 // Copia automática en Google Drive: lógica pura (src/drive.js) y
 // comprobaciones estáticas de la integración en index.html/glue.
 // Uso: node --test tests/*.test.mjs
@@ -152,16 +152,16 @@ test("clientIdValido reconoce un Client ID de Google", () => {
 });
 
 // Integración: la sección existe, es visible y el intervalo es de 1 minuto.
-test("V509 UI: sección Copia en Drive con conectar, guardar ahora y estado", () => {
+test("V510 UI: sección Copia en Drive con conectar, guardar ahora y estado", () => {
   for (const id of ["btnDriveConectar", "btnDriveGuardarAhora", "niaDriveStatus", "inpDriveClientId", "btnSideDrive"]) {
     assert.ok(html.includes('id="' + id + '"'), "falta #" + id + " en index.html");
   }
   assert.match(html, /Copia en Drive/);
   assert.match(html, /cada minuto/);
-  assert.match(html, /V509/);
+  assert.match(html, /V510/);
 });
 
-test("V509 glue: intervalo de 60 s, sin bloquear y reintento al siguiente minuto", () => {
+test("V510 glue: intervalo de 60 s, sin bloquear y reintento al siguiente minuto", () => {
   assert.match(glue, /setInterval\(.*DRIVE_INTERVAL_MS/);
   assert.match(glue, /niaDriveEnCurso/); // sin subidas solapadas
   assert.match(glue, /debeSubirDrive/);

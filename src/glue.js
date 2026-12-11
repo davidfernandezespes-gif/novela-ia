@@ -1,4 +1,4 @@
-// src/glue.js — V509 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V510 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -103,14 +103,117 @@ if (typeof document !== "undefined") {
   };
 }
 
-// ---------- Copias de seguridad (Trabajo 2) ----------
+// ---------- Copias de seguridad (Trabajo 2; V510: disco manda) ----------
+// V510: el historial de copias (10) vive en IndexedDB y, sobre todo, el
+// trabajo se guarda en disco (NOVELAIA) y en Drive cada minuto. En
+// localStorage solo queda una caché mínima (1 copia si el disco guarda,
+// 3 si no): 10 copias completas con carátulas llenaban su cuota (~5 MB)
+// y saltaba «Sin espacio en el navegador». Si esa caché falla por cuota
+// pero el disco guarda, no se alarma a David: se poda y se reintenta.
+let niaBackupsCache = null; // historial completo en memoria (IndexedDB)
+let niaBackupsIdbOk = null; // null = aún no se sabe
+function niaDiscoOk() {
+  try { return typeof DIR_HANDLE !== "undefined" && !!DIR_HANDLE && !FILE_PENDING; }
+  catch (e) { return false; } // DIR_HANDLE aún no declarado en el arranque
+}
+function niaUsoNavegador() {
+  const entradas = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      entradas.push({ key: k, value: localStorage.getItem(k) || "" });
+    }
+  } catch (e) {}
+  return usoNavegadorDesdeEntradas(entradas);
+}
+function niaPintarUsoNavegador() {
+  const el = document.getElementById("niaUsoNavegador");
+  if (!el) return;
+  const copias = niaBackupsCache || [];
+  el.textContent = resumenUsoTexto(niaUsoNavegador(),
+    pesoCaratulas((typeof DB_BOOKS !== "undefined" && DB_BOOKS && DB_BOOKS.libros) || [], copias)) +
+    " El navegador es solo caché: el guardado de verdad va a la carpeta del disco y a Drive, cada minuto si algo cambió.";
+}
 function niaBackupsLoadSync() {
-  try { const raw = localStorage.getItem(NIA_BACKUP_LS_KEY); const arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : []; }
-  catch (e) { return []; }
+  if (niaBackupsCache) return niaBackupsCache.slice();
+  try { const raw = localStorage.getItem(NIA_BACKUP_LS_KEY); const arr = raw ? JSON.parse(raw) : []; niaBackupsCache = Array.isArray(arr) ? arr : []; }
+  catch (e) { niaBackupsCache = []; }
+  return niaBackupsCache.slice();
+}
+// Poda la caché de copias en localStorage a las N últimas (o a ninguna
+// si ni una cabe). Nunca toca IndexedDB ni el disco.
+function niaPodarCopiasNavegadorLS(max) {
+  const list = niaBackupsLoadSync();
+  const quedan = max > 0 ? list.slice(-max) : [];
+  try { localStorage.setItem(NIA_BACKUP_LS_KEY, JSON.stringify(quedan)); return { ok: true, quedan: quedan.length }; }
+  catch (e) {
+    try { localStorage.removeItem(NIA_BACKUP_LS_KEY); return { ok: true, quedan: 0 }; }
+    catch (e2) { return { ok: false, quedan: list.length, error: e2 }; }
+  }
 }
 function niaBackupsSaveSync(list) {
-  try { localStorage.setItem(NIA_BACKUP_LS_KEY, JSON.stringify(list)); return { ok: true }; }
-  catch (e) { showBannerError(quotaErrorMessage(e, "guardar la copia de seguridad")); return { ok: false, error: e }; }
+  const historial = pruneSnapshots(Array.isArray(list) ? list : [], BACKUP_MAX).keep;
+  niaBackupsCache = historial;
+  // Historial completo a IndexedDB (cuota mucho mayor), sin bloquear.
+  try {
+    Promise.resolve(idbSet(NIA_BACKUP_LS_KEY, historial)).then(
+      function () { niaBackupsIdbOk = true; },
+      function () { niaBackupsIdbOk = false; });
+  } catch (e) { niaBackupsIdbOk = false; }
+  // Caché mínima en localStorage, con poda y reintento ante cuota.
+  let max = maxCopiasNavegador(niaDiscoOk());
+  const res = guardarConPodaYReintento(
+    function () { localStorage.setItem(NIA_BACKUP_LS_KEY, JSON.stringify(max > 0 ? historial.slice(-max) : [])); },
+    function () { max = max > 1 ? 1 : 0; }
+  );
+  niaPintarUsoNavegador();
+  if (!res.ok && !niaDiscoOk() && niaBackupsIdbOk === false) {
+    // Solo se alarma si no hay ni disco ni IndexedDB donde guardar.
+    showBannerError(quotaErrorMessage(res.error, "guardar la copia de seguridad", {
+      uso: niaUsoNavegador(),
+      caratulas: pesoCaratulas((typeof DB_BOOKS !== "undefined" && DB_BOOKS && DB_BOOKS.libros) || [], historial),
+      discoOk: false,
+    }));
+  }
+  return { ok: res.ok || niaDiscoOk(), podado: res.podado, error: res.error };
+}
+// Migración V510 al arrancar: fusiona lo que hubiera en localStorage
+// (hasta 10 copias) con IndexedDB, guarda el historial completo en
+// IndexedDB y SOLO DESPUÉS poda la caché de localStorage. Si se cierra
+// a mitad, lo antiguo sigue donde estaba: no se pierde ninguna copia.
+async function niaBackupsMigrarIdb() {
+  const deLs = niaBackupsLoadSync();
+  let deIdb = [];
+  try { const v = await idbGet(NIA_BACKUP_LS_KEY); if (Array.isArray(v)) deIdb = v; niaBackupsIdbOk = true; }
+  catch (e) { niaBackupsIdbOk = false; }
+  const porId = new Map();
+  deIdb.concat(deLs).forEach(function (s) { if (s && s.id) porId.set(s.id, s); });
+  const historial = pruneSnapshots(Array.from(porId.values()), BACKUP_MAX).keep;
+  niaBackupsCache = historial;
+  if (niaBackupsIdbOk) {
+    try { await idbSet(NIA_BACKUP_LS_KEY, historial); }
+    catch (e) { niaBackupsIdbOk = false; }
+  }
+  if (niaBackupsIdbOk || niaDiscoOk()) niaPodarCopiasNavegadorLS(maxCopiasNavegador(niaDiscoOk()));
+  niaRenderBackups();
+  niaPintarUsoNavegador();
+  // Rescate V510: si la copia más reciente tiene más contenido que lo
+  // cargado (más libros o más palabras), se ofrece restaurarla en vez
+  // de perderla en silencio. No se restaura sola: decide David.
+  try {
+    const buenas = historial.filter(function (x) { return validateSnapshot(x).ok; });
+    const ultima = buenas[buenas.length - 1];
+    const cargados = (typeof DB_BOOKS !== "undefined" && DB_BOOKS && DB_BOOKS.libros) || [];
+    if (ultima && tieneMasContenido(ultima.payload.libros, cargados)) {
+      const cCopia = contenidoLibros(ultima.payload.libros);
+      const cCargado = contenidoLibros(cargados);
+      showBannerError("⚠ Rescate: la copia del " + fechaLegible(ultima.fecha) + " (" + ultima.motivo + ") tiene más contenido (" +
+        cCopia.libros + " libro(s), " + cCopia.palabras + " palabras) que lo cargado ahora (" +
+        cCargado.libros + " libro(s), " + cCargado.palabras + " palabras). " +
+        "Si falta trabajo, ve a Manual → Copias de seguridad y restaura esa copia (dos clics). No se ha borrado nada.");
+    }
+  } catch (e) {}
+  return historial;
 }
 function niaCrearCopia(motivo, opts) {
   opts = opts || {};
@@ -125,8 +228,7 @@ function niaCrearCopia(motivo, opts) {
     // restaurar/importar (si es la más antigua, la poda la borraría).
     const pruned = pruneSnapshots(list, BACKUP_MAX, opts.keepId ? [opts.keepId] : (opts.keepIds || []));
     list = pruned.keep;
-    niaBackupsSaveSync(list);
-    try { idbSet(NIA_BACKUP_LS_KEY, list); } catch (e) {} // espejo en IndexedDB, sin bloquear
+    niaBackupsSaveSync(list); // historial a IndexedDB; caché mínima en localStorage (V510)
     if (opts.descargar) {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([JSON.stringify(snap, null, 1)], { type: "application/json" }));
@@ -135,7 +237,7 @@ function niaCrearCopia(motivo, opts) {
     }
     niaRenderBackups();
     const st = $("#niaBackupStatus");
-    if (st) st.textContent = "✓ Última copia: " + fechaLegible(snap.fecha) + " · " + snap.motivo + " (" + list.length + " guardada(s), máx. 10).";
+    if (st) st.textContent = "✓ Última copia: " + fechaLegible(snap.fecha) + " · " + snap.motivo + " (" + niaBackupsLoadSync().length + " en el historial, máx. 10; en el navegador solo queda una caché mínima).";
     return snap;
   } catch (e) {
     showBannerError("No se pudo hacer la copia de seguridad: " + String(e && e.message || e).slice(0, 140));
@@ -182,6 +284,7 @@ function niaRestaurarCopia(id, opts) {
   return true;
 }
 function niaRenderBackups() {
+  niaPintarUsoNavegador();
   const box = $("#niaBackupList"); if (!box) return;
   const list = niaBackupsLoadSync().slice().reverse();
   if (!list.length) { box.innerHTML = "<span style=\"color:var(--muted)\">Aún no hay copias. Se crea una automáticamente antes de borrar, rehacer, vaciar o regenerar.</span>"; return; }
@@ -268,9 +371,11 @@ if (typeof document !== "undefined") {
     } catch (err) { showBannerError("No se pudo importar esa copia: " + String(err && err.message || err).slice(0, 140)); }
   };
   niaRenderBackups();
+  // V510: migración de copias a IndexedDB + poda de la caché (sin bloquear).
+  try { niaBackupsMigrarIdb(); } catch (e) {}
 }
 
-// ---------- Copia automática en Google Drive cada minuto (V509) ----------
+// ---------- Copia automática en Google Drive cada minuto (V509, sigue en V510) ----------
 // Petición de David (2026-12-11): «Quiero que se guarde una copia
 // automática cada minuto en drive». OAuth con Google Identity Services
 // y ámbito mínimo drive.file: la app solo ve los archivos que ella crea.
