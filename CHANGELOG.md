@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## V518 — 2026-12-11
+
+### La escaleta dice por qué capítulo va
+
+- En la tarjeta «Escaleta y capítulos», mientras se crea la escaleta se ve en
+  grande «Creando la escaleta del capítulo 23 de 30… (bloque 21 a 30) · van 22
+  de 30 planificadas», con barra de progreso. Avanza capítulo a capítulo con
+  las escenas que van llegando en la respuesta, no solo por bloques, y el
+  mismo texto sale junto al botón y en la barra de trabajo.
+- El progreso sobrevive a pausa, guardado de cada minuto y actualización
+  automática: la marca guardada en el libro solo cuenta escenas ya guardadas
+  y al reanudar sigue por el capítulo que iba, sin regenerar desde el 1.
+  Cancelar borra la marca y el progreso; pausar lo conserva y la tarjeta dice
+  «Escaleta en pausa: van X de Y planificadas; seguirá por el capítulo Z».
+- Cancelar o pausar a mitad de bloque ya no rellena los huecos con escenas de
+  relleno: la cancelación se respeta en el acto.
+- Nuevo módulo puro `src/progreso.js` con tests (`tests/progreso.test.mjs`).
+
 ## V517 — 2026-12-11
 
 ### Copia en OneDrive cada minuto y Client IDs validados en claro

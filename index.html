@@ -846,7 +846,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V517</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V518</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -886,7 +886,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
   <aside class="sidebar">
     <div class="sidebar-top">
       <div class="sidebar-section-hdr">
-        <span>Tus libros <span style="font-size:0.78em;font-weight:800;color:#1e3a8a">· V517</span></span>
+        <span>Tus libros <span style="font-size:0.78em;font-weight:800;color:#1e3a8a">· V518</span></span>
         <span id="sidebarBookTotal">0</span>
       </div>
       <div class="book-stack" id="sidebarBookStack"></div>
@@ -1224,6 +1224,10 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
               <button type="button" class="btn sm" id="btnEscWizard" title="Para cada capítulo te propone 3 opciones y tú eliges">🧭 Elegir por capítulos</button>
               <button type="button" class="btn sm" id="btnEscClear" title="Borra la escaleta (se guarda una copia en versiones)">🗑 Borrar escaleta</button>
             </div>
+          </div>
+          <div id="escProgreso" role="status" aria-live="polite" style="display:none;margin-top:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px">
+            <strong id="escProgresoTexto" style="font-size:0.98rem"></strong>
+            <div style="height:10px;background:var(--line);border-radius:999px;margin-top:8px;overflow:hidden"><div id="escProgresoBarra" style="height:100%;width:0%;background:#2563eb;border-radius:999px;transition:width .4s"></div></div>
           </div>
           <div id="escVersionsBar" class="row" style="gap:6px;margin-top:12px;flex-wrap:wrap;align-items:center">
             <span style="font-size:0.85rem;color:var(--muted)">Versiones de escaleta:</span>
@@ -3870,12 +3874,54 @@ function sincronizarCapitulos(book) {
     book.capitulos.pop();
   }
 }
+// V518: progreso de la escaleta en la tarjeta. David (2026-12-11
+// 20:01): «aqui tiene que poner por que capitulo va creando la
+// escaleta». ESC_PROGRESO es el avance en vivo (incluye las escenas
+// que van llegando en la respuesta); la marca _escProgreso guardada
+// en el libro solo cuenta escenas ya guardadas y sobrevive a pausa,
+// guardado de cada minuto y actualización con reanudación.
+let ESC_PROGRESO = null; // { bookId, total, desde, hasta, hechas }
+let ESC_PROGRESO_FIRMA = "";
+function pintarProgresoEscaleta() {
+  const caja = document.getElementById("escProgreso");
+  if (!caja || typeof estadoProgresoEscaleta !== "function") return;
+  const libro = VIEW_BOOK || CUR_BOOK;
+  let estado = null, enPausa = false;
+  if (ESC_PROGRESO && libro && ESC_PROGRESO.bookId === libro.id) {
+    estado = ESC_PROGRESO;
+  } else if (libro && libro._escProgreso &&
+      debeContinuarEscaleta(libro._escProgreso, libro.numCaps || 30, (libro.escenas || []).length)) {
+    const m = libro._escProgreso;
+    const bloque = siguienteBloqueEscaleta(m.hechas, m.total, m.total >= 80 ? 20 : 10);
+    estado = { total: m.total, hechas: m.hechas,
+      desde: bloque ? bloque.desde : m.hechas + 1, hasta: bloque ? bloque.hasta : m.total };
+    enPausa = !(typeof JOB_RUNNING !== "undefined" && JOB_RUNNING &&
+      JOB_RUNNING.btnId === "btnGenChaptersOutline" && JOB_RUNNING.bookId === libro.id);
+  }
+  if (!estado) {
+    if (caja.style.display !== "none") caja.style.display = "none";
+    ESC_PROGRESO_FIRMA = "";
+    return;
+  }
+  const est = estadoProgresoEscaleta(estado);
+  const texto = textoProgresoEscaleta(est, { enPausa });
+  const firma = [libro.id, texto].join("~");
+  caja.style.display = "";
+  if (firma === ESC_PROGRESO_FIRMA) return; // sin parpadeo en repintados
+  ESC_PROGRESO_FIRMA = firma;
+  const txt = document.getElementById("escProgresoTexto");
+  if (txt) txt.textContent = "⏳ " + texto;
+  const barra = document.getElementById("escProgresoBarra");
+  if (barra) barra.style.width = est.porcentaje + "%";
+  caja.setAttribute("aria-label", texto);
+}
 function renderChaptersPage() {
   if (!CUR_BOOK) { pintarSinLibros(); return; }
   sincronizarCapitulos(CUR_BOOK);
   const ci = $("#chapCountInp"); if (ci && document.activeElement !== ci) ci.value = String(CUR_BOOK.numCaps || 30);
   const written = (CUR_BOOK.capitulos || []).filter(c => c.texto && c.texto.trim()).length;
   $("#chaptersSummaryText").textContent = `${written} escritos · ${(CUR_BOOK.escenas || []).length} escenas planificadas · objetivo ${CUR_BOOK.numCaps || 30} capítulos`;
+  pintarProgresoEscaleta();
   $("#btnRestoreChapters").style.display = CUR_BOOK.capitulosAnteriores ? "" : "none";
   const list = $("#chaptersOutlineList");
   list.innerHTML = "";
@@ -5408,52 +5454,105 @@ $("#btnAddBibleChar").onclick = () => { const n = $("#bibleNewCharName").value.t
 $("#btnModifyAllCharsAI").onclick = async () => { const instr = $("#bibleGlobalCharInstr").value.trim(); const pjs = CUR_BOOK.bible.personajes || []; if (!instr || !pjs.length) return; const raw = await runPrompt("Modifica todos estos personajes según " + JSON.stringify(instr) + ". Devuelve SOLO JSON array [{\"nombre\":\"...\",\"descripcion\":\"...\"}]:\n" + JSON.stringify(pjs), "default").catch(() => ""); if (raw) { try { const arr = extraerJsonIA(raw); if (Array.isArray(arr) && arr.length) { CUR_BOOK.bible.personajes = arr; $("#bibleGlobalCharInstr").value = ""; saveStore(); renderBiblePage(); } } catch (err) {} } };
 
 $("#btnGenChaptersOutline").onclick = async () => {
-  sincronizarCapitulos(CUR_BOOK);
-  const totalCaps = CUR_BOOK.numCaps;
-
-  const listBox = $("#chaptersOutlineList");
-  listBox.innerHTML = `<div class="info-box">Generando escaleta completa de ${totalCaps} capítulos por bloques...</div>`;
-
-  const collected = [];
+  const libro = CUR_BOOK;
+  sincronizarCapitulos(libro);
+  const totalCaps = libro.numCaps;
   const batchSize = totalCaps >= 80 ? 20 : 10;
-  const ctx = `Libro: "${CUR_BOOK.titulo || "Sin título"}". Géneros: ${[...(CUR_BOOK.bible.genero || []), ...(CUR_BOOK.bible.subgenero || [])].join(", ") || "ficción"}. Sinopsis/Braindump: ${(CUR_BOOK.bible.sinopsis || CUR_BOOK.bible.braindump || "").slice(0, 2000)}`;
-
-  for (let start = 1; start <= totalCaps; start += batchSize) {
-    const end = Math.min(totalCaps, start + batchSize - 1);
-    setBusyDetail("escaleta: capítulos " + start + " a " + end + " de " + totalCaps);
-    const countInBatch = end - start + 1;
-    listBox.innerHTML = `<div class="info-box">Generando escaleta · Capítulos ${start} a ${end} de ${totalCaps}...</div>`;
-
-    const promptBatch =
-      buildPlanRules(CUR_BOOK) + "\n\n" + `Genera exactamente ${countInBatch} capítulos numerados del ${start} al ${end} en JSON válido ` +
-      `[{"capitulo":${start},"titulo":"...","que":"...","pov":"...","tono":"..."}] para esta obra:\n${ctx}`;
-
-    let batchArr = [];
-    const raw = await runPrompt(promptBatch, "default").catch(() => "");
-    if (raw) {
-      try {
-        const parsed = extraerJsonIA(raw);
-        if (Array.isArray(parsed)) batchArr = parsed;
-      } catch (eParse) {}
-    }
-
-    for (let cNum = start; cNum <= end; cNum++) {
-      const found = batchArr.find(item => +(item && item.capitulo) === cNum) || batchArr[cNum - start];
-      const scObj = {
-        capitulo: cNum,
-        titulo: (found && found.titulo) ? String(found.titulo).trim() : `Capítulo ${cNum}`,
-        que: (found && found.que) ? String(found.que).trim() : `Desarrollo narrativo del capítulo ${cNum} dentro de "${CUR_BOOK.titulo || "la obra"}".`,
-        pov: (found && found.pov) ? String(found.pov).trim() : (CUR_BOOK.bible.pov || "Tercera limitada"),
-        tono: (found && found.tono) ? String(found.tono).trim() : ([...(CUR_BOOK.bible.genero || [])].join(" · ") || "Narrativo")
+  const listBox = $("#chaptersOutlineList");
+  // V518: si la escaleta quedó a medias (pausa o actualización
+  // automática), sigue por el capítulo que iba con las escenas ya
+  // guardadas; si no hay marca válida, se regenera desde el 1 como
+  // siempre. El progreso se ve en la tarjeta capítulo a capítulo.
+  const marca = libro._escProgreso;
+  const continua = typeof debeContinuarEscaleta === "function" &&
+    debeContinuarEscaleta(marca, totalCaps, (libro.escenas || []).length);
+  const collected = continua ? (libro.escenas || []).slice(0, marca.hechas) : [];
+  let hechas = collected.length; // en vivo: incluye lo que va llegando
+  const ctx = `Libro: "${libro.titulo || "Sin título"}". Géneros: ${[...(libro.bible.genero || []), ...(libro.bible.subgenero || [])].join(", ") || "ficción"}. Sinopsis/Braindump: ${(libro.bible.sinopsis || libro.bible.braindump || "").slice(0, 2000)}`;
+  const hookAnterior = STREAM_HOOK;
+  // La marca guardada solo cuenta escenas ya guardadas (collected);
+  // el avance en vivo de la respuesta solo se enseña, no se guarda
+  // como hecho hasta que el bloque entero queda en el libro.
+  const guardarMarca = (start, end) => {
+    libro._escProgreso = { total: totalCaps, hechas: collected.length, desde: start, hasta: end, actualizado: Date.now() };
+    ESC_PROGRESO = { bookId: libro.id, total: totalCaps, desde: start, hasta: end, hechas };
+    pintarProgresoEscaleta();
+    setBusyDetail(textoProgresoEscaleta(ESC_PROGRESO));
+  };
+  try {
+    let bloque;
+    while ((bloque = siguienteBloqueEscaleta(collected.length, totalCaps, batchSize)) !== null) {
+      const start = bloque.desde, end = bloque.hasta;
+      hechas = Math.max(hechas, collected.length);
+      guardarMarca(start, end);
+      saveStore();
+      const countInBatch = end - start + 1;
+      listBox.innerHTML = `<div class="info-box">${esc(textoProgresoEscaleta(ESC_PROGRESO))}</div>`;
+      const promptBatch =
+        buildPlanRules(libro) + "\n\n" + `Genera exactamente ${countInBatch} capítulos numerados del ${start} al ${end} en JSON válido ` +
+        `[{"capitulo":${start},"titulo":"...","que":"...","pov":"...","tono":"..."}] para esta obra:\n${ctx}`;
+      // Avance capítulo a capítulo con la respuesta en streaming:
+      // cada escena que llega mueve el indicador, sin esperar al bloque.
+      STREAM_HOOK = (parcial) => {
+        const vivas = hechasDesdeParcial(parcial, start, end);
+        if (vivas > hechas) { hechas = vivas; guardarMarca(start, end); }
       };
-      collected.push(scObj);
-      if (!CUR_BOOK.capitulos[cNum - 1].titulo) {
-        CUR_BOOK.capitulos[cNum - 1].titulo = scObj.titulo;
+      let batchArr = [];
+      let raw = "";
+      try {
+        raw = await runPrompt(promptBatch, "default");
+      } catch (e) {
+        if (e && e.name === "AbortError") throw e; // cancelar/pausar no rellena huecos
+        raw = "";
+      } finally {
+        STREAM_HOOK = hookAnterior;
       }
+      if (raw) {
+        try {
+          const parsed = extraerJsonIA(raw);
+          if (Array.isArray(parsed)) batchArr = parsed;
+        } catch (eParse) {}
+      }
+      for (let cNum = start; cNum <= end; cNum++) {
+        const found = batchArr.find(item => +(item && item.capitulo) === cNum) || batchArr[cNum - start];
+        const scObj = {
+          capitulo: cNum,
+          titulo: (found && found.titulo) ? String(found.titulo).trim() : `Capítulo ${cNum}`,
+          que: (found && found.que) ? String(found.que).trim() : `Desarrollo narrativo del capítulo ${cNum} dentro de "${libro.titulo || "la obra"}".`,
+          pov: (found && found.pov) ? String(found.pov).trim() : (libro.bible.pov || "Tercera limitada"),
+          tono: (found && found.tono) ? String(found.tono).trim() : ([...(libro.bible.genero || [])].join(" · ") || "Narrativo")
+        };
+        collected[cNum - 1] = scObj;
+        if (!libro.capitulos[cNum - 1].titulo) {
+          libro.capitulos[cNum - 1].titulo = scObj.titulo;
+        }
+      }
+      libro.escenas = collected.slice();
+      hechas = end;
+      guardarMarca(start, end);
+      saveStore();
+      renderChaptersPage();
     }
-    CUR_BOOK.escenas = collected.slice();
+    delete libro._escProgreso;
+    ESC_PROGRESO = null;
     saveStore();
     renderChaptersPage();
+    pintarProgresoEscaleta();
+    mostrarEnBarra("✓ Escaleta completa: " + totalCaps + " de " + totalCaps + " capítulos planificados.");
+  } catch (e) {
+    if (e && e.name === "AbortError") {
+      // Pausar conserva la marca y seguirá por ese capítulo;
+      // cancelar la borra y el progreso desaparece de la tarjeta.
+      const enPausa = !!(typeof JOB_RUNNING !== "undefined" && JOB_RUNNING &&
+        JOB_RUNNING._job && JOB_RUNNING._job.pausedByUser);
+      if (!enPausa) delete libro._escProgreso;
+      ESC_PROGRESO = null;
+      saveStore();
+      pintarProgresoEscaleta();
+    }
+    throw e;
+  } finally {
+    STREAM_HOOK = hookAnterior;
   }
 };
 
@@ -6722,13 +6821,13 @@ function nombresProtegidosOk(antes, despues, nombres) {
   });
 }
 
-// src/backup.js — V517
+// src/backup.js — V518
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-const BACKUP_VERSION = "V517";
+const BACKUP_VERSION = "V518";
 const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 function snapshotId(fechaIso) {
@@ -6837,7 +6936,7 @@ function crearArmadorRestaurar(opts = {}) {
   };
 }
 
-// src/drive.js — V517
+// src/drive.js — V518
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -6847,7 +6946,7 @@ const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 const DRIVE_APP_PROP_KEY = "irisAlcazar";
 const DRIVE_APP_PROP_VALUE = "copia-drive";
-const DRIVE_VERSION = "V517";
+const DRIVE_VERSION = "V518";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json
@@ -6998,7 +7097,7 @@ function clientIdValido(id) {
   return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(id || "").trim());
 }
 
-// src/storage.js — V517
+// src/storage.js — V518
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -7632,7 +7731,7 @@ function decisionRescateArranque(o) {
   return { mostrar: false, motivo: "sin-libros-en-ningun-sitio" };
 }
 
-// src/jsonia.js — V517
+// src/jsonia.js — V518
 // JSON de la IA sin atascos. Fallo real de David (2026-12-11 19:43):
 // en la revisión automática, etapa 2/4 RAE cap. 4, el modelo local
 // respondió pero no como JSON válido; el ciclo entero se paró y la
@@ -7641,7 +7740,7 @@ function decisionRescateArranque(o) {
 // devuelva el modelo, escalada al momento (reparar → reintento con
 // instrucción correctiva → trozos más pequeños, con tope de
 // intentos) y salto de lo que se resista para seguir con el resto.
-const JSONIA_VERSION = "V517";
+const JSONIA_VERSION = "V518";
 
 // Se añade al prompt cuando la respuesta anterior no era JSON válido.
 // Nunca se reintenta la petición idéntica.
@@ -7935,7 +8034,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
   return { hechos, saltados };
 }
 
-// src/revision.js — V517
+// src/revision.js — V518
 // Revisión automática del libro (continuidad + RAE + lector 0), lógica
 // pura sin DOM: caché por hash, deduplicación y verificación de fallos,
 // correcciones por fragmentos verificados, parada temprana e informe.
@@ -7951,7 +8050,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
 // comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
 // tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
 // no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
-const REVISION_VERSION = "V517";
+const REVISION_VERSION = "V518";
 const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
 
 // Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
@@ -8241,13 +8340,13 @@ function trocearPorParrafos(texto, maxChars) {
   return bloques;
 }
 
-// src/actualizacion.js — V517
+// src/actualizacion.js — V518
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-const ACTUALIZACION_VERSION = "V517";
+const ACTUALIZACION_VERSION = "V518";
 
 function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -8335,7 +8434,7 @@ function trabajosReanudablesTrasActualizacion(marca, trabajosGuardados) {
   return (Array.isArray(trabajosGuardados) ? trabajosGuardados : []).filter(t => permitidos.has(claveTrabajo(t)));
 }
 
-// src/ordenes.js — V517
+// src/ordenes.js — V518
 // Recuadro «💬 Dile a la IA qué hacer»: David escribe una orden con
 // sus palabras («revísame todos», «continúa con todos los capítulos
 // que faltan», «hazme la carátula de todos») y la app la convierte en
@@ -8346,7 +8445,7 @@ function trabajosReanudablesTrasActualizacion(marca, trabajosGuardados) {
 // navegador (recuadro, llamada al motor, confirmación y encolado)
 // vive en src/glue.js. Nada se encola sin que David pulse «Hacerlo»,
 // y ninguna orden puede borrar libros ni texto.
-const ORDENES_VERSION = "V517";
+const ORDENES_VERSION = "V518";
 
 // Acciones reales de la app a las que puede llevar una orden. btnId es
 // el trabajo de la cola existente que la ejecuta sobre cada libro
@@ -8647,7 +8746,7 @@ function textoPlan(plan, trabajos, libros, activoId) {
        : "Pero no hay ningún trabajo que encolar: eso ya está hecho o no falta en ningún libro.");
 }
 
-// src/onedrive.js — V517
+// src/onedrive.js — V518
 // Copia automática en OneDrive (pura, sin DOM): validación de Client
 // IDs, URL de autorización OAuth con PKCE, nombres, rotación segura y
 // mensajes de error. La conexión (ventana de Microsoft, intercambio
@@ -8661,7 +8760,7 @@ function textoPlan(plan, trabajos, libros, activoId) {
 // 10 + 1/hora 24 h + 1/día 14 días borrando solo copias de la app.
 // Ámbito mínimo: Files.ReadWrite.AppFolder (la app solo ve su
 // carpeta de aplicación en OneDrive, «Aplicaciones/Iris Alcázar»).
-const ONEDRIVE_VERSION = "V517";
+const ONEDRIVE_VERSION = "V518";
 const ONEDRIVE_SCOPE =
   "https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access";
 const ONEDRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
@@ -8809,7 +8908,107 @@ function mensajeErrorOneDrive(error) {
   return "No se pudo guardar la copia en OneDrive" + (status ? " (error " + status + ")" : "") + ". Se reintentará solo en el siguiente minuto.";
 }
 
-// src/glue.js — V517 (solo navegador, lo inyecta build.mjs en index.html)
+// src/progreso.js — V518
+// Progreso visible de la escaleta (orden de David 2026-12-11 20:01:
+// «aqui tiene que poner por que capitulo va creando la escaleta»).
+// La escaleta se genera por bloques (una llamada al motor por bloque
+// de 10 capítulos), así que el capítulo en curso se deduce de las
+// escenas que van llegando en la respuesta en streaming y de las ya
+// guardadas. Este módulo es puro: estado normalizado, texto en
+// español claro, conteo de escenas en una respuesta parcial, bloque
+// siguiente al reanudar y validación de la marca de progreso que se
+// guarda en el libro (sobrevive a pausa, guardado de cada minuto y
+// actualización automática con reanudación). La parte de navegador
+// (tarjeta, barra y pintado) vive en index.html.
+const PROGRESO_VERSION = "V518";
+
+function enteroSeguro(v, defecto) {
+  const n = Math.floor(+v);
+  return Number.isFinite(n) ? n : defecto;
+}
+
+// Estado normalizado del progreso de la escaleta. `hechas` son las
+// escenas ya planificadas (guardadas o llegadas en la respuesta en
+// curso); `desde`/`hasta` es el bloque que se está creando ahora.
+// El capítulo en curso es el siguiente a las hechas, dentro del
+// bloque: nunca un número congelado ni fuera de rango.
+function estadoProgresoEscaleta(entrada) {
+  const e = entrada || {};
+  const total = Math.max(1, enteroSeguro(e.total, 30));
+  const hechas = Math.min(total, Math.max(0, enteroSeguro(e.hechas, 0)));
+  let desde = Math.min(total, Math.max(1, enteroSeguro(e.desde, hechas + 1)));
+  let hasta = Math.min(total, Math.max(desde, enteroSeguro(e.hasta, desde)));
+  if (hechas >= hasta && hechas < total) { desde = hechas + 1; hasta = Math.max(desde, hasta); }
+  const actual = hechas >= total ? total : Math.min(hasta, Math.max(desde, hechas + 1));
+  return {
+    total, desde, hasta, hechas, actual,
+    porcentaje: Math.round((hechas / total) * 100),
+    terminada: hechas >= total,
+  };
+}
+
+// Texto que ve David en la tarjeta y junto al botón, en claro:
+// por qué capítulo va, el bloque si es de varios y cuántas van.
+function textoProgresoEscaleta(entrada, opciones) {
+  const s = estadoProgresoEscaleta(entrada);
+  const op = opciones || {};
+  if (s.terminada) return "Escaleta completa: " + s.total + " de " + s.total + " capítulos planificados.";
+  if (op.enPausa) {
+    return "Escaleta en pausa: van " + s.hechas + " de " + s.total +
+      " planificadas; seguirá por el capítulo " + s.actual + " de " + s.total + ".";
+  }
+  let txt = "Creando la escaleta del capítulo " + s.actual + " de " + s.total + "…";
+  if (s.hasta > s.desde) txt += " (bloque " + s.desde + " a " + s.hasta + ")";
+  txt += " · van " + s.hechas + " de " + s.total + " planificadas";
+  return txt;
+}
+
+// Escenas ya llegadas dentro de una respuesta parcial en streaming.
+// Cada escena del JSON empieza con su «capitulo»: cuando aparece el
+// siguiente, el anterior ya está entero. Devuelve el total de
+// escenas hechas contando las de bloques anteriores (desde - 1).
+function hechasDesdeParcial(textoParcial, desde, hasta) {
+  const d = Math.max(1, enteroSeguro(desde, 1));
+  const h = Math.max(d, enteroSeguro(hasta, d));
+  const txt = String(textoParcial || "");
+  const vistos = new Set();
+  const re = /"?capitulo"?\s*:\s*(\d+)/g;
+  let m;
+  while ((m = re.exec(txt)) !== null) {
+    const n = +m[1];
+    if (n >= d && n <= h) vistos.add(n);
+  }
+  if (!vistos.size) return d - 1;
+  const mayor = Math.max(...vistos);
+  // El mayor visto se está escribiendo ahora; los anteriores ya están.
+  return Math.min(h, Math.max(d - 1, mayor - 1));
+}
+
+// Bloque siguiente a partir de las escenas ya hechas (reanudar tras
+// pausa o actualización sigue donde iba, no desde el capítulo 1).
+function siguienteBloqueEscaleta(hechas, total, tamBloque) {
+  const t = Math.max(1, enteroSeguro(total, 30));
+  const h = Math.min(t, Math.max(0, enteroSeguro(hechas, 0)));
+  if (h >= t) return null;
+  const tam = Math.max(1, enteroSeguro(tamBloque, 10));
+  const desde = h + 1;
+  return { desde, hasta: Math.min(t, desde + tam - 1) };
+}
+
+// La marca guardada en el libro (_escProgreso) solo vale para
+// continuar si cuadra con el objetivo actual y con las escenas que
+// de verdad están guardadas; si no, se regenera desde cero como
+// siempre. Cancelar borra la marca, así que no se continúa.
+function debeContinuarEscaleta(marca, total, escenasGuardadas) {
+  if (!marca || typeof marca !== "object") return false;
+  const t = Math.max(1, enteroSeguro(total, 30));
+  if (enteroSeguro(marca.total, 0) !== t) return false;
+  const hechas = enteroSeguro(marca.hechas, 0);
+  if (hechas <= 0 || hechas >= t) return false;
+  return enteroSeguro(escenasGuardadas, 0) >= hechas;
+}
+
+// src/glue.js — V518 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -12424,7 +12623,7 @@ function cancelarTrabajoIA() {
   }, 1500);
   renderBusyBar(); renderPanelCola();
 }
-setInterval(() => { if (!document.hidden) { try { refrescarBotonesIA(true); } catch (e) {} } }, 2000);   // V508: antes 1000 y también oculto
+setInterval(() => { if (!document.hidden) { try { refrescarBotonesIA(true); pintarProgresoEscaleta(); } catch (e) {} } }, 2000);   // V508: antes 1000 y también oculto
 function renderBusyBar() {
   refrescarBotonesIA();
   const bar = $("#busyBar"); if (!bar) return;
@@ -12849,7 +13048,9 @@ $("#btnGen6Ideas").onclick = async () => {
 
 const _origGenOutline = $("#btnGenChaptersOutline").onclick;
 $("#btnGenChaptersOutline").onclick = async () => {
-  if ((CUR_BOOK.escenas || []).length) snapshotEsc("Antes de regenerar · " + nowEsLocal());
+  const _continuaEsc = typeof debeContinuarEscaleta === "function" &&
+    debeContinuarEscaleta(CUR_BOOK._escProgreso, CUR_BOOK.numCaps || 30, (CUR_BOOK.escenas || []).length);
+  if (!_continuaEsc && (CUR_BOOK.escenas || []).length) snapshotEsc("Antes de regenerar · " + nowEsLocal());
   closeWizard();
   const op = beginCancellableOp("Generar escaleta");
   try {
