@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## V504 — 2026-12-11
+
+### El Humanizador ahora se ve (estaba en una pestaña oculta)
+- Bug real encontrado en la prueba de navegador: no había pestaña «Revisar» visible ni botones «Puntuar texto» / «Humanizar en local». Causa: desde V422 la pestaña Revisar (tab-manuscrito) se oculta con `display:none` y solo la tarjeta de revisión automática se mueve a Escribir; en V499 la tarjeta del Humanizador se puso dentro de esa sección oculta, así que existía en el código pero no se veía.
+- Arreglo: la tarjeta del Humanizador (`niaScoreCard`, con «Puntuar texto» y «Humanizar en local (hasta 2%)») se mueve a la pestaña **Escribir**, al final, junto a la revisión automática. La pestaña Revisar sigue oculta como en V422; el resto no cambia.
+- Tests 32/32 en verde. Pendiente: clic real de Humanizar y de Restaurar en dos clics en la app desplegada.
+
+
 ## V503 — 2026-12-11
 
 ### Restaurar sin diálogos del navegador: confirmación en dos clics

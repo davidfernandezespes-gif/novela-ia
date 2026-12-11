@@ -1,9 +1,9 @@
-// src/backup.js — V503
+// src/backup.js — V504
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // El almacenamiento real (IndexedDB con fallback a localStorage) vive en
 // el glue de index.html, que usa estas funciones puras.
-export const BACKUP_VERSION = "V503";
+export const BACKUP_VERSION = "V504";
 export const BACKUP_MAX = 10; // se conservan al menos las últimas 10
 
 export function snapshotId(fechaIso) {

@@ -774,7 +774,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V503</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V504</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1216,29 +1216,8 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
           </div>
           <div id="susMsg" class="desc" style="margin-top:6px"></div>
         </div>
-        <div class="next-step-link">
-          <button type="button" id="goToEscribirPublicarBtn">Continuar a Publicar →</button>
-        </div>
-      </section>
-
-      <!-- TAB MANUSCRITO -->
-      <section id="tab-manuscrito" class="page-tab">
-        <div class="card" id="msMasterPipelineCard" style="margin-bottom:12px;padding:14px 18px">
-  <div class="row" style="justify-content:space-between;align-items:center;gap:10px">
-    <div>
-      <strong style="font-size:0.96rem">Ciclo completo de revisión editorial</strong>
-      <div style="font-size:0.78rem;color:var(--muted)" id="msMasterPipelineSummary">Continuidad total (0 fallos) + Revisión RAE total + Lector 0 total en un solo flujo con guardado de progreso.</div>
-    </div>
-    <div class="row" style="gap:8px">
-      <button type="button" class="btn" id="btnEstiloCard" title="Quita tics de IA y varía la prosa, sin tocar hechos ni nombres">✍ Pasada de estilo</button>
-      <button type="button" class="btn" id="btnLector0Card" title="Lanza el lector 0 sobre todo el libro">📖 Lector 0</button>
-      <button type="button" class="btn primary" id="btnRunAllThreeTotal">⚡ Auditoría + RAE + Lector 0 total</button>
-      <button type="button" class="btn" id="btnSaveResumePipeline">💾 Guardar tarea / Continuar</button>
-    </div>
-  </div>
-  <div id="msMasterPipelineStatus" class="info-box" style="display:none;margin-top:10px;font-size:0.82rem"></div>
-</div>
-<div class="card" id="niaScoreCard" style="margin-bottom:12px;padding:14px 18px">
+        <!-- V504: el Humanizador vive en Escribir (visible). Antes estaba en tab-manuscrito, que el código V422 oculta con display:none, y no se veía. -->
+        <div class="card" id="niaScoreCard" style="margin-bottom:12px;padding:14px 18px">
   <div class="row" style="justify-content:space-between;align-items:center;gap:10px">
     <div>
       <strong style="font-size:0.96rem">Humanizador · puntuación estilo Turnitin</strong>
@@ -1260,6 +1239,28 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
     </div>
     <div id="niaHumanizeLog" style="margin-top:8px"></div>
   </div>
+</div>
+        <div class="next-step-link">
+          <button type="button" id="goToEscribirPublicarBtn">Continuar a Publicar →</button>
+        </div>
+      </section>
+
+      <!-- TAB MANUSCRITO -->
+      <section id="tab-manuscrito" class="page-tab">
+        <div class="card" id="msMasterPipelineCard" style="margin-bottom:12px;padding:14px 18px">
+  <div class="row" style="justify-content:space-between;align-items:center;gap:10px">
+    <div>
+      <strong style="font-size:0.96rem">Ciclo completo de revisión editorial</strong>
+      <div style="font-size:0.78rem;color:var(--muted)" id="msMasterPipelineSummary">Continuidad total (0 fallos) + Revisión RAE total + Lector 0 total en un solo flujo con guardado de progreso.</div>
+    </div>
+    <div class="row" style="gap:8px">
+      <button type="button" class="btn" id="btnEstiloCard" title="Quita tics de IA y varía la prosa, sin tocar hechos ni nombres">✍ Pasada de estilo</button>
+      <button type="button" class="btn" id="btnLector0Card" title="Lanza el lector 0 sobre todo el libro">📖 Lector 0</button>
+      <button type="button" class="btn primary" id="btnRunAllThreeTotal">⚡ Auditoría + RAE + Lector 0 total</button>
+      <button type="button" class="btn" id="btnSaveResumePipeline">💾 Guardar tarea / Continuar</button>
+    </div>
+  </div>
+  <div id="msMasterPipelineStatus" class="info-box" style="display:none;margin-top:10px;font-size:0.82rem"></div>
 </div>
 <div class="card" style="padding:0;overflow:hidden">
           <div class="top-tabs" id="msSubTabs" style="display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line);background:var(--surface-2);gap:0">
@@ -6456,12 +6457,12 @@ function nombresProtegidosOk(antes, despues, nombres) {
   });
 }
 
-// src/backup.js — V503
+// src/backup.js — V504
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // El almacenamiento real (IndexedDB con fallback a localStorage) vive en
 // el glue de index.html, que usa estas funciones puras.
-const BACKUP_VERSION = "V503";
+const BACKUP_VERSION = "V504";
 const BACKUP_MAX = 10; // se conservan al menos las últimas 10
 
 function snapshotId(fechaIso) {
