@@ -36,7 +36,7 @@ test("V512 perfil nuevo: vacío de verdad, sin sembrar libros de ejemplo", () =>
   assert.equal(debeSembrarLibrosEjemplo("Ares Iriarte"), true);
   // En la app: la siembra está condicionada y el arranque sin libros
   // no revienta (CUR_BOOK puede ser null, estado vacío).
-  assert.match(html, /debeSembrarLibrosEjemplo\(yoPerfil\)/);
+  assert.match(html, /debeSembrarAhora\(yoPerfil, hayRealesEnNavegador\)/);
   assert.match(html, /CUR_BOOK = DB_BOOKS\.libros\.find\(x => x\.id === DB_BOOKS\.activo\) \|\| DB_BOOKS\.libros\[0\] \|\| null/);
   assert.match(html, /function pintarSinLibros\(\)/);
 });
@@ -58,7 +58,8 @@ test("V512 aislamiento: cada perfil solo ve sus libros; el legado es de Ares Iri
 
 test("V512 archivos de estado y copias por perfil, sin huérfanos del histórico", () => {
   assert.equal(nombreArchivoPerfil("_indice.json", "Ares Iriarte"), "_indice.json");
-  assert.equal(nombreArchivoPerfil("_estado.json", "Principal"), "_estado.json");
+  assert.equal(nombreArchivoPerfil("_estado.json", "Principal"), "_estado_Principal.json"); // V516: Principal ya no comparte índice/estado con el histórico
+  assert.equal(nombreArchivoPerfil("_indice.json", "Principal"), "_indice_Principal.json");
   assert.equal(nombreArchivoPerfil("_indice.json", "np_xyz"), "_indice_np_xyz.json");
   assert.equal(nombreArchivoPerfil("_estado.json", "np_xyz"), "_estado_np_xyz.json");
   assert.equal(claveCopiasPerfil("Ares Iriarte"), "nia_backups_v499");
@@ -141,7 +142,8 @@ test("V512 nunca pisar el disco con un estado sin fusionar; rescate visible", ()
   assert.match(html, /if \(!DISCO_CARGADO\) return \{ ok: false, motivo: "cargando-carpeta" \};/);
   // Libros de otro perfil en la carpeta: aviso de rescate, no silencio.
   assert.match(html, /DISCO_LIBROS_OTROS_PERFILES/);
-  assert.match(html, /No se han borrado ni tocado\. Si son los tuyos, cambia de perfil/);
+  assert.match(html, /niaMostrarRescate/); // V516: banner grande de rescate, no el aviso cerrable
+  assert.match(html, /Ir a mi perfil con mis libros/);
   // Aplicar correcciones guarda en disco en el momento.
   assert.match(html, /await writeToDisk\(\); discoOk = true;/);
 });

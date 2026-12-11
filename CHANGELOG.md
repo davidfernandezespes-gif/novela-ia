@@ -1,5 +1,45 @@
 # CHANGELOG
 
+## V516 — 2026-12-11
+
+### Recuadro «💬 Dile a la IA qué hacer» y rescate al arrancar
+
+David pidió un recuadro para escribirle directamente a la IA
+(LM Studio o la que esté puesta): «revísame todos», «continúa con
+todos los capítulos que faltan», «hazme la carátula de todos». Y
+segundos después, el fallo de arranque: reinicia y solo ve «Nueva
+novela 0/30 · 0 pal.» y «El susurro del espejo 0/30 · 0 pal.», con
+la carpeta NOVELAIA conectada y guardando cada minuto, sin aviso.
+
+- Recuadro visible arriba del área principal, con ejemplos
+  tocables. La orden la interpreta el motor activo como un plan
+  JSON validado contra el catálogo real de acciones (revisar,
+  seguir escribiendo, carátula, humanizar, completar, escaleta,
+  Biblia) y los libros del perfil activo (`src/ordenes.js`), con la
+  reparación/escalada JSON de V515. Si el motor no responde o no
+  devuelve un plan válido, respaldo por palabras, diciéndolo.
+- El plan se enseña en español claro («He entendido: …») con
+  «Hacerlo» / «Cancelar»: nada se encola sin confirmar. Al hacerlo,
+  todo entra en la cola de siempre (pausa, hora programada,
+  guardado cada minuto, reanudación tras actualizar) y queda un
+  historial corto de órdenes. Órdenes destructivas rechazadas:
+  desde el recuadro nunca se borra ni se rehace texto.
+- Rescate al arrancar: si el perfil activo solo tiene libros
+  vacíos y en la carpeta hay libros con texto de otro perfil, sale
+  un banner grande con el perfil, cuántos libros/palabras tiene y
+  botón de un clic «Ir a mi perfil con mis libros». Igual si falta
+  el permiso de la carpeta o no hay carpeta conectada. El resultado
+  de «Recargar desde la carpeta» también lo dice en claro.
+- Un perfil vacío ya no puede pisar al de verdad: «Principal» deja
+  de compartir `_indice.json`/`_estado.json` e historial de copias
+  con el perfil histórico, y con el rescate pendiente no se escribe
+  nada en disco desde el perfil vacío.
+- Los libros de ejemplo solo se siembran en un primer uso de
+  verdad; si ya hay libros con texto en algún perfil, no se
+  siembran. Al reiniciar, si el perfil que abriría está vacío y el
+  recordado tiene libros con texto, se abre el recordado.
+- Versión bien visible en cabecera y barra lateral (V516).
+
 ## V515 — 2026-12-11
 
 ### La revisión ya no se atasca si la IA no devuelve JSON válido

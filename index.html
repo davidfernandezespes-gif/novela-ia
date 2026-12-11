@@ -15,6 +15,52 @@
   // recuerda en localStorage y es el que abre al reiniciar; la sesión
   // de cada pestaña sigue mandando si elige otro.
   if (!perfil) { try { perfil = localStorage.getItem("nIA_perfil_activo"); } catch (e) {} }
+  // V516: el último perfil usado manda al reiniciar, también si la
+  // sesión de esta pestaña quedó en un perfil vacío. Si el perfil que
+  // abriría no tiene ni una palabra en este navegador y el recordado
+  // (u otro perfil conocido) sí tiene libros con texto, se abre ese
+  // y se recuerda: nunca despertar con los 2 libros vacíos teniendo
+  // los de verdad en otro perfil de este mismo navegador.
+  try {
+    var palabrasPerfil = function (id) {
+      var prefijo = (!id || id === "Principal") ? BASE + "b:" : "nIA_studio_v5@" + id + ":b:";
+      var total = 0;
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i) || "";
+        if (k.indexOf(prefijo) !== 0) continue;
+        try {
+          var libro = JSON.parse(localStorage.getItem(k) || "null");
+          (libro && libro.capitulos || []).forEach(function (c) {
+            if (c && c.texto) total += String(c.texto).trim().split(/\s+/).filter(Boolean).length;
+          });
+        } catch (e) {}
+      }
+      return total;
+    };
+    var actualId = perfil || "Principal";
+    if (palabrasPerfil(actualId) === 0) {
+      var candidatos = [];
+      var recordado = null;
+      try { recordado = localStorage.getItem("nIA_perfil_activo"); } catch (e) {}
+      if (recordado && recordado !== actualId) candidatos.push(recordado);
+      try {
+        (JSON.parse(localStorage.getItem("nIA_perfiles") || "[]") || []).forEach(function (x) {
+          var id = typeof x === "string" ? x : x && x.id;
+          if (id && id !== actualId && candidatos.indexOf(id) < 0) candidatos.push(id);
+        });
+      } catch (e) {}
+      if (candidatos.indexOf("Ares Iriarte") < 0 && actualId !== "Ares Iriarte") candidatos.push("Ares Iriarte");
+      for (var j = 0; j < candidatos.length; j++) {
+        if (palabrasPerfil(candidatos[j]) > 0) {
+          perfil = candidatos[j];
+          try { sessionStorage.setItem("nIA_perfil", perfil); } catch (e) {}
+          try { localStorage.setItem("nIA_perfil_activo", perfil); } catch (e) {}
+          window.__PERFIL_RESCATADO = perfil;
+          break;
+        }
+      }
+    }
+  } catch (e) {}
   var tr = function (k) {
     return (perfil && perfil !== "Principal" && typeof k === "string" && k.indexOf(BASE) === 0)
       ? "nIA_studio_v5@" + perfil + ":" + k.slice(BASE.length) : k;
@@ -781,7 +827,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V515</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V516</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -821,7 +867,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
   <aside class="sidebar">
     <div class="sidebar-top">
       <div class="sidebar-section-hdr">
-        <span>Tus libros</span>
+        <span>Tus libros <span style="font-size:0.78em;font-weight:800;color:#1e3a8a">· V516</span></span>
         <span id="sidebarBookTotal">0</span>
       </div>
       <div class="book-stack" id="sidebarBookStack"></div>
@@ -1989,7 +2035,23 @@ function loadStore() {
   const yoPerfil = window.NIA_PERFIL || "Principal";
   const propios = librosDelPerfil(list, yoPerfil);
   window.__SEMILLAS_ARRANQUE = [];
-  if (!propios.length && debeSembrarLibrosEjemplo(yoPerfil)) {
+  // V516: los libros de ejemplo solo se siembran en un primer uso de
+  // verdad. Si en este navegador ya hay algún libro con texto (de
+  // este u otro perfil), sembrar «Nueva novela» y «El susurro del
+  // espejo» vacíos solo tapa los libros de David al reiniciar.
+  let hayRealesEnNavegador = hayLibrosReales(list);
+  if (!hayRealesEnNavegador) {
+    try {
+      for (let i = 0; i < localStorage.length && !hayRealesEnNavegador; i++) {
+        const k = localStorage.key(i) || "";
+        if (k.indexOf(":b:") < 0) continue;
+        const rawOtro = localStorage.getItem(k);
+        if (rawOtro && hayLibrosReales([JSON.parse(rawOtro)])) hayRealesEnNavegador = true;
+      }
+    } catch (e) {}
+  }
+  window.__HAY_REALES_NAVEGADOR = hayRealesEnNavegador;
+  if (!propios.length && debeSembrarAhora(yoPerfil, hayRealesEnNavegador)) {
     const s1 = makeBook("El susurro del espejo", { numCaps: 30 });
     const s2 = makeBook("Nueva novela", { numCaps: 30 });
     propios.push(s1, s2);
@@ -6612,13 +6674,13 @@ function nombresProtegidosOk(antes, despues, nombres) {
   });
 }
 
-// src/backup.js — V515
+// src/backup.js — V516
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-const BACKUP_VERSION = "V515";
+const BACKUP_VERSION = "V516";
 const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 function snapshotId(fechaIso) {
@@ -6727,7 +6789,7 @@ function crearArmadorRestaurar(opts = {}) {
   };
 }
 
-// src/drive.js — V515
+// src/drive.js — V516
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -6737,7 +6799,7 @@ const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 const DRIVE_APP_PROP_KEY = "irisAlcazar";
 const DRIVE_APP_PROP_VALUE = "copia-drive";
-const DRIVE_VERSION = "V515";
+const DRIVE_VERSION = "V516";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json
@@ -6888,7 +6950,7 @@ function clientIdValido(id) {
   return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(id || "").trim());
 }
 
-// src/storage.js — V515
+// src/storage.js — V516
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -7298,14 +7360,21 @@ function debeSembrarLibrosEjemplo(perfil) {
 // histórico conserva los nombres de siempre (_indice.json,
 // _estado.json) para no huérfanos nada de David.
 function nombreArchivoPerfil(base, perfil) {
-  if (!perfil || perfil === "Principal" || perfil === PERFIL_DUENO_LEGADO) return base;
+  // V516: «Principal» ya NO comparte _indice.json/_estado.json con el
+  // perfil histórico. Compartirlos hacía que un arranque en el perfil
+  // vacío (los 2 libros de ejemplo) sobrescribiera cada minuto el
+  // índice y el estado del perfil con los libros de verdad. Solo el
+  // perfil histórico conserva los nombres de siempre.
+  if (!perfil || perfil === PERFIL_DUENO_LEGADO) return base;
   return base.replace(/\.json$/, "") + "_" + String(perfil).replace(/[^A-Za-z0-9_-]/g, "_") + ".json";
 }
 // Clave del historial de copias: la histórica no se renombra (las
 // copias de David viven ahí); cada perfil nuevo tiene la suya, así
 // ningún perfil ve ni restaura las copias de otro.
 function claveCopiasPerfil(perfil) {
-  if (!perfil || perfil === "Principal" || perfil === PERFIL_DUENO_LEGADO) return "nia_backups_v499";
+  // V516: igual que los archivos de la carpeta, «Principal» tiene su
+  // propio historial y no comparte el del perfil histórico.
+  if (!perfil || perfil === PERFIL_DUENO_LEGADO) return "nia_backups_v499";
   return "nia_backups_v499@" + perfil;
 }
 function textoCapitulos(n) {
@@ -7451,7 +7520,71 @@ function registrarAvisosIgnorados(ignorados, avisos) {
   return ig;
 }
 
-// src/jsonia.js — V515
+// ===== V516: rescate al arrancar (nunca 2 libros vacíos sin explicación) =====
+// Fallo real de David (2026-12-11 19:52): reinicia y solo ve «Nueva
+// novela 0/30 · 0 pal.» y «El susurro del espejo 0/30 · 0 pal.», con
+// la carpeta NOVELAIA conectada y guardando cada minuto. Caminos que
+// llevan ahí: (1) abre un perfil que no es el suyo (la PWA instalada
+// y la pestaña del navegador no comparten almacenamiento, así que el
+// perfil recordado y el permiso de carpeta de una no valen en la
+// otra) y ese perfil siembra los 2 libros de ejemplo; (2) la carpeta
+// sí se lee, pero sus libros reales son de otro perfil/dueño y la
+// fusión de este perfil encuentra «sin libros nuevos»; el aviso de
+// rescate de V512 era un banner de error cerrable, fácil de no ver o
+// de que otro aviso lo pisara; (3) el permiso de carpeta pide
+// reconcederse y la fusión nunca corre. Decisión pura de rescate:
+// si el perfil activo no tiene ni una palabra y en la carpeta (o en
+// otro perfil) hay libros con texto, hay que decirlo en grande y
+// ofrecer ir a ese perfil de un clic. Y un perfil vacío jamás debe
+// escribir su índice/estado encima del perfil con libros reales.
+function hayLibrosReales(libros) {
+  return (Array.isArray(libros) ? libros : []).some(function (b) {
+    return b && contenidoLibro(b).palabras > 0;
+  });
+}
+// Solo se siembran los libros de ejemplo en un primer uso de verdad:
+// si ya existe algún libro con texto en cualquier perfil o en la
+// carpeta, sembrarlos solo tapa la lista de David con libros vacíos.
+function debeSembrarAhora(perfil, hayRealesEnAlgunSitio) {
+  return debeSembrarLibrosEjemplo(perfil) && !hayRealesEnAlgunSitio;
+}
+function resumenLibrosPorPerfil(libros) {
+  const porPerfil = new Map();
+  (Array.isArray(libros) ? libros : []).forEach(function (b) {
+    if (!b) return;
+    const dueno = duenoLibro(b);
+    if (!porPerfil.has(dueno)) porPerfil.set(dueno, { perfil: dueno, libros: 0, palabras: 0, titulos: [] });
+    const r = porPerfil.get(dueno);
+    r.libros++;
+    r.palabras += contenidoLibro(b).palabras;
+    if (b.titulo) r.titulos.push(b.titulo);
+  });
+  return Array.from(porPerfil.values()).sort(function (a, b) { return b.palabras - a.palabras; });
+}
+// o: { perfilActivo, librosActivos, librosCarpeta (todos los de la
+// carpeta, de cualquier perfil), permiso: "granted"|"prompt"|
+// "sin-carpeta"|"desconocido" }
+function decisionRescateArranque(o) {
+  const d = o || {};
+  const activo = d.perfilActivo || "Principal";
+  const palabrasActivas = contenidoLibros(d.librosActivos || []).palabras;
+  if (palabrasActivas > 0) return { mostrar: false, motivo: "perfil-con-texto" };
+  const otros = resumenLibrosPorPerfil(d.librosCarpeta || [])
+    .filter(function (r) { return r.perfil !== activo && r.palabras > 0; });
+  if (otros.length) {
+    return { mostrar: true, tipo: "otro-perfil", destino: otros[0], otros: otros,
+             bloquearEscrituraDisco: true };
+  }
+  if (d.permiso === "prompt") {
+    return { mostrar: true, tipo: "permiso", bloquearEscrituraDisco: true };
+  }
+  if (d.permiso === "sin-carpeta") {
+    return { mostrar: true, tipo: "sin-carpeta", bloquearEscrituraDisco: false };
+  }
+  return { mostrar: false, motivo: "sin-libros-en-ningun-sitio" };
+}
+
+// src/jsonia.js — V516
 // JSON de la IA sin atascos. Fallo real de David (2026-12-11 19:43):
 // en la revisión automática, etapa 2/4 RAE cap. 4, el modelo local
 // respondió pero no como JSON válido; el ciclo entero se paró y la
@@ -7460,7 +7593,7 @@ function registrarAvisosIgnorados(ignorados, avisos) {
 // devuelva el modelo, escalada al momento (reparar → reintento con
 // instrucción correctiva → trozos más pequeños, con tope de
 // intentos) y salto de lo que se resista para seguir con el resto.
-const JSONIA_VERSION = "V515";
+const JSONIA_VERSION = "V516";
 
 // Se añade al prompt cuando la respuesta anterior no era JSON válido.
 // Nunca se reintenta la petición idéntica.
@@ -7754,7 +7887,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
   return { hechos, saltados };
 }
 
-// src/revision.js — V515
+// src/revision.js — V516
 // Revisión automática del libro (continuidad + RAE + lector 0), lógica
 // pura sin DOM: caché por hash, deduplicación y verificación de fallos,
 // correcciones por fragmentos verificados, parada temprana e informe.
@@ -7770,7 +7903,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
 // comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
 // tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
 // no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
-const REVISION_VERSION = "V515";
+const REVISION_VERSION = "V516";
 const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
 
 // Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
@@ -8060,13 +8193,13 @@ function trocearPorParrafos(texto, maxChars) {
   return bloques;
 }
 
-// src/actualizacion.js — V515
+// src/actualizacion.js — V516
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-const ACTUALIZACION_VERSION = "V515";
+const ACTUALIZACION_VERSION = "V516";
 
 function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -8154,7 +8287,319 @@ function trabajosReanudablesTrasActualizacion(marca, trabajosGuardados) {
   return (Array.isArray(trabajosGuardados) ? trabajosGuardados : []).filter(t => permitidos.has(claveTrabajo(t)));
 }
 
-// src/glue.js — V515 (solo navegador, lo inyecta build.mjs en index.html)
+// src/ordenes.js — V516
+// Recuadro «💬 Dile a la IA qué hacer»: David escribe una orden con
+// sus palabras («revísame todos», «continúa con todos los capítulos
+// que faltan», «hazme la carátula de todos») y la app la convierte en
+// un plan de trabajos de la cola que ya existe. Este módulo es puro:
+// catálogo de acciones reales, interpretación por palabras (respaldo
+// sin IA), validación del plan JSON que devuelve el motor, paso del
+// plan a trabajos y texto del plan en español claro. La parte de
+// navegador (recuadro, llamada al motor, confirmación y encolado)
+// vive en src/glue.js. Nada se encola sin que David pulse «Hacerlo»,
+// y ninguna orden puede borrar libros ni texto.
+const ORDENES_VERSION = "V516";
+
+// Acciones reales de la app a las que puede llevar una orden. btnId es
+// el trabajo de la cola existente que la ejecuta sobre cada libro
+// (JOB_HANDLERS); «humanizar» usa el manejador local registrado en
+// glue y «completar» se expande a los pasos que le falten al libro.
+const ACCIONES_ORDEN = [
+  { id: "revisar", btnId: "btnRunAllThreeTotal", etiqueta: "Revisión completa", verbo: "revisar",
+    desc: "Revisión automática completa del libro (continuidad entre capítulos, RAE, lector 0 y voz humana). Si al libro le faltan pasos previos (Biblia, escaleta o capítulos), se encolan antes." },
+  { id: "continuar", btnId: "btnAutoWriteBook", etiqueta: "Redactar pendientes", verbo: "seguir escribiendo",
+    desc: "Escribir los capítulos que faltan del libro. Nunca reescribe un capítulo que ya tiene texto." },
+  { id: "caratula", btnId: "btnGenCoverArt", etiqueta: "Carátula", verbo: "hacer la carátula de",
+    desc: "Generar la carátula editorial del libro con la generación de carátulas que ya tiene la app." },
+  { id: "humanizar", btnId: "niaHumanizarLocal", etiqueta: "Humanizar en local", verbo: "humanizar",
+    desc: "Humanizar el texto del libro en local hasta dejar los marcadores de IA a 0 (puntuación suelo 2%), con copia de seguridad previa y sin tocar nombres." },
+  { id: "completar", btnId: null, etiqueta: "Completar lo que falte", verbo: "completar",
+    desc: "Encolar, en orden, todo lo que le falte al libro: Biblia, escaleta, capítulos pendientes y revisión final." },
+  { id: "escaleta", btnId: "btnGenChaptersOutline", etiqueta: "Escaleta", verbo: "hacer la escaleta de",
+    desc: "Generar la escaleta (títulos y qué pasa en cada capítulo) del libro." },
+  { id: "biblia", btnId: "btnExtractBibleFull", etiqueta: "Biblia", verbo: "hacer la Biblia de",
+    desc: "Extraer/generar la Biblia del libro (sinopsis, personajes, mundo y canon)." },
+];
+function accionOrden(id) {
+  return ACCIONES_ORDEN.find(function (a) { return a.id === id; }) || null;
+}
+
+// Pasos previos que la revisión necesita, en orden (mismo orden que
+// usa «Revisar libros» / faltasLibro en la app).
+const PASOS_PREVIOS_ORDEN = ["btnExtractBibleFull", "btnGenChaptersOutline", "btnAutoWriteBook"];
+const ETIQUETA_PASO_ORDEN = {
+  btnExtractBibleFull: "Biblia",
+  btnGenChaptersOutline: "Escaleta",
+  btnAutoWriteBook: "Redactar pendientes",
+  btnRunAllThreeTotal: "Revisión completa",
+  btnGenCoverArt: "Carátula",
+  niaHumanizarLocal: "Humanizar en local",
+};
+
+function normalizarOrden(texto) {
+  return String(texto || "")
+    .normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+// Órdenes destructivas: se rechazan siempre, diga lo que diga el
+// motor. El recuadro nunca borra libros ni texto ni rehace capítulos
+// terminados; para eso están los botones de siempre, a mano.
+const DESTRUCTIVA_RE = /\b(borra|borrar|borrame|elimina|eliminar|eliminame|quita|quitar|suprime|suprimir|destruye|destruir|vacia|vaciar|reinicia|reiniciar|resetea|resetear|rehaz|rehacer|reescribe|reescribir|sobrescribe|sobrescribir|pisa|pisar)\b/;
+function esOrdenDestructiva(texto) {
+  const t = normalizarOrden(texto);
+  if (!DESTRUCTIVA_RE.test(t)) return false;
+  // «quita los marcadores de IA» es humanizar, no borrar.
+  if (/\bquita(r|me)?\b[^.]{0,40}\bmarcadores\b/.test(t) && !/\b(libro|libros|capitulo|capitulos|texto|todo)\b[^.]{0,20}\b(borra|elimina)\b/.test(t)) return false;
+  return true;
+}
+const MENSAJE_DESTRUCTIVA =
+  "Eso no lo hago desde este recuadro: aquí nunca se borran libros ni texto, " +
+  "ni se rehacen capítulos ya escritos. Lo que sí puedo encolar es revisar, " +
+  "seguir escribiendo los capítulos que faltan, hacer carátulas, humanizar " +
+  "o completar lo que le falte a un libro o a todos. Si de verdad quieres " +
+  "borrar algo, hazlo con los botones de siempre, libro a libro.";
+
+// ---- Alcance -------------------------------------------------------
+// libros: [{ id, titulo, capsHechos, capsTotal, tieneCaratula,
+//            faltasBtns: [btnId...] }] del perfil activo.
+// activoId: libro abierto ahora mismo.
+function libroPorTituloEn(textoNorm, libros) {
+  let mejor = null;
+  (libros || []).forEach(function (b) {
+    const tit = normalizarOrden(b && b.titulo);
+    if (tit.length >= 4 && textoNorm.indexOf(tit) >= 0) {
+      if (!mejor || tit.length > normalizarOrden(mejor.titulo).length) mejor = b;
+    }
+  });
+  return mejor;
+}
+function alcanceDe(segmento, libros, activoId) {
+  const nombrado = libroPorTituloEn(segmento, libros);
+  if (nombrado) return { alcance: "libro", libroId: nombrado.id };
+  if (/\b(todos|todas|todo el mundo|cada libro|cada uno)\b/.test(segmento)) return { alcance: "todos" };
+  if (/\b(este libro|el libro actual|el actual|este|esta novela|esta)\b/.test(segmento)) return { alcance: "este" };
+  return { alcance: "este" }; // sin alcance dicho: el libro abierto
+}
+
+// ---- Interpretación por palabras (respaldo sin IA) -----------------
+// Entiende las órdenes corrientes de David, también combinadas
+// («revísame todos y hazme la carátula de todos»). Devuelve un plan
+// { acciones: [{ accion, alcance, libroId?, soloSinCaratula }] } o
+// null si no entiende nada (nunca adivina).
+const PATRONES_ACCION = [
+  { id: "caratula", re: /\b(caratula|caratulas|portada|portadas)\b/ },
+  { id: "humanizar", re: /\b(humaniza|humanizar|humanizame|marcadores)\b/ },
+  { id: "continuar", re: /\b(continua|continuar|continuame|sigue|seguir|termina|terminar|acaba|acabar|escribe|escribir|redacta|redactar|rellena)\b/ },
+  { id: "revisar", re: /\b(revisa|revisar|revisame|revision|audita|auditar|auditoria|corrige|corregir|coherencia|rae|lector 0)\b/ },
+  { id: "escaleta", re: /\b(escaleta|escaletas)\b/ },
+  { id: "biblia", re: /\b(biblia|biblias)\b/ },
+  { id: "completar", re: /\b(completa|completar|completame|pon al dia|ponlos al dia|deja listo|dejalos listos|lo que falte|lo que les falte)\b/ },
+];
+function interpretarPorPalabras(orden, libros, activoId) {
+  const t = normalizarOrden(orden);
+  if (!t || esOrdenDestructiva(t)) return null;
+  // Segmentos por «y», comas y punto y coma: cada segmento puede
+  // llevar su acción y su alcance. Si un segmento no trae acción
+  // pero el anterior sí («revisa este y el de las sombras»), se
+  // ignora: mejor un plan corto y claro que uno inventado.
+  const segmentos = t.split(/\s+y\s+|[,;]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+  const acciones = [];
+  const vistas = new Set();
+  const anadir = function (accion, seg) {
+    const al = alcanceDe(seg, libros, activoId);
+    const clave = accion + "|" + al.alcance + "|" + (al.libroId || "");
+    if (vistas.has(clave)) return;
+    vistas.add(clave);
+    const a = { accion: accion, alcance: al.alcance };
+    if (al.libroId) a.libroId = al.libroId;
+    if (accion === "caratula" && /\b(los que faltan|las que faltan|los que no tienen|las que no tienen|sin caratula|sin portada|que falten|que no tengan)\b/.test(seg)) {
+      a.soloSinCaratula = true;
+      if (a.alcance === "este") a.alcance = "todos"; // «los que no tienen» = todos los que no tienen
+    }
+    acciones.push(a);
+  };
+  segmentos.forEach(function (seg) {
+    PATRONES_ACCION.forEach(function (p) {
+      if (p.re.test(seg)) anadir(p.id, seg);
+    });
+  });
+  // Si ningún segmento casó (orden sin separadores raros), prueba el
+  // texto entero como un solo segmento.
+  if (!acciones.length && segmentos.length > 1) {
+    PATRONES_ACCION.forEach(function (p) { if (p.re.test(t)) anadir(p.id, t); });
+  }
+  if (!acciones.length) return null;
+  return { acciones: acciones, via: "palabras" };
+}
+
+// ---- Plan que devuelve el motor (JSON) -----------------------------
+// Formato pedido: {"acciones":[{"accion":"revisar","alcance":"todos"},
+// {"accion":"caratula","alcance":"todos","soloSinCaratula":true},
+// {"accion":"continuar","alcance":"libro","libro":"Título"}]}
+// Se aceptan variantes razonables de claves; lo que no case con el
+// catálogo real o con libros del perfil se descarta, y si no queda
+// nada válido devuelve null (se pasa al respaldo por palabras).
+function validarPlanIA(obj, libros, activoId) {
+  if (!obj || typeof obj !== "object") return null;
+  let lista = Array.isArray(obj) ? obj : (obj.acciones || obj.plan || obj.tareas || obj.ordenes);
+  if (!Array.isArray(lista) || !lista.length) return null;
+  const acciones = [];
+  const vistas = new Set();
+  lista.forEach(function (item) {
+    if (!item || typeof item !== "object") return;
+    const idCrudo = normalizarOrden(item.accion || item.tipo || item.tarea || item.id || "");
+    const acc = ACCIONES_ORDEN.find(function (a) {
+      return a.id === idCrudo || normalizarOrden(a.etiqueta) === idCrudo;
+    });
+    if (!acc) return; // acción inventada por el motor: fuera
+    let alcance = normalizarOrden(item.alcance || item.ambito || item.scope || "");
+    let libroId = null;
+    const refLibro = item.libroId || item.libro || item.titulo || item.book || "";
+    if (refLibro) {
+      const porId = (libros || []).find(function (b) { return b.id === refLibro; });
+      const porTitulo = porId || libroPorTituloEn(normalizarOrden(refLibro), libros) ||
+        (libros || []).find(function (b) { return normalizarOrden(b.titulo) === normalizarOrden(refLibro); });
+      if (porTitulo) { libroId = porTitulo.id; alcance = "libro"; }
+    }
+    if (alcance !== "todos" && alcance !== "libro") alcance = "este";
+    if (alcance === "libro" && !libroId) alcance = "este";
+    const clave = acc.id + "|" + alcance + "|" + (libroId || "");
+    if (vistas.has(clave)) return;
+    vistas.add(clave);
+    const a = { accion: acc.id, alcance: alcance };
+    if (libroId) a.libroId = libroId;
+    if (acc.id === "caratula" && (item.soloSinCaratula || item.solo_sin_caratula || item.soloQueFaltan)) {
+      a.soloSinCaratula = true;
+    }
+    acciones.push(a);
+  });
+  if (!acciones.length) return null;
+  return { acciones: acciones, via: "ia" };
+}
+
+// Prompt para el motor activo: la orden de David, el catálogo real y
+// sus libros del perfil activo. Solo puede responder el JSON del plan.
+function construirPromptOrden(orden, libros, activoId) {
+  const catalogo = ACCIONES_ORDEN.map(function (a) {
+    return "- \"" + a.id + "\": " + a.desc;
+  }).join("\n");
+  const lista = (libros || []).map(function (b) {
+    return "- «" + (b.titulo || "Sin título") + "»" +
+      (b.id === activoId ? " (libro abierto ahora)" : "") +
+      ": " + (b.capsHechos || 0) + "/" + (b.capsTotal || 0) + " capítulos escritos, " +
+      (b.tieneCaratula ? "con carátula" : "sin carátula") +
+      ((b.faltasBtns && b.faltasBtns.length)
+        ? ", le falta: " + b.faltasBtns.map(function (x) { return ETIQUETA_PASO_ORDEN[x] || x; }).join(", ")
+        : ", completo");
+  }).join("\n");
+  return "Eres el intérprete de órdenes de una app de escritura de novelas. " +
+    "El autor te da una orden con sus palabras y tú la conviertes en un plan de acciones de la app. " +
+    "No ejecutas nada: solo devuelves el plan.\n\n" +
+    "ACCIONES QUE EXISTEN (usa solo estos ids, ninguno más):\n" + catalogo + "\n\n" +
+    "LIBROS DEL AUTOR (solo estos; no inventes títulos):\n" + (lista || "- (ninguno)") + "\n\n" +
+    "ORDEN DEL AUTOR: «" + String(orden || "").trim() + "»\n\n" +
+    "Responde SOLO con un JSON válido, sin texto antes ni después y sin ```, con esta forma exacta:\n" +
+    "{\"acciones\":[{\"accion\":\"revisar\",\"alcance\":\"todos\"},{\"accion\":\"caratula\",\"alcance\":\"todos\",\"soloSinCaratula\":true}]}\n" +
+    "Reglas: \"alcance\" es \"todos\" (todos los libros), \"este\" (el libro abierto) o \"libro\" (un libro concreto, añadiendo \"libro\":\"título exacto\"). " +
+    "Si la orden no dice alcance, usa \"este\". \"soloSinCaratula\":true solo si pide las carátulas que faltan o de los que no tienen. " +
+    "Nunca incluyas acciones de borrar, eliminar o rehacer capítulos: no existen en este recuadro. " +
+    "Si la orden no encaja con ninguna acción, responde {\"acciones\":[]}.";
+}
+
+// ---- Del plan a trabajos de la cola --------------------------------
+// Devuelve [{ accion, btnId, libroId, titulo, etiqueta }] en el orden
+// en que se encolarán. Filtros honestos: continuar solo libros con
+// capítulos por escribir; carátula con soloSinCaratula solo los que
+// no tienen; revisar encola antes los pasos que falten; completar
+// encola solo lo que falte. Sin duplicados (mismo trabajo y libro).
+function planATrabajos(plan, libros, activoId) {
+  const porId = new Map((libros || []).map(function (b) { return [b.id, b]; }));
+  const trabajos = [];
+  const vistos = new Set();
+  const anadir = function (accion, btnId, libro) {
+    if (!btnId || !libro) return;
+    const clave = btnId + "|" + libro.id;
+    if (vistos.has(clave)) return;
+    vistos.add(clave);
+    trabajos.push({
+      accion: accion, btnId: btnId, libroId: libro.id,
+      titulo: libro.titulo || "Sin título",
+      etiqueta: (ETIQUETA_PASO_ORDEN[btnId] || accion) + " · " + (libro.titulo || "Sin título"),
+    });
+  };
+  const librosDe = function (a) {
+    if (a.alcance === "todos") return (libros || []).slice();
+    if (a.alcance === "libro" && porId.has(a.libroId)) return [porId.get(a.libroId)];
+    const activo = porId.get(activoId) || (libros || [])[0];
+    return activo ? [activo] : [];
+  };
+  ((plan && plan.acciones) || []).forEach(function (a) {
+    const acc = accionOrden(a.accion);
+    if (!acc) return;
+    librosDe(a).forEach(function (libro) {
+      const faltas = Array.isArray(libro.faltasBtns) ? libro.faltasBtns : [];
+      if (a.accion === "continuar") {
+        const faltanCaps = (libro.capsTotal || 0) > (libro.capsHechos || 0) ||
+          faltas.indexOf("btnAutoWriteBook") >= 0;
+        if (faltanCaps) anadir(a.accion, acc.btnId, libro);
+      } else if (a.accion === "caratula") {
+        if (!a.soloSinCaratula || !libro.tieneCaratula) anadir(a.accion, acc.btnId, libro);
+      } else if (a.accion === "revisar") {
+        PASOS_PREVIOS_ORDEN.forEach(function (btnId) {
+          if (faltas.indexOf(btnId) >= 0) anadir(a.accion, btnId, libro);
+        });
+        anadir(a.accion, acc.btnId, libro);
+      } else if (a.accion === "completar") {
+        const orden = PASOS_PREVIOS_ORDEN.concat(["btnRunAllThreeTotal"]);
+        orden.forEach(function (btnId) {
+          if (faltas.indexOf(btnId) >= 0) anadir(a.accion, btnId, libro);
+        });
+      } else {
+        anadir(a.accion, acc.btnId, libro);
+      }
+    });
+  });
+  return trabajos;
+}
+
+// Texto del plan en español claro, para enseñárselo a David antes de
+// encolar nada: qué se hará, sobre qué libros y cuántos trabajos son.
+function textoPlan(plan, trabajos, libros, activoId) {
+  const porId = new Map((libros || []).map(function (b) { return [b.id, b]; }));
+  const partes = [];
+  ((plan && plan.acciones) || []).forEach(function (a) {
+    const acc = accionOrden(a.accion);
+    if (!acc) return;
+    let donde;
+    if (a.alcance === "todos") {
+      donde = "todos los libros (" + (libros || []).length + ")";
+      if (a.accion === "caratula" && a.soloSinCaratula) {
+        const sin = (libros || []).filter(function (b) { return !b.tieneCaratula; }).length;
+        donde = "los " + sin + " libro(s) que no tienen carátula";
+      }
+      if (a.accion === "continuar") {
+        const conFalta = (libros || []).filter(function (b) {
+          return (b.capsTotal || 0) > (b.capsHechos || 0);
+        }).length;
+        donde = "los " + conFalta + " libro(s) con capítulos por escribir";
+      }
+    } else if (a.alcance === "libro" && porId.has(a.libroId)) {
+      donde = "«" + (porId.get(a.libroId).titulo || "Sin título") + "»";
+    } else {
+      const activo = porId.get(activoId) || (libros || [])[0];
+      donde = activo ? "este libro, «" + (activo.titulo || "Sin título") + "»" : "este libro";
+    }
+    partes.push(acc.verbo + " " + donde);
+  });
+  if (!partes.length) return "";
+  const n = (trabajos || []).length;
+  return "He entendido: " + partes.join(" y ") + ". " +
+    (n ? "Son " + n + " trabajo(s) para la cola (📋 Pendientes), en orden y sin borrar nada."
+       : "Pero no hay ningún trabajo que encolar: eso ya está hecho o no falta en ningún libro.");
+}
+
+// src/glue.js — V516 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -8869,6 +9314,295 @@ if (typeof document !== "undefined") {
   // segundos a que la app termine de cargar los libros.
   setInterval(function () { niaDriveCopiar({}); }, DRIVE_INTERVAL_MS);
   setTimeout(function () { if (niaDriveEstado().connected) niaDriveCopiar({}); }, 5000);
+}
+
+// ---------- V516: recuadro «💬 Dile a la IA qué hacer» ----------
+// David (2026-12-11 19:51): «Quiero que aparezca un recuadro donde le
+// pueda escribir directamente a la IA… quiero que me revises todos,
+// quiero que continúes con todos los capítulos que faltan, quiero
+// que me hagas la carátula de todos». La orden la interpreta el motor
+// activo (LM Studio o el que esté) como un plan JSON validado contra
+// el catálogo real (src/ordenes.js); si el motor no responde o no
+// devuelve nada aprovechable, respaldo por palabras. El plan se
+// enseña en español claro y NADA se encola hasta pulsar «Hacerlo».
+// Al hacerlo, todo entra en la cola de siempre (pausa, hora
+// programada, guardado cada minuto y reanudación tras actualizar).
+const NIA_ORDENES_KEY = "nIA_studio_v5:ordenes_ia"; // por perfil (envoltorio)
+let niaOrdenPendiente = null; // { orden, plan, trabajos, via } sin confirmar
+function niaOrdenesHistorial() {
+  try { return JSON.parse(localStorage.getItem(NIA_ORDENES_KEY) || "[]") || []; }
+  catch (e) { return []; }
+}
+function niaOrdenesGuardarHistorial(entrada) {
+  try {
+    const lista = niaOrdenesHistorial();
+    lista.unshift(entrada);
+    localStorage.setItem(NIA_ORDENES_KEY, JSON.stringify(lista.slice(0, 8)));
+  } catch (e) {}
+  niaOrdenesPintarHistorial();
+}
+function niaOrdenesPintarHistorial() {
+  const el = document.getElementById("niaOrdenHistorial");
+  if (!el) return;
+  const lista = niaOrdenesHistorial();
+  el.innerHTML = lista.length
+    ? "<div style=\"font-weight:700;margin-bottom:2px\">Últimas órdenes</div>" +
+      lista.map(function (x) {
+        return "<div style=\"margin-top:2px\">• " + esc(x.hora || "") + " «" + esc(x.orden || "") +
+          "» → " + esc(x.resultado || "") + "</div>";
+      }).join("")
+    : "";
+}
+function niaLibrosResumenOrden() {
+  return ((typeof DB_BOOKS !== "undefined" && DB_BOOKS && DB_BOOKS.libros) || []).map(function (b) {
+    return {
+      id: b.id, titulo: b.titulo || "Sin título",
+      capsHechos: (typeof capitulosCompletos === "function") ? capitulosCompletos(b) : 0,
+      capsTotal: (typeof capitulosTotales === "function") ? capitulosTotales(b) : (b.numCaps || 30),
+      tieneCaratula: !!b.caratulaDataUrl,
+      faltasBtns: (typeof faltasLibro === "function") ? faltasLibro(b).map(function (f) { return f.btn; }) : [],
+    };
+  });
+}
+function niaLibroActivoIdOrden() {
+  if (typeof VIEW_BOOK !== "undefined" && VIEW_BOOK && VIEW_BOOK.id) return VIEW_BOOK.id;
+  if (typeof DB_BOOKS !== "undefined" && DB_BOOKS && DB_BOOKS.activo) return DB_BOOKS.activo;
+  const libros = niaLibrosResumenOrden();
+  return libros.length ? libros[0].id : null;
+}
+function niaRegistrarHumanizarEnCola() {
+  // JOB_HANDLERS se declara después de este bloque en index.html: se
+  // registra al usarlo, para que el trabajo sobreviva a recargar y a
+  // la autoactualización como cualquier otro de la cola.
+  try {
+    if (typeof JOB_HANDLERS !== "undefined" && !JOB_HANDLERS.niaHumanizarLocal) {
+      JOB_HANDLERS.niaHumanizarLocal = function () {
+        const res = niaHumanizarLibroLocal();
+        if (res) mostrarEnBarra("✓ Humanizado en local «" + ((CUR_BOOK && CUR_BOOK.titulo) || "libro") +
+          "»: IA " + formatIa(computeIaScore(res.despuesTxt).ia) + " (suelo 2%).");
+        return res;
+      };
+    }
+  } catch (e) {}
+}
+function niaOrdenMensaje(html) {
+  const el = document.getElementById("niaOrdenResultado");
+  if (el) el.innerHTML = html;
+}
+async function niaOrdenInterpretar(orden) {
+  const libros = niaLibrosResumenOrden();
+  const activoId = niaLibroActivoIdOrden();
+  let plan = null, via = "";
+  try {
+    const prompt = construirPromptOrden(orden, libros, activoId);
+    const r = await pedirJsonEscalado({
+      llamar: function (extra) {
+        return runPrompt(prompt + (extra || ""), "quick",
+          "Eres un intérprete de órdenes. Respondes SOLO con el JSON del plan, sin texto antes ni después.",
+          { maxTokens: 600 });
+      },
+    });
+    plan = validarPlanIA(r.obj, libros, activoId);
+    if (plan) via = "ia";
+  } catch (e) { plan = null; }
+  if (!plan) {
+    plan = interpretarPorPalabras(orden, libros, activoId);
+    if (plan) via = "palabras";
+  }
+  return { plan: plan, via: via, libros: libros, activoId: activoId };
+}
+async function niaOrdenEnviar() {
+  const ta = document.getElementById("niaOrdenTexto");
+  const btn = document.getElementById("niaOrdenEnviar");
+  const orden = ta ? ta.value.trim() : "";
+  if (!orden) { niaOrdenMensaje("Escribe primero qué quieres que haga, con tus palabras."); return; }
+  if (esOrdenDestructiva(orden)) {
+    niaOrdenPendiente = null;
+    niaOrdenMensaje("<b>⚠ " + esc(MENSAJE_DESTRUCTIVA) + "</b>");
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Entendiendo tu orden…"; }
+  niaOrdenMensaje("⏳ Le estoy preguntando a la IA qué has querido decir…");
+  try {
+    const r = await niaOrdenInterpretar(orden);
+    if (!r.plan) {
+      niaOrdenPendiente = null;
+      niaOrdenMensaje("<b>No he entendido esa orden y no voy a adivinar.</b> Prueba con algo como " +
+        "«Revísame todos los libros», «Continúa con todos los capítulos que faltan», " +
+        "«Hazme la carátula de todos» o «Revisa este libro». No se ha encolado nada.");
+      return;
+    }
+    const trabajos = planATrabajos(r.plan, r.libros, r.activoId);
+    niaOrdenPendiente = { orden: orden, plan: r.plan, trabajos: trabajos, via: r.via };
+    const notaVia = r.via === "palabras"
+      ? "<div style=\"margin-top:4px\">(La IA no ha respondido o no ha devuelto un plan válido: lo he interpretado yo por las palabras de tu orden.)</div>"
+      : "";
+    const lista = trabajos.length
+      ? "<div style=\"margin-top:6px\">" + trabajos.map(function (t) {
+          return "<div>• " + esc(t.etiqueta) + "</div>";
+        }).join("") + "</div>"
+      : "";
+    niaOrdenMensaje("<b>" + esc(textoPlan(r.plan, trabajos, r.libros, r.activoId)) + "</b>" + notaVia + lista +
+      (trabajos.length
+        ? "<div class=\"row\" style=\"margin-top:10px;gap:8px\">" +
+          "<button type=\"button\" class=\"btn primary\" id=\"niaOrdenHacerlo\" style=\"padding:10px 22px;font-size:1.02rem;font-weight:800\">✓ Hacerlo</button>" +
+          "<button type=\"button\" class=\"btn\" id=\"niaOrdenCancelar\" style=\"padding:10px 18px\">Cancelar</button></div>"
+        : ""));
+    const bHacer = document.getElementById("niaOrdenHacerlo");
+    if (bHacer) bHacer.onclick = niaOrdenHacerlo;
+    const bCancelar = document.getElementById("niaOrdenCancelar");
+    if (bCancelar) bCancelar.onclick = function () {
+      niaOrdenPendiente = null;
+      niaOrdenMensaje("Cancelado. No se ha encolado nada.");
+    };
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Enviar"; }
+  }
+}
+function niaOrdenHacerlo() {
+  const p = niaOrdenPendiente;
+  if (!p || !p.trabajos.length) return;
+  niaOrdenPendiente = null;
+  niaRegistrarHumanizarEnCola();
+  let encolados = 0, omitidos = 0;
+  p.trabajos.forEach(function (t) {
+    const yaEsta = (typeof JOB_QUEUE !== "undefined" && JOB_QUEUE.some(function (j) {
+        return j.btnId === t.btnId && j.bookId === t.libroId;
+      })) || (typeof JOB_RUNNING !== "undefined" && JOB_RUNNING &&
+        JOB_RUNNING.btnId === t.btnId && JOB_RUNNING.bookId === t.libroId);
+    if (yaEsta) { omitidos++; return; }
+    enqueueJob(t.etiqueta, function () {
+      niaRegistrarHumanizarEnCola();
+      if (typeof JOB_HANDLERS !== "undefined" && JOB_HANDLERS[t.btnId]) return JOB_HANDLERS[t.btnId](t.libroId);
+      const el = document.getElementById(t.btnId);
+      if (el) el.click();
+    }, t.btnId, t.libroId);
+    encolados++;
+  });
+  const hora = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  const resultado = encolados + " trabajo(s) encolado(s)" +
+    (omitidos ? " · " + omitidos + " ya estaba(n) en cola" : "");
+  niaOrdenesGuardarHistorial({ hora: hora, orden: p.orden, resultado: resultado });
+  niaOrdenMensaje("<b>✓ " + esc(resultado) + ".</b> Van en orden en la cola de siempre: " +
+    "míralos en <b>📋 Pendientes</b> y en la barra superior. Se guarda todo cada minuto " +
+    "y, si la app se actualiza, la cola se reanuda sola.");
+  mostrarEnBarra("✓ Orden encolada: " + resultado + ". Progreso en 📋 Pendientes.");
+  const ta = document.getElementById("niaOrdenTexto");
+  if (ta) ta.value = "";
+}
+function niaMontarRecuadroOrdenes() {
+  if (typeof document === "undefined" || document.getElementById("niaOrdenCard")) return;
+  const destino = document.querySelector(".main-inner");
+  if (!destino) return;
+  const card = document.createElement("div");
+  card.className = "card";
+  card.id = "niaOrdenCard";
+  card.style.cssText = "border:2px solid var(--primary);padding:12px 14px";
+  card.innerHTML =
+    "<h2 style=\"margin:0 0 4px\">💬 Dile a la IA qué hacer</h2>" +
+    "<p class=\"desc\" style=\"margin:0 0 8px\">Escríbele directamente a la IA (LM Studio o la que esté puesta) " +
+    "con tus palabras. Te enseño el plan antes de encolar nada, y nunca borra libros ni texto.</p>" +
+    "<textarea id=\"niaOrdenTexto\" rows=\"2\" placeholder=\"Ej.: revísame todos y hazme la carátula de los que no tienen\" " +
+    "style=\"width:100%;box-sizing:border-box;font-size:1rem;padding:8px\"></textarea>" +
+    "<div class=\"row\" style=\"margin-top:8px;gap:6px;flex-wrap:wrap;align-items:center\">" +
+    "<button type=\"button\" class=\"btn primary\" id=\"niaOrdenEnviar\" style=\"padding:10px 26px;font-size:1.05rem;font-weight:800\">Enviar</button>" +
+    ["Revísame todos los libros", "Continúa con todos los capítulos que faltan",
+     "Hazme la carátula de todos", "Revisa este libro"].map(function (ej) {
+      return "<button type=\"button\" class=\"btn sm niaOrdenEjemplo\">" + esc(ej) + "</button>";
+    }).join("") +
+    "</div>" +
+    "<div id=\"niaOrdenResultado\" style=\"margin-top:10px;font-size:0.95rem;line-height:1.45\"></div>" +
+    "<div id=\"niaOrdenHistorial\" style=\"margin-top:10px;font-size:0.85rem;color:var(--muted)\"></div>";
+  destino.insertBefore(card, destino.firstChild);
+  document.getElementById("niaOrdenEnviar").onclick = function () { niaOrdenEnviar(); };
+  card.querySelectorAll(".niaOrdenEjemplo").forEach(function (b) {
+    b.onclick = function () {
+      const ta = document.getElementById("niaOrdenTexto");
+      if (ta) { ta.value = b.textContent.trim(); ta.focus(); }
+    };
+  });
+  const ta = document.getElementById("niaOrdenTexto");
+  if (ta) ta.addEventListener("keydown", function (e) {
+    // Enter envía; Mayús+Enter sigue escribiendo en otra línea.
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); niaOrdenEnviar(); }
+  });
+  niaOrdenesPintarHistorial();
+  niaRegistrarHumanizarEnCola();
+}
+if (typeof document !== "undefined") niaMontarRecuadroOrdenes();
+
+// ---------- V516: banner de rescate al arrancar ----------
+// Si este perfil solo tiene libros vacíos y los libros con texto
+// están en otro perfil de la carpeta (o falta el permiso de la
+// carpeta), se dice en grande, con botones de un clic, y este perfil
+// vacío no escribe su índice/estado encima del de verdad.
+function niaMostrarRescate(decision, contexto) {
+  if (typeof document === "undefined" || !decision || !decision.mostrar) return;
+  const ctx = contexto || {};
+  window.NIA_RESCATE_PENDIENTE = decision;
+  let banner = document.getElementById("niaRescateBanner");
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.id = "niaRescateBanner";
+    banner.style.cssText = "position:sticky;top:0;z-index:450;background:#fff7ed;border:3px solid #b45309;" +
+      "border-radius:12px;padding:14px 16px;margin:8px;font-size:1rem;line-height:1.5;color:#431407;" +
+      "box-shadow:0 8px 28px rgba(0,0,0,.25)";
+    const workspace = document.querySelector(".workspace");
+    if (workspace && workspace.parentNode) workspace.parentNode.insertBefore(banner, workspace);
+    else document.body.insertBefore(banner, document.body.firstChild);
+  }
+  const perfilActivoVisible = (typeof nombrePerfilVisible === "function")
+    ? nombrePerfilVisible(window.NIA_PERFIL || "Principal") : (window.NIA_PERFIL || "Principal");
+  let texto = "", botones = "";
+  if (decision.tipo === "otro-perfil" && decision.destino) {
+    const d = decision.destino;
+    const nombreDestino = (typeof nombrePerfilVisible === "function")
+      ? nombrePerfilVisible(d.perfil) : d.perfil;
+    texto = "<b>⚠ Aquí solo hay libros vacíos.</b> Estás en el perfil «" + esc(perfilActivoVisible) +
+      "», que no tiene ni una palabra. Tus libros con texto están en el perfil <b>«" + esc(nombreDestino) +
+      "»</b> de la carpeta" + (ctx.carpeta ? " «" + esc(ctx.carpeta) + "»" : "") + ": <b>" + d.libros +
+      " libro(s), " + d.palabras.toLocaleString("es-ES") + " palabras</b>" +
+      (d.titulos && d.titulos.length
+        ? " (" + d.titulos.slice(0, 4).map(function (t) { return "«" + esc(t) + "»"; }).join(", ") +
+          (d.titulos.length > 4 ? "…" : "") + ")"
+        : "") +
+      ". No se ha borrado nada: este perfil vacío no va a sobrescribir tus libros.";
+    botones = "<button type=\"button\" class=\"btn primary\" id=\"niaRescateIrPerfil\" " +
+      "style=\"padding:12px 24px;font-size:1.05rem;font-weight:800\">Ir a mi perfil con mis libros («" +
+      esc(nombreDestino) + "»)</button>";
+  } else if (decision.tipo === "permiso") {
+    texto = "<b>⚠ Aquí solo hay libros vacíos porque aún no se ha podido leer la carpeta.</b> " +
+      "Tus libros están en la carpeta" + (ctx.carpeta ? " «" + esc(ctx.carpeta) + "»" : " NOVELAIA") +
+      ", pero el navegador pide reconceder el permiso. Un clic y se cargan; no se ha sobrescrito nada.";
+    botones = "<button type=\"button\" class=\"btn primary\" id=\"niaRescateRecargar\" " +
+      "style=\"padding:12px 24px;font-size:1.05rem;font-weight:800\">↻ Recargar desde la carpeta (dar permiso)</button>";
+  } else {
+    texto = "<b>⚠ Aquí solo hay libros vacíos y no hay carpeta conectada.</b> " +
+      "Si tus libros están en la carpeta NOVELAIA de este ordenador, elígela y se cargan ahora. " +
+      "Ojo: la app instalada y la pestaña del navegador no comparten perfil ni carpeta; " +
+      "usa siempre la misma para ver tus libros.";
+    botones = "<button type=\"button\" class=\"btn primary\" id=\"niaRescateRecargar\" " +
+      "style=\"padding:12px 24px;font-size:1.05rem;font-weight:800\">↻ Recargar desde la carpeta (elegir NOVELAIA)</button>";
+  }
+  banner.innerHTML = "<div>" + texto + "</div>" +
+    "<div class=\"row\" style=\"margin-top:10px;gap:8px;flex-wrap:wrap\">" + botones +
+    "<button type=\"button\" class=\"btn\" id=\"niaRescateCerrar\">Ahora no</button></div>";
+  banner.style.display = "";
+  const bIr = document.getElementById("niaRescateIrPerfil");
+  if (bIr) bIr.onclick = function () {
+    if (typeof window.nIAbrirPerfil === "function") window.nIAbrirPerfil(decision.destino.perfil);
+  };
+  const bRec = document.getElementById("niaRescateRecargar");
+  if (bRec) bRec.onclick = function () {
+    if (typeof recargarDesdeCarpeta === "function") recargarDesdeCarpeta();
+  };
+  const bCerrar = document.getElementById("niaRescateCerrar");
+  if (bCerrar) bCerrar.onclick = function () { banner.style.display = "none"; };
+}
+function niaOcultarRescate() {
+  window.NIA_RESCATE_PENDIENTE = null;
+  const banner = typeof document !== "undefined" && document.getElementById("niaRescateBanner");
+  if (banner) banner.style.display = "none";
 }
 
 async function pasadaEstilo() {
@@ -12059,6 +12793,7 @@ function writeToDisk() {
 async function writeDirtyNow() {
   if (!DIR_HANDLE || FILE_PENDING) return;
   if (!DISCO_CARGADO) return;   // V512: primero leer y fusionar la carpeta, luego escribir
+  if (window.NIA_RESCATE_PENDIENTE && window.NIA_RESCATE_PENDIENTE.bloquearEscrituraDisco) return;   // V516: perfil vacío en rescate, no pisar el disco
   const ids = [...DIRTY_IDS];
   if (!ids.length) return;
   DIRTY_IDS.clear();
@@ -12170,6 +12905,7 @@ async function niaDiscoGuardar(opts) {
   if (DISCO_EN_CURSO) return { ok: false, motivo: "en-curso" };
   if (!DIR_HANDLE || FILE_PENDING) { niaDiscoPintar(); return { ok: false, motivo: DIR_HANDLE ? "pendiente-permiso" : "sin-carpeta" }; }
   if (!DISCO_CARGADO) return { ok: false, motivo: "cargando-carpeta" };   // V512: nunca pisar el disco con un estado sin fusionar
+  if (window.NIA_RESCATE_PENDIENTE && window.NIA_RESCATE_PENDIENTE.bloquearEscrituraDisco) return { ok: false, motivo: "rescate-perfil-vacio" };   // V516
   DISCO_EN_CURSO = true;
   try {
     const payload = niaDrivePayload(); // todos los libros (con streaming), cola, config sin claves, ideas
@@ -12293,6 +13029,7 @@ async function conectarCarpetaInterna(legacyLibros = null, opciones = {}) {
   // carpeta, pero el perfil activo no era el suyo).
   const yo = window.NIA_PERFIL || "Principal";
   const deOtros = libros.filter(b => duenoDe(b) !== yo);
+  const todosCarpeta = libros.slice();   // V516: para el rescate al arrancar
   DISCO_LIBROS_OTROS_PERFILES = deOtros.length;
   libros = libros.filter(b => duenoDe(b) === yo);
   BOOK_FILE_NAMES = {};
@@ -12334,20 +13071,53 @@ async function conectarCarpetaInterna(legacyLibros = null, opciones = {}) {
   } else {
     const legacyPropios = librosDelPerfil(legacyLibros || [], yo);
     if (legacyPropios.length) { DB_BOOKS.libros = legacyPropios; CUR_BOOK = DB_BOOKS.libros.find(x => x.id === DB_BOOKS.activo) || DB_BOOKS.libros[0]; DB_BOOKS.activo = CUR_BOOK ? CUR_BOOK.id : null; }
-    DB_BOOKS.libros.forEach(b => DIRTY_IDS.add(b.id));
-    DISCO_CARGADO = true;   // carpeta leída: ya se puede escribir (solo lo de este perfil)
-    await writeToDisk();
-    renderAll();
+    // V516 (fallo real 19:52): perfil activo solo con libros vacíos y
+    // libros con texto de otro perfil en la carpeta. Antes se
+    // escribían los libros de ejemplo y el índice/estado de este
+    // perfil en disco cada minuto, y el aviso era un banner cerrable
+    // que David no vio. Ahora: no se escribe nada en disco desde este
+    // perfil vacío y sale el banner de rescate con un clic para ir
+    // al perfil con sus libros.
+    const rescatePrevio = decisionRescateArranque({
+      perfilActivo: yo, librosActivos: DB_BOOKS.libros,
+      librosCarpeta: todosCarpeta, permiso: "granted",
+    });
+    if (rescatePrevio.mostrar && rescatePrevio.bloquearEscrituraDisco) {
+      DISCO_CARGADO = false;   // este perfil vacío no pisa el disco
+      renderAll();
+      if (typeof niaMostrarRescate === "function") niaMostrarRescate(rescatePrevio, { carpeta: DIR_HANDLE.name });
+    } else {
+      DB_BOOKS.libros.forEach(b => DIRTY_IDS.add(b.id));
+      DISCO_CARGADO = true;   // carpeta leída: ya se puede escribir (solo lo de este perfil)
+      await writeToDisk();
+      renderAll();
+    }
   }
-  DISCO_CARGADO = true;
-  if (DISCO_LIBROS_OTROS_PERFILES > 0 && DB_BOOKS.libros.length <= 2) {
-    const duenos = [...new Set(deOtros.map(b => nombrePerfilVisible(duenoDe(b))))];
-    showBannerError("⚠ En la carpeta «" + DIR_HANDLE.name + "» hay " + DISCO_LIBROS_OTROS_PERFILES + " libro(s) de otro perfil (" + duenos.join(", ") + ") que no se ven en este perfil («" + nombrePerfilVisible(yo) + "»). No se han borrado ni tocado. Si son los tuyos, cambia de perfil con el botón 👤 de abajo a la izquierda.");
+  if (!window.NIA_RESCATE_PENDIENTE) DISCO_CARGADO = true;
+  // V516: rescate también cuando la fusión deja este perfil solo con
+  // libros vacíos habiendo libros con texto de otro perfil en la
+  // carpeta (banner grande, no el aviso cerrable de antes).
+  const rescate = decisionRescateArranque({
+    perfilActivo: yo, librosActivos: DB_BOOKS.libros,
+    librosCarpeta: todosCarpeta, permiso: "granted",
+  });
+  if (rescate.mostrar) {
+    if (typeof niaMostrarRescate === "function") niaMostrarRescate(rescate, { carpeta: DIR_HANDLE.name });
+  } else if (typeof niaOcultarRescate === "function") {
+    niaOcultarRescate();
   }
   const resumenRecarga = resumenRecargaCarpeta(antesDeRecargar, DB_BOOKS.libros, fusionRecarga ? fusionRecarga.deDisco : []);
+  const otrosResumen = resumenLibrosPorPerfil(todosCarpeta)
+    .filter(r => r.perfil !== yo && r.palabras > 0);
   const detalleRecarga = "✓ Carpeta «" + DIR_HANDLE.name + "» recargada: " + resumenRecarga.total + " libro(s) en este perfil" +
     (resumenRecarga.nuevos.length ? " · nuevo(s): " + resumenRecarga.nuevos.map(t => "«" + t + "»").join(", ") : " · sin libros nuevos") +
-    (resumenRecarga.actualizados.length ? " · actualizado(s) desde el disco: " + resumenRecarga.actualizados.map(t => "«" + t + "»").join(", ") : " · sin actualizaciones desde el disco") + ".";
+    (resumenRecarga.actualizados.length ? " · actualizado(s) desde el disco: " + resumenRecarga.actualizados.map(t => "«" + t + "»").join(", ") : " · sin actualizaciones desde el disco") +
+    (otrosResumen.length
+      ? ". ⚠ Ojo: en la carpeta hay además " + otrosResumen.map(r =>
+          r.libros + " libro(s) con texto (" + r.palabras.toLocaleString("es-ES") + " palabras) del perfil «" +
+          nombrePerfilVisible(r.perfil) + "»").join(" y ") +
+        ", que no se ven en este perfil («" + nombrePerfilVisible(yo) + "»). Si son los tuyos, usa el botón del aviso de rescate o cambia de perfil con 👤."
+      : "") + ".";
   setFileStatus(detalleRecarga);
   const stRecarga = document.getElementById("niaRecargaStatus");
   if (stRecarga) stRecarga.textContent = detalleRecarga;
@@ -12465,7 +13235,20 @@ async function bootDisk() {
   updateDiskButton();
   if (!FS_SUPPORTED) return;
   try { DIR_HANDLE = (await idbGet("dirHandle")) || null; } catch (e) { DIR_HANDLE = null; }
-  if (!DIR_HANDLE) return;
+  if (!DIR_HANDLE) {
+    // V516: sin carpeta conectada en este origen (la PWA instalada y
+    // la pestaña no comparten almacenamiento) y solo libros vacíos:
+    // decirlo en grande con el botón de elegir NOVELAIA, no dejar a
+    // David mirando 2 libros vacíos sin explicación.
+    const rescateSinCarpeta = decisionRescateArranque({
+      perfilActivo: window.NIA_PERFIL || "Principal",
+      librosActivos: DB_BOOKS.libros, librosCarpeta: [], permiso: "sin-carpeta",
+    });
+    if (rescateSinCarpeta.mostrar && typeof niaMostrarRescate === "function") {
+      niaMostrarRescate(rescateSinCarpeta, {});
+    }
+    return;
+  }
   try {
     if ((await DIR_HANDLE.queryPermission({ mode: "readwrite" })) === "granted") {
       // Permiso ya concedido: recarga automática al iniciar, sin clics.
@@ -12477,6 +13260,15 @@ async function bootDisk() {
       FILE_PENDING = true;
       const msg = "⚠ Tus libros están en la carpeta «" + DIR_HANDLE.name + "», pero el navegador pide reconceder el permiso y aún no se han recargado. Pulsa «↻ Recargar desde la carpeta» (barra lateral, «Libro activo y copias») para dar permiso y cargarlos ahora.";
       showBannerError(msg);
+      // V516: si además este perfil solo tiene libros vacíos, banner
+      // grande de rescate con el botón de un clic para dar permiso.
+      const rescatePermiso = decisionRescateArranque({
+        perfilActivo: window.NIA_PERFIL || "Principal",
+        librosActivos: DB_BOOKS.libros, librosCarpeta: [], permiso: "prompt",
+      });
+      if (rescatePermiso.mostrar && typeof niaMostrarRescate === "function") {
+        niaMostrarRescate(rescatePermiso, { carpeta: DIR_HANDLE.name });
+      }
       const st = document.getElementById("niaRecargaStatus"); if (st) st.textContent = msg;
       niaDiscoPintar();
       return { ok: false, motivo: "pendiente-permiso" };
@@ -15398,6 +16190,13 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
     try { localStorage.setItem("nIA_perfil_activo", id); } catch (e) {}
     location.reload();
   }
+  // V516: el banner de rescate abre el perfil con los libros de un
+  // clic (respetando su contraseña si la tiene).
+  window.nIAbrirPerfil = function (id) {
+    var p = perfiles().filter(function (x) { return x.id === id; })[0];
+    if (p && p.clave) abrirProtegido(p);
+    else abrir(id);
+  };
   function ventana() {
     if (document.getElementById("perfilFondo")) return;
     var fondo = document.createElement("div");

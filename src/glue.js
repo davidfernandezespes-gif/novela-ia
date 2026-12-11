@@ -1,4 +1,4 @@
-// src/glue.js — V515 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V516 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -713,4 +713,293 @@ if (typeof document !== "undefined") {
   // segundos a que la app termine de cargar los libros.
   setInterval(function () { niaDriveCopiar({}); }, DRIVE_INTERVAL_MS);
   setTimeout(function () { if (niaDriveEstado().connected) niaDriveCopiar({}); }, 5000);
+}
+
+// ---------- V516: recuadro «💬 Dile a la IA qué hacer» ----------
+// David (2026-12-11 19:51): «Quiero que aparezca un recuadro donde le
+// pueda escribir directamente a la IA… quiero que me revises todos,
+// quiero que continúes con todos los capítulos que faltan, quiero
+// que me hagas la carátula de todos». La orden la interpreta el motor
+// activo (LM Studio o el que esté) como un plan JSON validado contra
+// el catálogo real (src/ordenes.js); si el motor no responde o no
+// devuelve nada aprovechable, respaldo por palabras. El plan se
+// enseña en español claro y NADA se encola hasta pulsar «Hacerlo».
+// Al hacerlo, todo entra en la cola de siempre (pausa, hora
+// programada, guardado cada minuto y reanudación tras actualizar).
+const NIA_ORDENES_KEY = "nIA_studio_v5:ordenes_ia"; // por perfil (envoltorio)
+let niaOrdenPendiente = null; // { orden, plan, trabajos, via } sin confirmar
+function niaOrdenesHistorial() {
+  try { return JSON.parse(localStorage.getItem(NIA_ORDENES_KEY) || "[]") || []; }
+  catch (e) { return []; }
+}
+function niaOrdenesGuardarHistorial(entrada) {
+  try {
+    const lista = niaOrdenesHistorial();
+    lista.unshift(entrada);
+    localStorage.setItem(NIA_ORDENES_KEY, JSON.stringify(lista.slice(0, 8)));
+  } catch (e) {}
+  niaOrdenesPintarHistorial();
+}
+function niaOrdenesPintarHistorial() {
+  const el = document.getElementById("niaOrdenHistorial");
+  if (!el) return;
+  const lista = niaOrdenesHistorial();
+  el.innerHTML = lista.length
+    ? "<div style=\"font-weight:700;margin-bottom:2px\">Últimas órdenes</div>" +
+      lista.map(function (x) {
+        return "<div style=\"margin-top:2px\">• " + esc(x.hora || "") + " «" + esc(x.orden || "") +
+          "» → " + esc(x.resultado || "") + "</div>";
+      }).join("")
+    : "";
+}
+function niaLibrosResumenOrden() {
+  return ((typeof DB_BOOKS !== "undefined" && DB_BOOKS && DB_BOOKS.libros) || []).map(function (b) {
+    return {
+      id: b.id, titulo: b.titulo || "Sin título",
+      capsHechos: (typeof capitulosCompletos === "function") ? capitulosCompletos(b) : 0,
+      capsTotal: (typeof capitulosTotales === "function") ? capitulosTotales(b) : (b.numCaps || 30),
+      tieneCaratula: !!b.caratulaDataUrl,
+      faltasBtns: (typeof faltasLibro === "function") ? faltasLibro(b).map(function (f) { return f.btn; }) : [],
+    };
+  });
+}
+function niaLibroActivoIdOrden() {
+  if (typeof VIEW_BOOK !== "undefined" && VIEW_BOOK && VIEW_BOOK.id) return VIEW_BOOK.id;
+  if (typeof DB_BOOKS !== "undefined" && DB_BOOKS && DB_BOOKS.activo) return DB_BOOKS.activo;
+  const libros = niaLibrosResumenOrden();
+  return libros.length ? libros[0].id : null;
+}
+function niaRegistrarHumanizarEnCola() {
+  // JOB_HANDLERS se declara después de este bloque en index.html: se
+  // registra al usarlo, para que el trabajo sobreviva a recargar y a
+  // la autoactualización como cualquier otro de la cola.
+  try {
+    if (typeof JOB_HANDLERS !== "undefined" && !JOB_HANDLERS.niaHumanizarLocal) {
+      JOB_HANDLERS.niaHumanizarLocal = function () {
+        const res = niaHumanizarLibroLocal();
+        if (res) mostrarEnBarra("✓ Humanizado en local «" + ((CUR_BOOK && CUR_BOOK.titulo) || "libro") +
+          "»: IA " + formatIa(computeIaScore(res.despuesTxt).ia) + " (suelo 2%).");
+        return res;
+      };
+    }
+  } catch (e) {}
+}
+function niaOrdenMensaje(html) {
+  const el = document.getElementById("niaOrdenResultado");
+  if (el) el.innerHTML = html;
+}
+async function niaOrdenInterpretar(orden) {
+  const libros = niaLibrosResumenOrden();
+  const activoId = niaLibroActivoIdOrden();
+  let plan = null, via = "";
+  try {
+    const prompt = construirPromptOrden(orden, libros, activoId);
+    const r = await pedirJsonEscalado({
+      llamar: function (extra) {
+        return runPrompt(prompt + (extra || ""), "quick",
+          "Eres un intérprete de órdenes. Respondes SOLO con el JSON del plan, sin texto antes ni después.",
+          { maxTokens: 600 });
+      },
+    });
+    plan = validarPlanIA(r.obj, libros, activoId);
+    if (plan) via = "ia";
+  } catch (e) { plan = null; }
+  if (!plan) {
+    plan = interpretarPorPalabras(orden, libros, activoId);
+    if (plan) via = "palabras";
+  }
+  return { plan: plan, via: via, libros: libros, activoId: activoId };
+}
+async function niaOrdenEnviar() {
+  const ta = document.getElementById("niaOrdenTexto");
+  const btn = document.getElementById("niaOrdenEnviar");
+  const orden = ta ? ta.value.trim() : "";
+  if (!orden) { niaOrdenMensaje("Escribe primero qué quieres que haga, con tus palabras."); return; }
+  if (esOrdenDestructiva(orden)) {
+    niaOrdenPendiente = null;
+    niaOrdenMensaje("<b>⚠ " + esc(MENSAJE_DESTRUCTIVA) + "</b>");
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Entendiendo tu orden…"; }
+  niaOrdenMensaje("⏳ Le estoy preguntando a la IA qué has querido decir…");
+  try {
+    const r = await niaOrdenInterpretar(orden);
+    if (!r.plan) {
+      niaOrdenPendiente = null;
+      niaOrdenMensaje("<b>No he entendido esa orden y no voy a adivinar.</b> Prueba con algo como " +
+        "«Revísame todos los libros», «Continúa con todos los capítulos que faltan», " +
+        "«Hazme la carátula de todos» o «Revisa este libro». No se ha encolado nada.");
+      return;
+    }
+    const trabajos = planATrabajos(r.plan, r.libros, r.activoId);
+    niaOrdenPendiente = { orden: orden, plan: r.plan, trabajos: trabajos, via: r.via };
+    const notaVia = r.via === "palabras"
+      ? "<div style=\"margin-top:4px\">(La IA no ha respondido o no ha devuelto un plan válido: lo he interpretado yo por las palabras de tu orden.)</div>"
+      : "";
+    const lista = trabajos.length
+      ? "<div style=\"margin-top:6px\">" + trabajos.map(function (t) {
+          return "<div>• " + esc(t.etiqueta) + "</div>";
+        }).join("") + "</div>"
+      : "";
+    niaOrdenMensaje("<b>" + esc(textoPlan(r.plan, trabajos, r.libros, r.activoId)) + "</b>" + notaVia + lista +
+      (trabajos.length
+        ? "<div class=\"row\" style=\"margin-top:10px;gap:8px\">" +
+          "<button type=\"button\" class=\"btn primary\" id=\"niaOrdenHacerlo\" style=\"padding:10px 22px;font-size:1.02rem;font-weight:800\">✓ Hacerlo</button>" +
+          "<button type=\"button\" class=\"btn\" id=\"niaOrdenCancelar\" style=\"padding:10px 18px\">Cancelar</button></div>"
+        : ""));
+    const bHacer = document.getElementById("niaOrdenHacerlo");
+    if (bHacer) bHacer.onclick = niaOrdenHacerlo;
+    const bCancelar = document.getElementById("niaOrdenCancelar");
+    if (bCancelar) bCancelar.onclick = function () {
+      niaOrdenPendiente = null;
+      niaOrdenMensaje("Cancelado. No se ha encolado nada.");
+    };
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Enviar"; }
+  }
+}
+function niaOrdenHacerlo() {
+  const p = niaOrdenPendiente;
+  if (!p || !p.trabajos.length) return;
+  niaOrdenPendiente = null;
+  niaRegistrarHumanizarEnCola();
+  let encolados = 0, omitidos = 0;
+  p.trabajos.forEach(function (t) {
+    const yaEsta = (typeof JOB_QUEUE !== "undefined" && JOB_QUEUE.some(function (j) {
+        return j.btnId === t.btnId && j.bookId === t.libroId;
+      })) || (typeof JOB_RUNNING !== "undefined" && JOB_RUNNING &&
+        JOB_RUNNING.btnId === t.btnId && JOB_RUNNING.bookId === t.libroId);
+    if (yaEsta) { omitidos++; return; }
+    enqueueJob(t.etiqueta, function () {
+      niaRegistrarHumanizarEnCola();
+      if (typeof JOB_HANDLERS !== "undefined" && JOB_HANDLERS[t.btnId]) return JOB_HANDLERS[t.btnId](t.libroId);
+      const el = document.getElementById(t.btnId);
+      if (el) el.click();
+    }, t.btnId, t.libroId);
+    encolados++;
+  });
+  const hora = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  const resultado = encolados + " trabajo(s) encolado(s)" +
+    (omitidos ? " · " + omitidos + " ya estaba(n) en cola" : "");
+  niaOrdenesGuardarHistorial({ hora: hora, orden: p.orden, resultado: resultado });
+  niaOrdenMensaje("<b>✓ " + esc(resultado) + ".</b> Van en orden en la cola de siempre: " +
+    "míralos en <b>📋 Pendientes</b> y en la barra superior. Se guarda todo cada minuto " +
+    "y, si la app se actualiza, la cola se reanuda sola.");
+  mostrarEnBarra("✓ Orden encolada: " + resultado + ". Progreso en 📋 Pendientes.");
+  const ta = document.getElementById("niaOrdenTexto");
+  if (ta) ta.value = "";
+}
+function niaMontarRecuadroOrdenes() {
+  if (typeof document === "undefined" || document.getElementById("niaOrdenCard")) return;
+  const destino = document.querySelector(".main-inner");
+  if (!destino) return;
+  const card = document.createElement("div");
+  card.className = "card";
+  card.id = "niaOrdenCard";
+  card.style.cssText = "border:2px solid var(--primary);padding:12px 14px";
+  card.innerHTML =
+    "<h2 style=\"margin:0 0 4px\">💬 Dile a la IA qué hacer</h2>" +
+    "<p class=\"desc\" style=\"margin:0 0 8px\">Escríbele directamente a la IA (LM Studio o la que esté puesta) " +
+    "con tus palabras. Te enseño el plan antes de encolar nada, y nunca borra libros ni texto.</p>" +
+    "<textarea id=\"niaOrdenTexto\" rows=\"2\" placeholder=\"Ej.: revísame todos y hazme la carátula de los que no tienen\" " +
+    "style=\"width:100%;box-sizing:border-box;font-size:1rem;padding:8px\"></textarea>" +
+    "<div class=\"row\" style=\"margin-top:8px;gap:6px;flex-wrap:wrap;align-items:center\">" +
+    "<button type=\"button\" class=\"btn primary\" id=\"niaOrdenEnviar\" style=\"padding:10px 26px;font-size:1.05rem;font-weight:800\">Enviar</button>" +
+    ["Revísame todos los libros", "Continúa con todos los capítulos que faltan",
+     "Hazme la carátula de todos", "Revisa este libro"].map(function (ej) {
+      return "<button type=\"button\" class=\"btn sm niaOrdenEjemplo\">" + esc(ej) + "</button>";
+    }).join("") +
+    "</div>" +
+    "<div id=\"niaOrdenResultado\" style=\"margin-top:10px;font-size:0.95rem;line-height:1.45\"></div>" +
+    "<div id=\"niaOrdenHistorial\" style=\"margin-top:10px;font-size:0.85rem;color:var(--muted)\"></div>";
+  destino.insertBefore(card, destino.firstChild);
+  document.getElementById("niaOrdenEnviar").onclick = function () { niaOrdenEnviar(); };
+  card.querySelectorAll(".niaOrdenEjemplo").forEach(function (b) {
+    b.onclick = function () {
+      const ta = document.getElementById("niaOrdenTexto");
+      if (ta) { ta.value = b.textContent.trim(); ta.focus(); }
+    };
+  });
+  const ta = document.getElementById("niaOrdenTexto");
+  if (ta) ta.addEventListener("keydown", function (e) {
+    // Enter envía; Mayús+Enter sigue escribiendo en otra línea.
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); niaOrdenEnviar(); }
+  });
+  niaOrdenesPintarHistorial();
+  niaRegistrarHumanizarEnCola();
+}
+if (typeof document !== "undefined") niaMontarRecuadroOrdenes();
+
+// ---------- V516: banner de rescate al arrancar ----------
+// Si este perfil solo tiene libros vacíos y los libros con texto
+// están en otro perfil de la carpeta (o falta el permiso de la
+// carpeta), se dice en grande, con botones de un clic, y este perfil
+// vacío no escribe su índice/estado encima del de verdad.
+function niaMostrarRescate(decision, contexto) {
+  if (typeof document === "undefined" || !decision || !decision.mostrar) return;
+  const ctx = contexto || {};
+  window.NIA_RESCATE_PENDIENTE = decision;
+  let banner = document.getElementById("niaRescateBanner");
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.id = "niaRescateBanner";
+    banner.style.cssText = "position:sticky;top:0;z-index:450;background:#fff7ed;border:3px solid #b45309;" +
+      "border-radius:12px;padding:14px 16px;margin:8px;font-size:1rem;line-height:1.5;color:#431407;" +
+      "box-shadow:0 8px 28px rgba(0,0,0,.25)";
+    const workspace = document.querySelector(".workspace");
+    if (workspace && workspace.parentNode) workspace.parentNode.insertBefore(banner, workspace);
+    else document.body.insertBefore(banner, document.body.firstChild);
+  }
+  const perfilActivoVisible = (typeof nombrePerfilVisible === "function")
+    ? nombrePerfilVisible(window.NIA_PERFIL || "Principal") : (window.NIA_PERFIL || "Principal");
+  let texto = "", botones = "";
+  if (decision.tipo === "otro-perfil" && decision.destino) {
+    const d = decision.destino;
+    const nombreDestino = (typeof nombrePerfilVisible === "function")
+      ? nombrePerfilVisible(d.perfil) : d.perfil;
+    texto = "<b>⚠ Aquí solo hay libros vacíos.</b> Estás en el perfil «" + esc(perfilActivoVisible) +
+      "», que no tiene ni una palabra. Tus libros con texto están en el perfil <b>«" + esc(nombreDestino) +
+      "»</b> de la carpeta" + (ctx.carpeta ? " «" + esc(ctx.carpeta) + "»" : "") + ": <b>" + d.libros +
+      " libro(s), " + d.palabras.toLocaleString("es-ES") + " palabras</b>" +
+      (d.titulos && d.titulos.length
+        ? " (" + d.titulos.slice(0, 4).map(function (t) { return "«" + esc(t) + "»"; }).join(", ") +
+          (d.titulos.length > 4 ? "…" : "") + ")"
+        : "") +
+      ". No se ha borrado nada: este perfil vacío no va a sobrescribir tus libros.";
+    botones = "<button type=\"button\" class=\"btn primary\" id=\"niaRescateIrPerfil\" " +
+      "style=\"padding:12px 24px;font-size:1.05rem;font-weight:800\">Ir a mi perfil con mis libros («" +
+      esc(nombreDestino) + "»)</button>";
+  } else if (decision.tipo === "permiso") {
+    texto = "<b>⚠ Aquí solo hay libros vacíos porque aún no se ha podido leer la carpeta.</b> " +
+      "Tus libros están en la carpeta" + (ctx.carpeta ? " «" + esc(ctx.carpeta) + "»" : " NOVELAIA") +
+      ", pero el navegador pide reconceder el permiso. Un clic y se cargan; no se ha sobrescrito nada.";
+    botones = "<button type=\"button\" class=\"btn primary\" id=\"niaRescateRecargar\" " +
+      "style=\"padding:12px 24px;font-size:1.05rem;font-weight:800\">↻ Recargar desde la carpeta (dar permiso)</button>";
+  } else {
+    texto = "<b>⚠ Aquí solo hay libros vacíos y no hay carpeta conectada.</b> " +
+      "Si tus libros están en la carpeta NOVELAIA de este ordenador, elígela y se cargan ahora. " +
+      "Ojo: la app instalada y la pestaña del navegador no comparten perfil ni carpeta; " +
+      "usa siempre la misma para ver tus libros.";
+    botones = "<button type=\"button\" class=\"btn primary\" id=\"niaRescateRecargar\" " +
+      "style=\"padding:12px 24px;font-size:1.05rem;font-weight:800\">↻ Recargar desde la carpeta (elegir NOVELAIA)</button>";
+  }
+  banner.innerHTML = "<div>" + texto + "</div>" +
+    "<div class=\"row\" style=\"margin-top:10px;gap:8px;flex-wrap:wrap\">" + botones +
+    "<button type=\"button\" class=\"btn\" id=\"niaRescateCerrar\">Ahora no</button></div>";
+  banner.style.display = "";
+  const bIr = document.getElementById("niaRescateIrPerfil");
+  if (bIr) bIr.onclick = function () {
+    if (typeof window.nIAbrirPerfil === "function") window.nIAbrirPerfil(decision.destino.perfil);
+  };
+  const bRec = document.getElementById("niaRescateRecargar");
+  if (bRec) bRec.onclick = function () {
+    if (typeof recargarDesdeCarpeta === "function") recargarDesdeCarpeta();
+  };
+  const bCerrar = document.getElementById("niaRescateCerrar");
+  if (bCerrar) bCerrar.onclick = function () { banner.style.display = "none"; };
+}
+function niaOcultarRescate() {
+  window.NIA_RESCATE_PENDIENTE = null;
+  const banner = typeof document !== "undefined" && document.getElementById("niaRescateBanner");
+  if (banner) banner.style.display = "none";
 }

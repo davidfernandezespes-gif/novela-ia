@@ -1,4 +1,4 @@
-// src/storage.js — V515
+// src/storage.js — V516
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -408,14 +408,21 @@ export function debeSembrarLibrosEjemplo(perfil) {
 // histórico conserva los nombres de siempre (_indice.json,
 // _estado.json) para no huérfanos nada de David.
 export function nombreArchivoPerfil(base, perfil) {
-  if (!perfil || perfil === "Principal" || perfil === PERFIL_DUENO_LEGADO) return base;
+  // V516: «Principal» ya NO comparte _indice.json/_estado.json con el
+  // perfil histórico. Compartirlos hacía que un arranque en el perfil
+  // vacío (los 2 libros de ejemplo) sobrescribiera cada minuto el
+  // índice y el estado del perfil con los libros de verdad. Solo el
+  // perfil histórico conserva los nombres de siempre.
+  if (!perfil || perfil === PERFIL_DUENO_LEGADO) return base;
   return base.replace(/\.json$/, "") + "_" + String(perfil).replace(/[^A-Za-z0-9_-]/g, "_") + ".json";
 }
 // Clave del historial de copias: la histórica no se renombra (las
 // copias de David viven ahí); cada perfil nuevo tiene la suya, así
 // ningún perfil ve ni restaura las copias de otro.
 export function claveCopiasPerfil(perfil) {
-  if (!perfil || perfil === "Principal" || perfil === PERFIL_DUENO_LEGADO) return "nia_backups_v499";
+  // V516: igual que los archivos de la carpeta, «Principal» tiene su
+  // propio historial y no comparte el del perfil histórico.
+  if (!perfil || perfil === PERFIL_DUENO_LEGADO) return "nia_backups_v499";
   return "nia_backups_v499@" + perfil;
 }
 export function textoCapitulos(n) {
@@ -559,4 +566,68 @@ export function registrarAvisosIgnorados(ignorados, avisos) {
   const ig = Object.assign({}, ignorados && typeof ignorados === "object" ? ignorados : {});
   (Array.isArray(avisos) ? avisos : []).forEach(function (a) { ig[a.clave] = a.firma; });
   return ig;
+}
+
+// ===== V516: rescate al arrancar (nunca 2 libros vacíos sin explicación) =====
+// Fallo real de David (2026-12-11 19:52): reinicia y solo ve «Nueva
+// novela 0/30 · 0 pal.» y «El susurro del espejo 0/30 · 0 pal.», con
+// la carpeta NOVELAIA conectada y guardando cada minuto. Caminos que
+// llevan ahí: (1) abre un perfil que no es el suyo (la PWA instalada
+// y la pestaña del navegador no comparten almacenamiento, así que el
+// perfil recordado y el permiso de carpeta de una no valen en la
+// otra) y ese perfil siembra los 2 libros de ejemplo; (2) la carpeta
+// sí se lee, pero sus libros reales son de otro perfil/dueño y la
+// fusión de este perfil encuentra «sin libros nuevos»; el aviso de
+// rescate de V512 era un banner de error cerrable, fácil de no ver o
+// de que otro aviso lo pisara; (3) el permiso de carpeta pide
+// reconcederse y la fusión nunca corre. Decisión pura de rescate:
+// si el perfil activo no tiene ni una palabra y en la carpeta (o en
+// otro perfil) hay libros con texto, hay que decirlo en grande y
+// ofrecer ir a ese perfil de un clic. Y un perfil vacío jamás debe
+// escribir su índice/estado encima del perfil con libros reales.
+export function hayLibrosReales(libros) {
+  return (Array.isArray(libros) ? libros : []).some(function (b) {
+    return b && contenidoLibro(b).palabras > 0;
+  });
+}
+// Solo se siembran los libros de ejemplo en un primer uso de verdad:
+// si ya existe algún libro con texto en cualquier perfil o en la
+// carpeta, sembrarlos solo tapa la lista de David con libros vacíos.
+export function debeSembrarAhora(perfil, hayRealesEnAlgunSitio) {
+  return debeSembrarLibrosEjemplo(perfil) && !hayRealesEnAlgunSitio;
+}
+export function resumenLibrosPorPerfil(libros) {
+  const porPerfil = new Map();
+  (Array.isArray(libros) ? libros : []).forEach(function (b) {
+    if (!b) return;
+    const dueno = duenoLibro(b);
+    if (!porPerfil.has(dueno)) porPerfil.set(dueno, { perfil: dueno, libros: 0, palabras: 0, titulos: [] });
+    const r = porPerfil.get(dueno);
+    r.libros++;
+    r.palabras += contenidoLibro(b).palabras;
+    if (b.titulo) r.titulos.push(b.titulo);
+  });
+  return Array.from(porPerfil.values()).sort(function (a, b) { return b.palabras - a.palabras; });
+}
+// o: { perfilActivo, librosActivos, librosCarpeta (todos los de la
+// carpeta, de cualquier perfil), permiso: "granted"|"prompt"|
+// "sin-carpeta"|"desconocido" }
+export function decisionRescateArranque(o) {
+  const d = o || {};
+  const activo = d.perfilActivo || "Principal";
+  const palabrasActivas = contenidoLibros(d.librosActivos || []).palabras;
+  if (palabrasActivas > 0) return { mostrar: false, motivo: "perfil-con-texto" };
+  const otros = resumenLibrosPorPerfil(d.librosCarpeta || [])
+    .filter(function (r) { return r.perfil !== activo && r.palabras > 0; });
+  if (otros.length) {
+    return { mostrar: true, tipo: "otro-perfil", destino: otros[0], otros: otros,
+             bloquearEscrituraDisco: true };
+  }
+  if (d.permiso === "prompt") {
+    return { mostrar: true, tipo: "permiso", bloquearEscrituraDisco: true };
+  }
+  if (d.permiso === "sin-carpeta") {
+    return { mostrar: true, tipo: "sin-carpeta", bloquearEscrituraDisco: false };
+  }
+  return { mostrar: false, motivo: "sin-libros-en-ningun-sitio" };
 }
