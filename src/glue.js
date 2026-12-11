@@ -94,7 +94,10 @@ if (typeof document !== "undefined") {
   if (bPuntuar) bPuntuar.onclick = function () { niaRenderScore(niaTextoLibro(), null); };
   const bHum = document.getElementById("btnHumanizarLocal");
   if (bHum) bHum.onclick = function () {
-    if (bloqueoIncompletos("Humanizar en local")) return;
+    // V506: sin bloqueoIncompletos. Humanizar en local es instantáneo,
+    // trabaja sobre los capítulos que haya (los vacíos se saltan) y hace
+    // copia de seguridad antes; no tiene que esperar a que el libro esté
+    // terminado ni pedir confirmación cada vez.
     const res = niaHumanizarLibroLocal();
     if (res) mostrarEnBarra("✓ Humanizado en local: IA " + formatIa(computeIaScore(res.despuesTxt).ia) + " (suelo 2%).");
   };

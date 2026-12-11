@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## V506 — 2026-12-11
+
+### Humanizar en local ya no espera a que el libro esté terminado
+- Encontrado en la prueba de navegador: al pulsar «Humanizar en local» con capítulos sin terminar, la app pedía confirmación («debe hacerse cuando la novela esté terminada… ¿Lo haces igualmente ahora?») y, si no se aceptaba, quedaba en espera sin humanizar.
+- Humanizar en local es instantáneo, trabaja sobre los capítulos que haya (los vacíos se saltan), protege los nombres de la Biblia y hace copia de seguridad antes. Ya no pasa por `bloqueoIncompletos`: un clic y humaniza lo que haya, también a mitad de libro.
+- Las revisiones finales (Pasada de estilo, Lector 0, auditoría, RAE) siguen pidiendo confirmación si faltan capítulos, como antes.
+- Tests 41/41 en verde.
+
+
 ## V505 — 2026-12-11
 
 ### Guardar guarda todo lo que hay en ese momento
