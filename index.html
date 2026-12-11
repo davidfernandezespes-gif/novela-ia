@@ -774,7 +774,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V491</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V492</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -5653,9 +5653,10 @@ async function pasadaEstilo() {
     if (CANCEL_REQUESTED) break;
     const idx = idxs[k], cap = CUR_BOOK.capitulos[idx];
     pinta("capítulo " + (k + 1) + " de " + idxs.length + " (cap. " + (idx + 1) + ") · " + total + " cambio(s) hasta ahora");
-    for (let ronda = 1; ronda <= 2; ronda++) {
+    // Dos enfoques: prosa (estilo) y diálogos. Hasta 3 rondas por enfoque; cada ronda para cuando ya no encuentra tics
+    for (const modo of ["estilo", "dialogos"]) for (let ronda = 1; ronda <= 3; ronda++) {
       if (CANCEL_REQUESTED) break;
-      const prompt = "Mejora la prosa de este capítulo para que suene a escritor humano con voz propia: " +
+      const prompt = (modo === "dialogos" ? "Revisa SOLO los diálogos entre comillas de este capítulo: que cada personaje suene distinto (torpeza, deseo, contradicción), que no den clases ni suelten tesis, y que cada réplica suene natural. No toques la narración. " : "Mejora la prosa de este capítulo para que suene a escritor humano con voz propia: ") +
         "quita conectores vacíos (" + TICS_IA.join(", ") + "), frases de cierre que repiten lo ya dicho, comienzos de párrafo repetidos, adjetivos genéricos (sustitúyelos por detalles concretos) y el guion largo (—). " +
         "Varía el ritmo: alterna frases cortas y largas. Cada personaje debe sonar distinto. " +
         "NO cambies hechos, nombres, orden de escenas ni la trama, y no añadas explicaciones. Mantén la longitud casi igual. " +
@@ -5681,7 +5682,7 @@ async function pasadaEstilo() {
       }
       if (!aplicados) { MS_UNDO_STACK.pop(); break; }
       cap.resumenLen = -1; saveStore(); total += aplicados;
-      logs.push("Cap. " + (idx + 1) + ": " + aplicados + " cambio(s) de estilo (ronda " + ronda + (rechazados ? ", " + rechazados + " descartado(s) por seguridad" : "") + ").");
+      logs.push("Cap. " + (idx + 1) + ": " + aplicados + " cambio(s) de " + (modo === "dialogos" ? "diálogo" : "prosa") + " (ronda " + ronda + (rechazados ? ", " + rechazados + " descartado(s) por seguridad" : "") + ").");
     }
   }
   if (res) res.textContent = "Se ejecuta sola al terminar el último capítulo: continuidad, RAE y lector 0, repetido hasta que no quede ningún fallo.";
