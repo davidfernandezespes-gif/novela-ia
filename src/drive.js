@@ -1,4 +1,4 @@
-// src/drive.js — V512
+// src/drive.js — V513
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -8,7 +8,7 @@ export const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 export const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 export const DRIVE_APP_PROP_KEY = "irisAlcazar";
 export const DRIVE_APP_PROP_VALUE = "copia-drive";
-export const DRIVE_VERSION = "V512";
+export const DRIVE_VERSION = "V513";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json

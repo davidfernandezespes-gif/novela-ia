@@ -781,7 +781,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V512</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V513</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -837,9 +837,11 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
         <button type="button" class="side-link-btn" id="btnSideExportAll">⬇ Copia de todos (.json)</button>
         <button type="button" class="side-link-btn" id="btnSideImport">⬆ Subir / fusionar (.json)</button>
         <input type="file" id="inpSideImportJson" accept=".json" style="display:none">
+        <button type="button" class="side-link-btn" id="btnRecargarCarpeta" title="Vuelve a leer la carpeta NOVELAIA y fusiona los libros de este perfil sin perder lo más nuevo que haya en memoria">↻ Recargar desde la carpeta</button>
         <button type="button" class="side-link-btn" id="btnSideDrive">☁ Copia en Drive (cada minuto)</button>
         <div id="niaDriveSideStatus" style="font-size:0.78rem;color:var(--muted);padding:2px 4px">☁ Drive: sin conectar</div>
         <div id="niaDiscoSideStatus" style="font-size:0.78rem;color:var(--muted);padding:2px 4px">💾 Disco: comprobando carpeta…</div>
+        <div id="niaRecargaStatus" style="font-size:0.78rem;color:var(--muted);padding:2px 4px"></div>
       </div>
     </div>
 
@@ -1422,6 +1424,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <div class="card" id="niaBackupCard" style="margin-bottom:12px;padding:14px 18px">
   <strong style="font-size:0.96rem">💾 Copias de seguridad: disco + Drive, cada minuto</strong>
   <div style="font-size:0.82rem;color:var(--muted)">Cada minuto, si algo cambió, se guarda <b>todo</b> (todos los libros empezados, terminados y a medias, la cola y la configuración) en <b>la carpeta del disco</b> y en <b>Google Drive</b> a la vez. Ninguno de los dos depende del almacenamiento del navegador, que queda solo como caché. Además, copia versionada antes de borrar, rehacer, vaciar o regenerar (historial de 10 en IndexedDB, cada copia con fecha, versión y crc32).</div>
+  <div style="font-size:0.82rem;margin-top:6px;color:var(--muted)">🔄 <b>Actualización automática:</b> la app comprueba sola si hay una versión nueva al arrancar y cada 5 minutos. Si la hay, espera a que termine el trabajo en curso, guarda todo en disco/Drive y se actualiza sola; al volver te dice «Actualizada a V…» y reanuda la cola. Si no puede guardar, no recarga y te enseña un botón «Guardar y actualizar».</div>
   <div id="niaDiscoStatus" style="font-size:0.85rem;margin-top:6px;font-weight:600">💾 Disco: comprobando carpeta…</div>
   <div id="niaUsoNavegador" style="font-size:0.82rem;margin-top:6px;color:var(--muted)"></div>
   <div class="row" style="gap:8px;margin-top:8px">
@@ -2094,8 +2097,11 @@ function toggleQueuePause() {
   if (!QUEUE_PAUSED) processJobs();
   renderBusyBar();
 }
-// Al abrir la app: si quedaron trabajos sin terminar, ofrece reanudarlos
+// Al abrir la app: si quedaron trabajos sin terminar, ofrece reanudarlos.
+// V513: tras una actualización automática ya guardada, los trabajos que
+// estaban en cola antes de recargar se reanudan solos, sin preguntar.
 const COLA_COPIA_KEY = "nIA_studio_v5:cola_copia";   // copia de seguridad: la última cola guardada, antes de cualquier cambio al reabrir
+const ACTUALIZACION_MARCA_KEY = "nIA_studio_v5:actualizacion_marca";
 function resumeSavedQueue() {
   let guardado = null;
   try { guardado = JSON.parse(localStorage.getItem(COLA_KEY) || "null"); } catch (e) {}
@@ -2104,13 +2110,33 @@ function resumeSavedQueue() {
   if (todos.length) { try { localStorage.setItem(COLA_COPIA_KEY, JSON.stringify({ copiadoEl: Date.now(), jobs: todos })); } catch (e) {} }
   const jobs = todos.filter(j => j.btnId && JOB_HANDLERS[j.btnId] && DB_BOOKS.libros.some(b => b.id === j.bookId));
   const noReanudables = todos.filter(j => !jobs.includes(j));
-  if (!jobs.length && !noReanudables.length) { saveQueue(); return; }
-  const lista = jobs.map(j => j.label + " («" + jobBookTitle(j.bookId) + "»)").join(", ");
+  let marca = null;
+  try { marca = JSON.parse(localStorage.getItem(ACTUALIZACION_MARCA_KEY) || "null"); } catch (e) {}
+  const versionAbierta = ((document.getElementById("brandBook") && document.getElementById("brandBook").previousElementSibling) || {}).textContent || "";
+  const trasActualizacion = typeof estadoMarcaActualizacion === "function"
+    && estadoMarcaActualizacion(marca, versionAbierta.trim(), Date.now()) === "actualizada";
+  let automaticos = [];
+  if (trasActualizacion) {
+    automaticos = trabajosReanudablesTrasActualizacion(marca, jobs);
+    if (marca.colaPausada) { QUEUE_PAUSED = true; LOOP_PAUSED = true; }
+    if (marca.programadaPara && marca.programadaPara > Date.now()) {
+      QUEUE_START_AT = marca.programadaPara;
+      try { saveSchedule(); renderSchedule(); } catch (e) {}
+    }
+    try { localStorage.removeItem(ACTUALIZACION_MARCA_KEY); } catch (e) {}
+    automaticos.forEach(j => enqueueJob(j.label, () => JOB_HANDLERS[j.btnId](j.bookId), j.btnId, j.bookId));
+    if (automaticos.length) {
+      mostrarEnBarra("✓ Actualizada a " + versionAbierta.trim() + ". Todo guardado y " + automaticos.length + " trabajo(s) de la cola reanudado(s) solo(s).");
+    }
+  }
+  const restantes = jobs.filter(j => !automaticos.includes(j));
+  if (!restantes.length && !noReanudables.length) { if (!automaticos.length) saveQueue(); return; }
+  const lista = restantes.map(j => j.label + " («" + jobBookTitle(j.bookId) + "»)").join(", ");
   const extra = noReanudables.length ? "\n\nNo se pueden reanudar automáticamente " + noReanudables.length + " trabajo(s) (" + noReanudables.map(j => j.label).join(", ") + "). Siguen guardados en la copia de seguridad del navegador." : "";
-  if (!jobs.length) { showBannerError("Había " + noReanudables.length + " trabajo(s) que no se pueden reanudar solos. Copia guardada en el navegador."); saveQueue(); return; }
-  if (confirm("Tenías " + jobs.length + " trabajo(s) sin terminar: " + lista + "." + extra + "\n\n¿Reanudarlos ahora? Aceptar = reanudar. Cancelar = descartarlos (la copia de seguridad se conserva).")) {
-    jobs.forEach(j => enqueueJob(j.label, () => JOB_HANDLERS[j.btnId](j.bookId), j.btnId, j.bookId));
-  } else {
+  if (!restantes.length) { showBannerError("Había " + noReanudables.length + " trabajo(s) que no se pueden reanudar solos. Copia guardada en el navegador."); if (!automaticos.length) saveQueue(); return; }
+  if (confirm("Tenías " + restantes.length + " trabajo(s) sin terminar: " + lista + "." + extra + "\n\n¿Reanudarlos ahora? Aceptar = reanudar. Cancelar = descartarlos (la copia de seguridad se conserva).")) {
+    restantes.forEach(j => enqueueJob(j.label, () => JOB_HANDLERS[j.btnId](j.bookId), j.btnId, j.bookId));
+  } else if (!automaticos.length) {
     saveQueue();
   }
 }
@@ -6592,13 +6618,13 @@ function nombresProtegidosOk(antes, despues, nombres) {
   });
 }
 
-// src/backup.js — V512
+// src/backup.js — V513
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-const BACKUP_VERSION = "V512";
+const BACKUP_VERSION = "V513";
 const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 function snapshotId(fechaIso) {
@@ -6707,7 +6733,7 @@ function crearArmadorRestaurar(opts = {}) {
   };
 }
 
-// src/drive.js — V512
+// src/drive.js — V513
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -6717,7 +6743,7 @@ const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 const DRIVE_APP_PROP_KEY = "irisAlcazar";
 const DRIVE_APP_PROP_VALUE = "copia-drive";
-const DRIVE_VERSION = "V512";
+const DRIVE_VERSION = "V513";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json
@@ -6868,7 +6894,7 @@ function clientIdValido(id) {
   return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(id || "").trim());
 }
 
-// src/storage.js — V512
+// src/storage.js — V513
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -7226,6 +7252,20 @@ function fusionarLibros(memoria, disco) {
   });
   return { libros: Array.from(porId.values()), deMemoria: deMemoria, deDisco: deDisco };
 }
+// V513: resumen legible de una recarga desde la carpeta: qué libros
+// entraron nuevos y cuáles se actualizaron desde el disco. Lo que solo
+// estaba en memoria y era más nuevo se conserva (fusionarLibros).
+function resumenRecargaCarpeta(antes, despues, idsDeDisco) {
+  const antesPorId = new Map((Array.isArray(antes) ? antes : []).filter(b => b && b.id).map(b => [b.id, b]));
+  const lista = Array.isArray(despues) ? despues : [];
+  const deDisco = new Set(Array.isArray(idsDeDisco) ? idsDeDisco : []);
+  const titulo = b => (b && b.titulo) || "Sin título";
+  return {
+    total: lista.length,
+    nuevos: lista.filter(b => b && b.id && !antesPorId.has(b.id)).map(titulo),
+    actualizados: lista.filter(b => b && b.id && antesPorId.has(b.id) && deDisco.has(b.id)).map(titulo),
+  };
+}
 
 // ===== V512: perfiles aislados y revisión al arrancar sin falsos avisos =====
 // David creó un perfil nuevo («que no debería haber nada») y le salió
@@ -7417,7 +7457,7 @@ function registrarAvisosIgnorados(ignorados, avisos) {
   return ig;
 }
 
-// src/revision.js — V512
+// src/revision.js — V513
 // Revisión automática del libro (continuidad + RAE + lector 0), lógica
 // pura sin DOM: caché por hash, deduplicación y verificación de fallos,
 // correcciones por fragmentos verificados, parada temprana e informe.
@@ -7433,7 +7473,7 @@ function registrarAvisosIgnorados(ignorados, avisos) {
 // comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
 // tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
 // no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
-const REVISION_VERSION = "V512";
+const REVISION_VERSION = "V513";
 const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
 
 // Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
@@ -7710,7 +7750,96 @@ function trocearPorParrafos(texto, maxChars) {
   return bloques;
 }
 
-// src/glue.js — V512 (solo navegador, lo inyecta build.mjs en index.html)
+// src/actualizacion.js — V513
+// Actualización automática segura de la PWA (lógica pura, sin DOM):
+// detectar una versión desplegada más nueva, no recargar jamás con
+// trabajo en curso sin guardar, y dejar una marca para anunciar la
+// actualización y reanudar la cola tras la recarga.
+
+const ACTUALIZACION_VERSION = "V513";
+
+function numeroVersion(version) {
+  const m = String(version || "").trim().match(/^V(\d+)$/i);
+  return m ? Number(m[1]) : 0;
+}
+
+function versionDesdeHtml(html) {
+  const texto = String(html || "");
+  const marca = texto.match(/(V\d+)<\/span>\s*<span id="brandBook"/i);
+  if (marca) return marca[1].toUpperCase();
+  const titulo = texto.match(/Iris Alcázar[\s\S]{0,160}?\b(V\d+)\b/i);
+  return titulo ? titulo[1].toUpperCase() : "";
+}
+
+function hayVersionNueva(actual, publicada) {
+  return numeroVersion(publicada) > numeroVersion(actual) && numeroVersion(actual) > 0;
+}
+
+// Decide el siguiente paso. La seguridad manda sobre la comodidad:
+// - sin versión nueva: nada;
+// - con trabajo/streaming/operación activa: esperar (nunca interrumpir);
+// - si el guardado previo falló: enseñar el botón de un clic, no recargar;
+// - si ya guardó bien: recargar;
+// - en cualquier otro caso: guardar primero.
+function decisionActualizacion(estado) {
+  const e = estado || {};
+  if (!hayVersionNueva(e.actual, e.nueva)) return { accion: "ninguna", motivo: "sin-version-nueva" };
+  if (e.recargando) return { accion: "ninguna", motivo: "recarga-en-curso" };
+  if (e.ocupado) return { accion: "esperar", motivo: "trabajo-en-curso" };
+  if (e.guardando) return { accion: "esperar", motivo: "guardando" };
+  if (e.guardadoOk) return { accion: "recargar", motivo: "guardado-confirmado" };
+  if (e.falloGuardado && !e.intentoManual) return { accion: "mostrar-boton", motivo: "guardado-fallido" };
+  return { accion: "guardar", motivo: e.intentoManual ? "guardado-manual" : "guardado-previo" };
+}
+
+function trabajoSeguro(t) {
+  if (!t || typeof t !== "object") return null;
+  const label = String(t.label || "").slice(0, 160);
+  const bookId = t.bookId == null ? null : String(t.bookId).slice(0, 120);
+  const btnId = t.btnId == null ? null : String(t.btnId).slice(0, 120);
+  if (!label && !btnId) return null;
+  return { label, bookId, btnId };
+}
+
+function crearMarcaActualizacion(datos) {
+  const d = datos || {};
+  return {
+    desde: String(d.desde || "").toUpperCase(),
+    hasta: String(d.hasta || "").toUpperCase(),
+    guardadoOk: d.guardadoOk === true,
+    creadoEn: Number(d.ahora) || Date.now(),
+    trabajos: (Array.isArray(d.trabajos) ? d.trabajos : []).map(trabajoSeguro).filter(Boolean),
+    colaPausada: d.colaPausada === true,
+    programadaPara: Number(d.programadaPara) || 0,
+  };
+}
+
+// La marca solo vale si venía de un guardado confirmado, apunta a una
+// versión posterior y es reciente. Si la app abierta ya alcanzó esa
+// versión, la actualización se considera aplicada; si aún no, sigue
+// pendiente y no debe anunciarse como hecha.
+function estadoMarcaActualizacion(marca, actual, ahora) {
+  if (!marca || typeof marca !== "object" || marca.guardadoOk !== true) return "invalida";
+  if (!numeroVersion(marca.desde) || !numeroVersion(marca.hasta)) return "invalida";
+  if (numeroVersion(marca.hasta) <= numeroVersion(marca.desde)) return "invalida";
+  const edad = (Number(ahora) || Date.now()) - (Number(marca.creadoEn) || 0);
+  if (!(edad >= 0 && edad <= 7 * 24 * 60 * 60 * 1000)) return "caducada";
+  return numeroVersion(actual) >= numeroVersion(marca.hasta) ? "actualizada" : "pendiente";
+}
+
+function claveTrabajo(t) {
+  return [t && t.btnId || "", t && t.bookId || "", t && t.label || ""].join("\u0000");
+}
+
+// Tras actualizar solo se reanudan solos los trabajos que estaban en la
+// marca previa a la recarga; cualquier otro trabajo guardado sigue el
+// camino normal de confirmación al abrir.
+function trabajosReanudablesTrasActualizacion(marca, trabajosGuardados) {
+  const permitidos = new Set((marca && Array.isArray(marca.trabajos) ? marca.trabajos : []).map(claveTrabajo));
+  return (Array.isArray(trabajosGuardados) ? trabajosGuardados : []).filter(t => permitidos.has(claveTrabajo(t)));
+}
+
+// src/glue.js — V513 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -11306,6 +11435,9 @@ let BOOK_FILE_NAMES = {};   // id de libro -> nombre de su archivo
 // guardaba encima del índice/estado de la carpeta a los pocos segundos.
 let DISCO_CARGADO = false;
 let DISCO_LIBROS_OTROS_PERFILES = 0;
+let RECARGANDO_CARPETA = null;      // V513: una sola lectura/fusión de carpeta a la vez
+let RECARGA_CARPETA_PENDIENTE = false;
+let DISCO_ARRANQUE_PROMISE = null;  // V513: la cola espera a que la carpeta se fusione al iniciar
 function archivoIndicePerfil() { return nombreArchivoPerfil("_indice.json", window.NIA_PERFIL); }
 function archivoEstadoPerfil() { return nombreArchivoPerfil("_estado.json", window.NIA_PERFIL); }
 
@@ -11363,7 +11495,7 @@ function volcarStreamingEnCurso() {
   cap.resumenLen = -1;
   return { libro, chapterIdx: s.chapterIdx, palabras: cuenta(s.texto) };
 }
-async function guardarTodoAhora(origen) {
+async function guardarTodoAhora(origen, opciones) {
   if (GUARDANDO_TODO) { mostrarEnBarra("Ya se está guardando todo…"); return false; }
   GUARDANDO_TODO = true;
   const botones = botonesGuardarTodo();
@@ -11410,7 +11542,7 @@ async function guardarTodoAhora(origen) {
         try {
           const st = niaDriveEstado();
           if (!st.connected || !st.clientId) return { ok: false, motivo: "Drive sin conectar (Manual → Copia en Drive)" };
-          const r = await niaDriveCopiar({ forzar: true, interactivo: true });
+          const r = await niaDriveCopiar({ forzar: true, interactivo: !(opciones && opciones.driveInteractivo === false) });
           return r.ok ? { ok: true } : { ok: false, motivo: niaDriveUltimoError || "error de Drive" };
         } catch (e) { return { ok: false, motivo: String(e && e.message || e).slice(0, 140) }; }
       })(),
@@ -11622,6 +11754,15 @@ function niaDiscoPintar() {
   }
   if (el) el.textContent = msg;
   if (side) side.textContent = sideMsg;
+  const btnRecargar = document.getElementById("btnRecargarCarpeta");
+  if (btnRecargar && !RECARGANDO_CARPETA) {
+    btnRecargar.textContent = !FS_SUPPORTED ? "↻ Recargar desde la carpeta (no disponible)"
+      : !DIR_HANDLE ? "↻ Recargar desde la carpeta (elegir NOVELAIA)"
+      : FILE_PENDING ? "↻ Recargar desde la carpeta (dar permiso)"
+      : "↻ Recargar desde la carpeta";
+    btnRecargar.style.fontWeight = FILE_PENDING ? "800" : "";
+    btnRecargar.style.borderColor = FILE_PENDING ? "#b45309" : "";
+  }
 }
 async function niaDiscoGuardar(opts) {
   opts = opts || {};
@@ -11682,8 +11823,48 @@ async function readBookFileHandle(fh) {
   return d.libro;
 }
 
+// V513: recargar desde la carpeta sin pisar nada. Si hay un trabajo en
+// curso, no se fusiona a mitad (el trabajo escribe sobre el libro en
+// memoria): queda pendiente y se reintenta sola al quedar libre.
+function carpetaOcupadaParaRecargar() {
+  return !!(JOB_RUNNING || window.NIA_STREAM_ACTUAL ||
+    (typeof ACTIVE_OP_ID !== "undefined" && ACTIVE_OP_ID > 0) ||
+    (typeof RUNNING_JOBS_BY_BOOK !== "undefined" && Object.keys(RUNNING_JOBS_BY_BOOK).length));
+}
+function programarRecargaCarpetaPendiente() {
+  if (!RECARGA_CARPETA_PENDIENTE) return;
+  setTimeout(async () => {
+    if (!RECARGA_CARPETA_PENDIENTE) return;
+    if (carpetaOcupadaParaRecargar()) { programarRecargaCarpetaPendiente(); return; }
+    RECARGA_CARPETA_PENDIENTE = false;
+    try { await connectFolder(null, { automatica: true }); } catch (e) {}
+  }, 5000);
+}
+async function connectFolder(legacyLibros = null, opciones = {}) {
+  if (RECARGANDO_CARPETA) return RECARGANDO_CARPETA;
+  if (carpetaOcupadaParaRecargar()) {
+    RECARGA_CARPETA_PENDIENTE = true;
+    programarRecargaCarpetaPendiente();
+    const msg = "↻ Recarga desde la carpeta pendiente: hay un trabajo en curso y no se fusiona a mitad. Se recargará sola al terminar, sin perder lo más nuevo de memoria.";
+    const st = document.getElementById("niaRecargaStatus"); if (st) st.textContent = msg;
+    mostrarEnBarra(msg);
+    return { ok: false, motivo: "trabajo-en-curso", pendiente: true };
+  }
+  RECARGANDO_CARPETA = (async () => {
+    // Mientras se lee y fusiona, ningún guardado automático escribe en
+    // disco: nunca pisar NOVELAIA con un estado a medio cargar.
+    DISCO_CARGADO = false;
+    try { saveStore(); saveQueue(); } catch (e) {}
+    return await conectarCarpetaInterna(legacyLibros, opciones);
+  })();
+  try { return await RECARGANDO_CARPETA; }
+  finally { RECARGANDO_CARPETA = null; niaDiscoPintar(); }
+}
+
 // Carga todos los libros de la carpeta. Si está vacía y hay un guardado antiguo de un solo archivo, lo migra.
-async function connectFolder(legacyLibros = null) {
+async function conectarCarpetaInterna(legacyLibros = null, opciones = {}) {
+  const antesDeRecargar = [...(DB_BOOKS.libros || [])];
+  let fusionRecarga = null;
   let libros = [], nombres = {}, archivosDanados = [];
   let indice = null, refsDoc = null;
   // Lista de perfiles compartida (si existe en la carpeta, se fusiona con la de este ordenador)
@@ -11727,6 +11908,7 @@ async function connectFolder(legacyLibros = null) {
     // tal cual y se perdía lo guardado solo en el navegador.
     const enMemoria = (DB_BOOKS.libros || []).filter(b => duenoDe(b) === yo);
     const fusion = fusionarLibros(enMemoria, libros);
+    fusionRecarga = fusion;
     libros = fusion.libros;
     // V512: si el disco trae libros reales, los de ejemplo sembrados en
     // este arranque y aún vacíos no deben quedarse tapando la lista.
@@ -11761,7 +11943,13 @@ async function connectFolder(legacyLibros = null) {
     const duenos = [...new Set(deOtros.map(b => nombrePerfilVisible(duenoDe(b))))];
     showBannerError("⚠ En la carpeta «" + DIR_HANDLE.name + "» hay " + DISCO_LIBROS_OTROS_PERFILES + " libro(s) de otro perfil (" + duenos.join(", ") + ") que no se ven en este perfil («" + nombrePerfilVisible(yo) + "»). No se han borrado ni tocado. Si son los tuyos, cambia de perfil con el botón 👤 de abajo a la izquierda.");
   }
-  setFileStatus("✓ Carpeta «" + DIR_HANDLE.name + "» · " + DB_BOOKS.libros.length + " libro(s)");
+  const resumenRecarga = resumenRecargaCarpeta(antesDeRecargar, DB_BOOKS.libros, fusionRecarga ? fusionRecarga.deDisco : []);
+  const detalleRecarga = "✓ Carpeta «" + DIR_HANDLE.name + "» recargada: " + resumenRecarga.total + " libro(s) en este perfil" +
+    (resumenRecarga.nuevos.length ? " · nuevo(s): " + resumenRecarga.nuevos.map(t => "«" + t + "»").join(", ") : " · sin libros nuevos") +
+    (resumenRecarga.actualizados.length ? " · actualizado(s) desde el disco: " + resumenRecarga.actualizados.map(t => "«" + t + "»").join(", ") : " · sin actualizaciones desde el disco") + ".";
+  setFileStatus(detalleRecarga);
+  const stRecarga = document.getElementById("niaRecargaStatus");
+  if (stRecarga) stRecarga.textContent = detalleRecarga;
   updateDiskButton();
   if (archivosDanados.length) {
     showBannerError("⚠ En la carpeta hay " + archivosDanados.length + " archivo(s) de libro dañados o a medias (" + archivosDanados.join(", ") + "). No se han borrado: quedan en la carpeta para rescatarlos. Si ese libro está en las copias de seguridad (Manual) o en Drive, restáuralo desde ahí.");
@@ -11769,6 +11957,14 @@ async function connectFolder(legacyLibros = null) {
   niaDiscoPintar();
   // Primer guardado completo en disco tras conectar (libros+cola+config).
   try { niaDiscoGuardar({}); } catch (e) {}
+  return {
+    ok: true,
+    total: resumenRecarga.total,
+    nuevos: resumenRecarga.nuevos,
+    actualizados: resumenRecarga.actualizados,
+    danados: archivosDanados,
+    otrosPerfiles: DISCO_LIBROS_OTROS_PERFILES,
+  };
 }
 
 async function pickDir() {
@@ -11780,8 +11976,67 @@ async function pickDir() {
   } catch (e) {}
   DIR_HANDLE = dir; FILE_PENDING = false;
   await idbSet("dirHandle", dir);
-  await connectFolder(legacy);
+  return await connectFolder(legacy);
 }
+
+// V513: botón «↻ Recargar desde la carpeta». Vuelve a leer NOVELAIA y
+// fusiona los libros del perfil activo sin perder lo más nuevo de
+// memoria. Si el navegador exige reconceder el permiso de carpeta,
+// este clic es el gesto que lo concede.
+async function recargarDesdeCarpeta() {
+  const btn = document.getElementById("btnRecargarCarpeta");
+  const st = document.getElementById("niaRecargaStatus");
+  const textoAntes = btn ? btn.textContent : "";
+  try {
+    if (!FS_SUPPORTED) {
+      showBannerError("Este navegador no permite leer la carpeta. Abre la app con Chrome o Edge directamente (no dentro de una vista previa).");
+      return { ok: false, motivo: "sin-soporte" };
+    }
+    if (btn) { btn.disabled = true; btn.textContent = "↻ Recargando desde la carpeta…"; }
+    if (st) st.textContent = "↻ Leyendo la carpeta y fusionando los libros de este perfil…";
+    let resultado;
+    if (!DIR_HANDLE) {
+      resultado = await pickDir();
+    } else {
+      let permiso = "granted";
+      try { permiso = await DIR_HANDLE.queryPermission({ mode: "readwrite" }); } catch (e) { permiso = "prompt"; }
+      if (permiso !== "granted") {
+        permiso = await DIR_HANDLE.requestPermission({ mode: "readwrite" });
+        if (permiso !== "granted") {
+          FILE_PENDING = true;
+          const msg = "⚠ Sin permiso para leer la carpeta «" + DIR_HANDLE.name + "». No se ha recargado nada y no se ha sobrescrito el disco. Pulsa «↻ Recargar desde la carpeta» y concede el permiso para cargar tus libros.";
+          showBannerError(msg);
+          if (st) st.textContent = msg;
+          niaDiscoPintar(); updateDiskButton();
+          return { ok: false, motivo: "sin-permiso" };
+        }
+      }
+      FILE_PENDING = false;
+      showBannerError("");
+      resultado = await connectFolder(null, { manual: true });
+    }
+    if (resultado && resultado.ok) {
+      mostrarEnBarra("✓ Recargado desde la carpeta: " + resultado.total + " libro(s)" +
+        (resultado.nuevos.length ? " · nuevo(s): " + resultado.nuevos.map(t => "«" + t + "»").join(", ") : "") +
+        (resultado.actualizados.length ? " · actualizado(s): " + resultado.actualizados.map(t => "«" + t + "»").join(", ") : "") + ".");
+    }
+    return resultado;
+  } catch (e) {
+    if (e && e.name === "AbortError") {
+      if (st) st.textContent = "Recarga cancelada: no se eligió carpeta. No se ha tocado el disco.";
+      return { ok: false, motivo: "cancelado" };
+    }
+    const msg = "⚠ No se pudo recargar desde la carpeta: " + String(e && e.message || e).slice(0, 160) + ". No se ha sobrescrito el disco.";
+    showBannerError(msg);
+    if (st) st.textContent = msg;
+    return { ok: false, motivo: "error" };
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = textoAntes || "↻ Recargar desde la carpeta"; }
+    niaDiscoPintar(); updateDiskButton();
+  }
+}
+const btnRecargarCarpeta = document.getElementById("btnRecargarCarpeta");
+if (btnRecargarCarpeta) btnRecargarCarpeta.onclick = () => { recargarDesdeCarpeta(); };
 
 $("#btnDiskFile").onclick = async () => {
   try {
@@ -11812,21 +12067,32 @@ async function bootDisk() {
   if (!DIR_HANDLE) return;
   try {
     if ((await DIR_HANDLE.queryPermission({ mode: "readwrite" })) === "granted") {
-      await connectFolder();
+      // Permiso ya concedido: recarga automática al iniciar, sin clics.
+      return await connectFolder(null, { automatica: true, arranque: true });
     } else {
+      // Chrome exige un gesto para reconceder el permiso: no quedarse
+      // con los libros viejos en silencio; el botón de recargar es ese
+      // gesto de un clic.
       FILE_PENDING = true;
-      showBannerError("Tus libros están en la carpeta «" + DIR_HANDLE.name + "». Pulsa «💾 Reconectar carpeta» para cargarlos.");
+      const msg = "⚠ Tus libros están en la carpeta «" + DIR_HANDLE.name + "», pero el navegador pide reconceder el permiso y aún no se han recargado. Pulsa «↻ Recargar desde la carpeta» (barra lateral, «Libro activo y copias») para dar permiso y cargarlos ahora.";
+      showBannerError(msg);
+      const st = document.getElementById("niaRecargaStatus"); if (st) st.textContent = msg;
+      niaDiscoPintar();
+      return { ok: false, motivo: "pendiente-permiso" };
     }
   } catch (e) {
-    showBannerError("No se pudo leer la carpeta de libros: " + e.message);
+    showBannerError("No se pudo leer la carpeta de libros: " + e.message + ". Pulsa «↻ Recargar desde la carpeta» para reintentarlo; no se ha sobrescrito el disco.");
+    return { ok: false, motivo: "error" };
+  } finally {
+    updateDiskButton();
+    niaDiscoPintar();
   }
-  updateDiskButton();
 }
 
 loadStore();
 niaVerificarArranque();
 renderAll();
-bootDisk();
+DISCO_ARRANQUE_PROMISE = bootDisk();
 // ===== Controles del motor en la barra superior (se mueven, siguen siendo los mismos botones) =====
 (function moverControlesMotorArriba() {
   const barra = document.querySelector(".topbar");
@@ -11962,9 +12228,18 @@ function revisarCoherenciaInicio() {
   };
 }
 
-// Reanudar lo que quedó pendiente al abrir la app (después de cargar los libros)
-setTimeout(resumeSavedQueue, 1200);
-setTimeout(revisarCoherenciaInicio, 2500);
+// Reanudar lo que quedó pendiente al abrir la app, DESPUÉS de recargar
+// y fusionar la carpeta (V513: antes la cola podía arrancar a los 1,2 s
+// sobre los libros viejos mientras NOVELAIA aún se estaba leyendo).
+async function esperarArranqueDisco() {
+  if (!DISCO_ARRANQUE_PROMISE) return;
+  await Promise.race([
+    DISCO_ARRANQUE_PROMISE.catch(() => {}),
+    new Promise(r => setTimeout(r, 20000)),
+  ]);
+}
+setTimeout(async () => { await esperarArranqueDisco(); resumeSavedQueue(); }, 1200);
+setTimeout(async () => { await esperarArranqueDisco(); revisarCoherenciaInicio(); }, 2500);
 
 // Avisos de confirmación en los botones de Biblia e ideas
 [["btnExtractBibleFull", "extraer la Biblia de nuevo"], ["btnRegenBibleZero", "regenerar la Biblia desde cero"], ["btnModifyAllCharsAI", "modificar los personajes con IA"], ["btnAddBibleChar", "añadir un personaje"], ["btnGen6Ideas", "generar ideas nuevas"]].forEach(([id, que]) => {
@@ -12348,27 +12623,164 @@ $("#munecoMic").onclick = () => {
   if (RECO) { try { RECO.stop(); } catch (e) {} return; }
   munecoEscuchar();
 };
-// ===== Aviso de versión nueva: compara la versión abierta con la publicada y avisa, sin recargar solo =====
-const VERSION_ABIERTA = (document.getElementById("brandBook") && document.getElementById("brandBook").previousElementSibling || {}).textContent || "";
+// ===== V513: actualización automática segura =====
+// David autorizó subir cada versión a GitHub sin pedir permiso; la app
+// instalada ya no debe obligarle a recargar a mano. Detecta la versión
+// desplegada al arrancar y cada 5 minutos (version.json, ligero), espera
+// a que no haya trabajo en curso, guarda TODO en disco NOVELAIA (y en
+// Drive si está conectado) y solo recarga si ese guardado fue bien.
+const VERSION_ABIERTA = ((document.getElementById("brandBook") && document.getElementById("brandBook").previousElementSibling) || {}).textContent.trim();
+const ACTUALIZACION_INTENTO_KEY = "nIA_studio_v5:actualizacion_intento";
+let ACTUALIZACION_NUEVA = "";
+let ACTUALIZACION_GUARDANDO = false;
+let ACTUALIZACION_FALLO_GUARDADO = false;
+let ACTUALIZACION_RECARGANDO = false;
+let ACTUALIZACION_ULTIMA_INTERACCION = Date.now();
+["input", "keydown"].forEach(tipo => document.addEventListener(tipo, () => { ACTUALIZACION_ULTIMA_INTERACCION = Date.now(); }, true));
+
+function avisoActualizacion(texto, conBoton) {
+  let aviso = document.getElementById("avisoVersion");
+  if (!aviso) {
+    aviso = document.createElement("div");
+    aviso.id = "avisoVersion";
+    aviso.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:400;background:#1e3a8a;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;font-size:.9rem;max-width:min(92vw,720px)";
+    aviso.innerHTML = '<span id="avisoVersionTexto"></span><button type="button" class="btn sm" id="avisoVersionBtn">Guardar y actualizar</button>';
+    document.body.appendChild(aviso);
+    aviso.querySelector("#avisoVersionBtn").onclick = () => aplicarActualizacionSegura(true);
+  }
+  aviso.querySelector("#avisoVersionTexto").textContent = texto;
+  aviso.querySelector("#avisoVersionBtn").style.display = conBoton ? "" : "none";
+  return aviso;
+}
+
+function actualizacionOcupada() {
+  const activo = document.activeElement;
+  const editando = activo && (activo.matches && activo.matches("input, textarea, select, [contenteditable='true']"));
+  return !!(
+    JOB_RUNNING ||
+    window.NIA_STREAM_ACTUAL ||
+    (typeof ACTIVE_OP_ID !== "undefined" && ACTIVE_OP_ID > 0) ||
+    (typeof RUNNING_JOBS_BY_BOOK !== "undefined" && Object.keys(RUNNING_JOBS_BY_BOOK).length) ||
+    GUARDANDO_TODO ||
+    (DIR_HANDLE && !FILE_PENDING && !DISCO_CARGADO) ||
+    document.getElementById("coherModalBg") ||
+    (editando && Date.now() - ACTUALIZACION_ULTIMA_INTERACCION < 30000)
+  );
+}
+
+async function aplicarActualizacionSegura(intentoManual) {
+  if (!ACTUALIZACION_NUEVA || ACTUALIZACION_RECARGANDO) return;
+  const decision = decisionActualizacion({
+    actual: VERSION_ABIERTA,
+    nueva: ACTUALIZACION_NUEVA,
+    ocupado: actualizacionOcupada(),
+    guardando: ACTUALIZACION_GUARDANDO,
+    falloGuardado: ACTUALIZACION_FALLO_GUARDADO,
+    intentoManual: !!intentoManual,
+  });
+  if (decision.accion === "esperar") {
+    avisoActualizacion("🔄 Hay una versión nueva (" + ACTUALIZACION_NUEVA + "). Se aplicará sola al terminar el trabajo en curso, tras guardar todo en disco/Drive.", true);
+    return;
+  }
+  if (decision.accion === "mostrar-boton") {
+    avisoActualizacion("🔄 Hay una versión nueva (" + ACTUALIZACION_NUEVA + "), pero no se pudo guardar en disco ni en Drive. No recargo para no perder nada: conecta NOVELAIA o Drive y pulsa el botón.", true);
+    return;
+  }
+  if (decision.accion !== "guardar") return;
+
+  ACTUALIZACION_GUARDANDO = true;
+  avisoActualizacion("🔄 Guardando todo antes de actualizar a " + ACTUALIZACION_NUEVA + "…", false);
+  let guardadoOk = false;
+  try {
+    guardadoOk = await guardarTodoAhora("actualización automática", { driveInteractivo: !!intentoManual });
+  } catch (e) {
+    guardadoOk = false;
+  } finally {
+    ACTUALIZACION_GUARDANDO = false;
+  }
+  if (!guardadoOk) {
+    ACTUALIZACION_FALLO_GUARDADO = true;
+    avisoActualizacion("🔄 Hay una versión nueva (" + ACTUALIZACION_NUEVA + "), pero no se pudo guardar en disco ni en Drive. No recargo para no perder nada: conecta NOVELAIA o Drive y pulsa el botón.", true);
+    return;
+  }
+  ACTUALIZACION_FALLO_GUARDADO = false;
+  // Si durante el guardado empezó un trabajo, no se interrumpe: se
+  // esperará a que termine y se volverá a guardar antes de recargar.
+  if (actualizacionOcupada()) {
+    avisoActualizacion("🔄 Todo guardado. Hay una versión nueva (" + ACTUALIZACION_NUEVA + ") y se aplicará sola al terminar el trabajo en curso.", true);
+    return;
+  }
+  const marca = crearMarcaActualizacion({
+    desde: VERSION_ABIERTA,
+    hasta: ACTUALIZACION_NUEVA,
+    guardadoOk: true,
+    ahora: Date.now(),
+    trabajos: JOB_QUEUE.map(j => ({ label: j.label, bookId: j.bookId, btnId: j.btnId })),
+    colaPausada: QUEUE_PAUSED,
+    programadaPara: QUEUE_START_AT,
+  });
+  try {
+    saveQueue();
+    localStorage.setItem(ACTUALIZACION_MARCA_KEY, JSON.stringify(marca));
+    localStorage.setItem(ACTUALIZACION_INTENTO_KEY, JSON.stringify({ hasta: ACTUALIZACION_NUEVA, en: Date.now() }));
+  } catch (e) {
+    ACTUALIZACION_FALLO_GUARDADO = true;
+    avisoActualizacion("🔄 Todo guardado en disco/Drive, pero no pude dejar la marca de reanudación en el navegador. No recargo sola; pulsa el botón para reintentarlo.", true);
+    return;
+  }
+  ACTUALIZACION_RECARGANDO = true;
+  avisoActualizacion("✓ Todo guardado. Actualizando a " + ACTUALIZACION_NUEVA + "…", false);
+  try {
+    const reg = window.__NIA_SW_REG || (navigator.serviceWorker && await navigator.serviceWorker.getRegistration());
+    if (reg) {
+      await reg.update();
+      if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
+    }
+  } catch (e) {}
+  setTimeout(() => location.reload(), 350);
+}
+
 async function comprobarVersionNueva() {
   try {
     if (!VERSION_ABIERTA || location.protocol === "file:") return;
-    const res = await fetch("./index.html?v=" + Date.now(), { cache: "no-store" });
-    if (!res.ok) return;
-    const m = (await res.text()).match(/(V\d+)<\/span>\s*<span id="brandBook"/);
-    if (!m || m[1] === VERSION_ABIERTA.trim()) return;
-    if (document.getElementById("avisoVersion")) return;
-    const aviso = document.createElement("div");
-    aviso.id = "avisoVersion";
-    aviso.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:400;background:#1e3a8a;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;font-size:.9rem";
-    aviso.innerHTML = '<span>🔄 Hay una versión nueva (' + m[1] + '). Pulsa <b>F5</b> o el botón para actualizar.</span><button type="button" class="btn sm" id="avisoVersionBtn">Actualizar</button><button type="button" class="btn sm" id="avisoVersionNo">Luego</button>';
-    document.body.appendChild(aviso);
-    aviso.querySelector("#avisoVersionBtn").onclick = () => location.reload();
-    aviso.querySelector("#avisoVersionNo").onclick = () => aviso.remove();
+    let publicada = "";
+    try {
+      const res = await fetch("./version.json?actualizacion=" + Date.now(), { cache: "no-store" });
+      if (res.ok) publicada = String((await res.json()).version || "").toUpperCase();
+    } catch (e) {}
+    if (!publicada) {
+      const res = await fetch("./index.html?actualizacion=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) return;
+      publicada = versionDesdeHtml(await res.text());
+    }
+    if (!hayVersionNueva(VERSION_ABIERTA, publicada)) return;
+    if (publicada !== ACTUALIZACION_NUEVA) {
+      ACTUALIZACION_NUEVA = publicada;
+      // Si ya se intentó recargar a esta misma versión hace poco y la
+      // app sigue en la vieja, no entrar en bucle: botón de un clic.
+      try {
+        const intento = JSON.parse(localStorage.getItem(ACTUALIZACION_INTENTO_KEY) || "null");
+        ACTUALIZACION_FALLO_GUARDADO = !!(intento && intento.hasta === publicada && Date.now() - intento.en < 10 * 60 * 1000);
+      } catch (e) { ACTUALIZACION_FALLO_GUARDADO = false; }
+    }
+    await aplicarActualizacionSegura(false);
   } catch (e) {}
 }
-setTimeout(comprobarVersionNueva, 60000);
-setInterval(() => { if (!document.hidden) comprobarVersionNueva(); }, 60000);   // V508
+
+// Anuncio breve tras actualizar. La marca la consume resumeSavedQueue()
+// para reanudar la cola; aquí solo se enseña el resultado.
+(function anunciarActualizacion() {
+  try {
+    const marca = JSON.parse(localStorage.getItem(ACTUALIZACION_MARCA_KEY) || "null");
+    if (estadoMarcaActualizacion(marca, VERSION_ABIERTA, Date.now()) !== "actualizada") return;
+    const aviso = avisoActualizacion("✓ Actualizada a " + VERSION_ABIERTA + ". Todo estaba guardado antes de recargar.", false);
+    setTimeout(() => { if (aviso && aviso.isConnected) aviso.remove(); }, 12000);
+  } catch (e) {}
+})();
+setTimeout(comprobarVersionNueva, 8000);
+setInterval(() => { if (!document.hidden) comprobarVersionNueva(); }, 5 * 60 * 1000);
+setInterval(() => { if (ACTUALIZACION_NUEVA && !document.hidden) aplicarActualizacionSegura(false); }, 15000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) comprobarVersionNueva(); });
 // Pasos de cada pestaña: en un desplegable, y se pueden ocultar para ganar espacio
 (function () {
   document.querySelectorAll("#ideasSecNav, .tab-sec-nav").forEach(nav => {
@@ -13471,7 +13883,9 @@ function abrirFichaLibro(id) {
 </script>
 <script>
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-  navigator.serviceWorker.register("sw.js").catch(() => {});
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
+    .then(reg => { window.__NIA_SW_REG = reg; return reg.update(); })
+    .catch(() => {});
 }
 </script>
 <script>

@@ -1,5 +1,52 @@
 # CHANGELOG
 
+## V513 — 2026-12-11
+
+### Actualización automática y botón «↻ Recargar desde la carpeta»
+
+David: «NO LOS PUEDES SUBIR AUTOMATICAMENTE A GITHUB??? SIN PEDIR
+PERMISO» y «debería haber algún botoncito para recargar, que se guarden
+en la carpeta NOVELAIA pero algún botoncito para recargar y que se
+recarguen automáticamente, siendo que no se están recargando ahora al
+iniciar».
+
+Las versiones ya se subían a GitHub directamente y así seguirá, sin
+pedir permiso cada vez, por autorización permanente de David. Lo que
+faltaba era que la app instalada recibiera cada versión sin recargar a
+mano:
+
+- **Actualización automática segura:** la app comprueba `version.json`
+  al arrancar (8 s), cada 5 minutos y al volver a la pestaña. Si hay
+  una versión nueva, espera a que no haya trabajo en curso ni
+  streaming (y a que dejes de teclear), guarda TODO en la carpeta
+  NOVELAIA y en Drive si está conectado, y solo recarga si ese guardado
+  fue bien. Al volver anuncia «✓ Actualizada a V…» y reanuda sola los
+  trabajos que estaban en cola (respetando pausa y hora programada).
+  Si el guardado falla, no recarga para no perder nada y enseña un
+  botón de un clic «Guardar y actualizar». Protección anti-bucle si una
+  recarga no llega a la versión nueva.
+- **Service worker:** caché por versión, borra las cachés viejas al
+  activarse, red primero y la comprobación de versión nunca sale de
+  caché ni la llena con copias únicas.
+- **↻ Recargar desde la carpeta** en la barra lateral («Libro activo y
+  copias»): vuelve a leer NOVELAIA y fusiona los libros del perfil
+  activo sin perder lo más nuevo de memoria, diciendo cuántos libros
+  hay y cuáles son nuevos o actualizados desde el disco. Si hay un
+  trabajo en curso, no fusiona a mitad: queda pendiente y se recarga
+  sola al terminar.
+- **Recarga automática al iniciar:** con el permiso de carpeta
+  concedido, la app carga y fusiona sola al arrancar, y la cola y la
+  revisión de coherencia esperan a que esa fusión termine (antes la
+  cola podía arrancar a los 1,2 s sobre los libros viejos). Si Chrome
+  exige reconceder el permiso, la app lo dice claramente al arrancar y
+  el botón «↻ Recargar desde la carpeta (dar permiso)» es el gesto de
+  un clic que lo concede y carga los libros; ya no se queda con los
+  libros viejos en silencio. Mientras se lee/fusiona la carpeta no se
+  escribe nada en disco: nunca pisar NOVELAIA con un estado incompleto.
+- Lógica pura nueva en `src/actualizacion.js` y
+  `resumenRecargaCarpeta` en `src/storage.js`; tests nuevos
+  `tests/actualizacion.test.mjs` y `tests/recarga-carpeta.test.mjs`.
+
 ## V512 — 2026-12-11
 
 ### Perfiles aislados, revisión al arrancar sin falsos avisos y reinicio que carga tus libros

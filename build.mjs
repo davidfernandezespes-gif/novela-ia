@@ -1,4 +1,4 @@
-// build.mjs — V512
+// build.mjs — V513
 // Genera el index.html desplegable (un solo archivo, GitHub Pages) a
 // partir de src/*.js. Los módulos viven en src/ como fuente; el build
 // los inyecta en los marcadores /*__NIA_*__*/ de index.html, quitando
@@ -22,6 +22,7 @@ const parts = [
   ["/*__NIA_DRIVE__*/", "src/drive.js"],
   ["/*__NIA_STORAGE__*/", "src/storage.js"],
   ["/*__NIA_REVISION__*/", "src/revision.js"],
+  ["/*__NIA_ACTUALIZACION__*/", "src/actualizacion.js"],
   ["/*__NIA_GLUE__*/", "src/glue.js"],
 ];
 
@@ -34,7 +35,7 @@ const parts = [
 // queda exactamente una línea en blanco entre bloques (como en V499).
 function restoreMarkers(html) {
   if (html.includes("/*__NIA_HUMANIZADOR__*/")) return html; // ya es plantilla
-  const names = ["humanizador", "backup", "drive", "storage", "revision", "glue"];
+  const names = ["humanizador", "backup", "drive", "storage", "revision", "actualizacion", "glue"];
   const lines = html.split("\n");
   const startOf = (name, i) => {
     const h = lines.findIndex((l) => new RegExp(`^// src/${name}\\.js — V\\d+`).test(l));
@@ -67,6 +68,6 @@ for (const [marker, file] of parts) {
   if (/^export\s/m.test(code)) throw new Error("Quedan exports en " + file);
   html = html.replace(marker, () => code);
 }
-if (/__NIA_/.test(html)) throw new Error("Quedan marcadores sin sustituir");
+if (/\/\*__NIA_[A-Z]+__\*\//.test(html)) throw new Error("Quedan marcadores sin sustituir");
 writeFileSync("index.html", html);
 console.log("build OK: index.html regenerado con src/ (" + html.length + " bytes)");

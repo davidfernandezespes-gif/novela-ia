@@ -1,4 +1,4 @@
-# Iris Alcázar — V512
+# Iris Alcázar — V513
 
 App de un solo archivo para escribir novelas con IA local: idea → Biblia y
 canon → escaleta → manuscrito → revisión editorial (continuidad, RAE,
@@ -64,7 +64,7 @@ con el build, que inyecta `src/` en los marcadores `/*__NIA_*__*/`.
 ```sh
 node --test tests/*.test.mjs   # tests (sin dependencias)
 node build.mjs       # regenera index.html a partir de src/
-node --check src/humanizador.js src/backup.js src/drive.js src/storage.js src/glue.js
+node --check src/humanizador.js src/backup.js src/drive.js src/storage.js src/revision.js src/actualizacion.js src/glue.js
 ```
 
 - `src/humanizador.js` — puntuación y humanización puras (sin DOM):
@@ -82,8 +82,24 @@ node --check src/humanizador.js src/backup.js src/drive.js src/storage.js src/gl
   recorte de contexto, esperas de reintento y detección de cola parada).
 - `src/drive.js` — copia en Google Drive pura (nombres, hash de
   cambios, rotación segura, payload sin claves, mensajes de error).
+- `src/actualizacion.js` — actualización automática segura (detección
+  de versión, decisión de esperar/guardar/recargar y marca de
+  reanudación de la cola).
 - `src/glue.js` — unión con la app (botones, paneles, copias, Drive,
   arranque).
 
-No hay push automático: los cambios se revisan en local y se suben a
-GitHub a mano cuando David lo pida.
+Las versiones se suben a GitHub directamente, sin pedir permiso cada
+vez, por autorización permanente de David (2026-12-11). La app instalada
+se actualiza sola: comprueba `version.json` al arrancar y cada 5 minutos,
+espera a que no haya trabajo en curso, guarda todo en NOVELAIA (y en
+Drive si está conectado) y solo recarga si el guardado fue bien; al
+volver anuncia «Actualizada a V…» y reanuda la cola. Si no puede
+guardar, no recarga y enseña un botón «Guardar y actualizar».
+
+En la barra lateral, **↻ Recargar desde la carpeta** vuelve a leer
+NOVELAIA y fusiona los libros del perfil activo sin perder lo más nuevo
+de memoria, diciendo cuántos libros hay y cuáles son nuevos o
+actualizados. Al iniciar, si el permiso de carpeta sigue concedido, esa
+recarga es automática y la cola espera a que termine la fusión; si
+Chrome pide reconceder el permiso, la app lo dice claramente y ese
+botón es el gesto de un clic que lo concede y carga los libros.

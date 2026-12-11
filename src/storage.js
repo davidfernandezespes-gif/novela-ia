@@ -1,4 +1,4 @@
-// src/storage.js — V512
+// src/storage.js — V513
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -355,6 +355,20 @@ export function fusionarLibros(memoria, disco) {
     else deDisco.push(b.id);
   });
   return { libros: Array.from(porId.values()), deMemoria: deMemoria, deDisco: deDisco };
+}
+// V513: resumen legible de una recarga desde la carpeta: qué libros
+// entraron nuevos y cuáles se actualizaron desde el disco. Lo que solo
+// estaba en memoria y era más nuevo se conserva (fusionarLibros).
+export function resumenRecargaCarpeta(antes, despues, idsDeDisco) {
+  const antesPorId = new Map((Array.isArray(antes) ? antes : []).filter(b => b && b.id).map(b => [b.id, b]));
+  const lista = Array.isArray(despues) ? despues : [];
+  const deDisco = new Set(Array.isArray(idsDeDisco) ? idsDeDisco : []);
+  const titulo = b => (b && b.titulo) || "Sin título";
+  return {
+    total: lista.length,
+    nuevos: lista.filter(b => b && b.id && !antesPorId.has(b.id)).map(titulo),
+    actualizados: lista.filter(b => b && b.id && antesPorId.has(b.id) && deDisco.has(b.id)).map(titulo),
+  };
 }
 
 // ===== V512: perfiles aislados y revisión al arrancar sin falsos avisos =====

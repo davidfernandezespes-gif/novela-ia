@@ -81,7 +81,7 @@ import { readFileSync } from "node:fs";
 const INDEX_HTML = readFileSync(new URL("../index.html", import.meta.url), "utf-8");
 
 test("V505: Guardar usa guardarTodoAhora y fuerza el disco sin debounce", () => {
-  assert.match(INDEX_HTML, /async function guardarTodoAhora\(origen\)/);
+  assert.match(INDEX_HTML, /async function guardarTodoAhora\(origen(, opciones)?\)/);
   assert.match(INDEX_HTML, /\$\("#btnGuardarManual"\)\.onclick = \(\) => \{ guardarTodoAhora\("cabecera"\); \};/);
   assert.match(INDEX_HTML, /function guardarSeccion\(nombre\) \{ return guardarTodoAhora\(nombre\); \}/);
   assert.match(INDEX_HTML, /window\.NIA_STREAM_ACTUAL = \{ bookId: targetBook\.id, chapterIdx: idx, titulo: resolvedTitle, texto: acum \};/);
