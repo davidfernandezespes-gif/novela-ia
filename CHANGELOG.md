@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## V501 — 2026-12-11
+
+### Renombre de la app a Iris Alcázar
+- `manifest.json`: `name` y `short_name` pasan de "Ares Iriarte" a "Iris Alcázar". Es lo que Windows / el navegador enseña en la barra de la app instalada, que es donde David veía "Ares Iriarte". La cabecera de la app ya decía "Iris Alcázar".
+- Versión visible V501 y caché del service worker `novela-ia-v501`; las copias nuevas llevan versión V501.
+- NO se renombra el perfil "Ares Iriarte" dentro de la app (dueño de los libros, claves de guardado `nIA_studio_v5@Ares Iriarte:...`): cambiarlo dejaría huérfanos los libros ya guardados. Si David también quiere cambiar el nombre del perfil, hay que migrarlo aparte.
+- Sin más cambios de funcionamiento respecto a V500. Tests 20/20 en verde.
+
+
 ## V500 — 2026-12-11
 
 ### 1. Humanizador afinado: queda en IA 2% (3% como mucho)
