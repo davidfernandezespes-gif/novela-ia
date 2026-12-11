@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## V507 — 2026-12-11
+
+### «+ Nuevo libro» al final de la lista de libros
+- A petición de David: el botón «+ Nuevo libro» sale de la cabecera y va al final de la lista de libros (tras la última tarjeta, antes de «Libro activo y copias»), a todo el ancho de la lista.
+- Los scripts que recolocaban la cabecera ya no lo arrastran de vuelta arriba; «Borrar libro» se queda en la cabecera, junto a Guardar.
+- Tests 41/41 en verde.
+
+
 ## V506 — 2026-12-11
 
 ### Humanizar en local ya no espera a que el libro esté terminado

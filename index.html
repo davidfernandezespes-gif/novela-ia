@@ -774,7 +774,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V506</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V507</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -799,7 +799,6 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
     <button type="button" class="btn" id="btnGuardarManual" title="Guarda ahora todos los libros (incluido el capítulo en redacción), la cola y la configuración">💾 Guardar</button>
     <button type="button" class="btn" id="btnForzarIA" title="Desbloquea la cola si se ha quedado parada" style="border-color:#b45309;color:#b45309">⚡ Forzar trabajo en IA</button>
     <button type="button" class="btn sm" id="btnDiskFile" title="Guardado automático en un archivo de tu disco">💾 Archivo</button>
-    <button type="button" class="btn primary" id="btnNewBookTop">+ Nuevo libro</button>
   </div>
 </header>
 
@@ -819,6 +818,8 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
         <span id="sidebarBookTotal">0</span>
       </div>
       <div class="book-stack" id="sidebarBookStack"></div>
+      <!-- V507: «+ Nuevo libro» al final de la lista de libros, a petición de David -->
+      <button type="button" class="btn primary" id="btnNewBookTop" style="display:block;width:100%;margin:10px 0 4px;padding:12px 16px;font-size:1.02rem;font-weight:700;border-radius:999px">+ Nuevo libro</button>
 
       <div class="sidebar-mid-actions">
         <div class="sidebar-mid-label">Libro activo y copias</div>
@@ -2926,10 +2927,10 @@ function borrarLibroSidebar(b) {
   saveQueue(); saveStore(); renderSidebar();
   mostrarEnBarra("«" + titulo + "» eliminado.");
 }
-// Botón «Borrar libro» en la barra superior, junto a «+ Nuevo libro»
+// Botón «Borrar libro» en la barra superior, junto a Guardar (V507: «+ Nuevo libro» vive al final de la lista)
 (function () {
-  const nuevo = document.getElementById("btnNewBookTop");
-  if (!nuevo || document.getElementById("btnDelBookTop")) return;
+  const guardar = document.getElementById("btnGuardarManual");
+  if (document.getElementById("btnDelBookTop")) return;
   const btn = document.createElement("button");
   btn.type = "button";
   btn.id = "btnDelBookTop";
@@ -2938,7 +2939,7 @@ function borrarLibroSidebar(b) {
   btn.style.cssText = "border-color:#b91c1c;color:#b91c1c";
   btn.textContent = "🗑 Borrar libro";
   btn.onclick = () => borrarLibroActual();
-  nuevo.insertAdjacentElement("beforebegin", btn);
+  if (guardar) guardar.insertAdjacentElement("afterend", btn); else document.querySelector(".topbar")?.appendChild(btn);
 })();
 
 // Aviso grande al pasar el ratón por una falta
@@ -6463,12 +6464,12 @@ function nombresProtegidosOk(antes, despues, nombres) {
   });
 }
 
-// src/backup.js — V506
+// src/backup.js — V507
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // El almacenamiento real (IndexedDB con fallback a localStorage) vive en
 // el glue de index.html, que usa estas funciones puras.
-const BACKUP_VERSION = "V506";
+const BACKUP_VERSION = "V507";
 const BACKUP_MAX = 10; // se conservan al menos las últimas 10
 
 function snapshotId(fechaIso) {
@@ -10775,7 +10776,7 @@ $("#inpIdeasImg").onchange = async e => {
   // Línea 2 (app y libro): a la derecha de Guardar, Borrar libro y Nuevo libro
   const borrarBtn = document.getElementById("btnDelBookTop"), nuevoBtn = document.getElementById("btnNewBookTop");
   if (borrarBtn) { borrarBtn.style.marginLeft = "auto"; fila1.append(borrarBtn); }
-  if (nuevoBtn) fila1.append(nuevoBtn);
+  // V507: «+ Nuevo libro» ya no va en la cabecera; vive al final de la lista de libros.
   // Se quita el Guardar duplicado que quedaba debajo de la pestaña Idea
   const guardarDup = document.querySelector("#tab-ideas .seccion-guardar");
   if (guardarDup) guardarDup.remove();
@@ -10805,7 +10806,7 @@ function colocarCabeceraFinal() {
   if ($i("topStatus")) { if (motorBox) f2m.insertBefore($i("topStatus"), motorBox); else f2m.append($i("topStatus")); }
   if (filaTitulo) f1.append(filaTitulo);
   if ($i("btnDelBookTop")) f1.append($i("btnDelBookTop"));
-  if ($i("btnNewBookTop")) f1.append($i("btnNewBookTop"));
+  // V507: «+ Nuevo libro» al final de la lista de libros, no en la cabecera.
   // Línea 3: pestañas (Libros incluido) y acciones
   if ($i("topTabs")) f2.append($i("topTabs"));
   ["btnPiloto", "btnEjecutarPendientes", "btnRevisarLibros", "btnForzarIA", "btnDiskFile", "btnCancelActiveOp"].forEach(id => { const b = $i(id); if (b) f2.append(b); });
@@ -11468,13 +11469,13 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
 }
 </script>
 <script>
-// V348: Borrar libro y Nuevo libro van justo después de Guardar
+// V348/V507: Borrar libro va justo después de Guardar; Nuevo libro, al final de la lista
 (function () {
   function mover() {
     const g = document.getElementById("btnGuardarManual");
     if (!g) return;
     let ref = g;
-    ["btnDelBookTop", "btnNewBookTop"].forEach(id => {
+    ["btnDelBookTop"].forEach(id => {
       const b = document.getElementById(id);
       if (b) { ref.after(b); b.style.marginLeft = "0"; ref = b; }
     });
