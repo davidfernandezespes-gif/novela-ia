@@ -774,7 +774,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V493</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V494</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1297,6 +1297,16 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
       </section>
       <!-- TAB PUBLICAR -->
       <section id="tab-publicar" class="page-tab">
+        <div class="card" id="cardImportarManuscrito">
+          <strong>Importar un manuscrito ya escrito</strong>
+          <div class="desc" style="margin:2px 0 8px">Sube tu texto (.txt, .md, .docx o .epub). Detecto los capítulos por sus títulos (Capítulo 1, I., 1., Prólogo…) y los cargo en el libro para maquetarlo, poner carátula e índice.</div>
+          <div class="row" style="gap:8px;align-items:center">
+            <button type="button" class="btn primary sm" id="btnImportManuscrito">⬆ Subir manuscrito</button>
+            <span class="desc" style="margin:0">Antes de cambiar nada te enseño los capítulos detectados.</span>
+          </div>
+          <input type="file" id="inpImportManuscrito" accept=".txt,.md,.docx,.epub" style="display:none">
+          <div id="importManuscritoMsg" class="desc" style="margin-top:6px"></div>
+        </div>
         <div class="card">
           <h2 style="font-size:1.45rem">Publicación, carátula e índice</h2>
           <p class="desc" id="pubBookSub">Prepara la edición profesional de «...» y descárgala en .epub, .pdf o .docx.</p>
@@ -4479,6 +4489,58 @@ $("#btnSideTestIA").onclick = () => runPrompt("Di solo: OK", "strict").catch(() 
 
 // Pasar un libro a otro perfil: el libro se guarda en la carpeta compartida con el nuevo dueño,
 // y el perfil de destino lo verá al abrirlo (F5). Deja de verse en este perfil.
+// Detecta capítulos por sus títulos. Devuelve [{titulo, texto}] o [] si no encuentra al menos dos
+function detectarCapitulos(txt) {
+  const lineas = String(txt).replace(/\r/g, "").split("\n");
+  const esTitulo = l => {
+    const t = l.trim();
+    if (!t || t.length > 80) return false;
+    return /^(cap[ií]tulo|cap\.)\s*[\dIVXLCDM]+\b/i.test(t) || /^(pr[oó]logo|ep[ií]logo|interludio|nota del autor)\b/i.test(t) ||
+      /^[IVXLCDM]{1,7}[\.\)]?\s*$/.test(t) || /^\d{1,3}[\.\)]\s+\S/.test(t) || /^#{1,3}\s+\S/.test(t);
+  };
+  const cortes = [];
+  lineas.forEach((l, i) => { if (esTitulo(l)) cortes.push(i); });
+  if (cortes.length < 2) return [];
+  const caps = [];
+  cortes.forEach((ini, k) => {
+    const fin = k + 1 < cortes.length ? cortes[k + 1] : lineas.length;
+    const titulo = lineas[ini].replace(/^#+\s*/, "").trim();
+    const texto = lineas.slice(ini + 1, fin).join("\n").trim();
+    // Un título sin texto debajo no es un capítulo: se une al siguiente
+    if (texto) caps.push({ titulo, texto });
+  });
+  // Texto antes del primer título (prólogo sin título, dedicatoria) se guarda como primer capítulo
+  const antes = lineas.slice(0, cortes[0]).join("\n").trim();
+  if (antes && antes.length > 200) caps.unshift({ titulo: "Inicio", texto: antes });
+  return caps;
+}
+$("#btnImportManuscrito").onclick = () => $("#inpImportManuscrito").click();
+$("#inpImportManuscrito").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const msg = $("#importManuscritoMsg");
+  msg.textContent = "Leyendo " + f.name + "…";
+  let txt = "";
+  try { txt = String(await extraerTexto(f) || ""); } catch (err) { msg.textContent = "No pude leer " + f.name + ": " + ((err && err.message) || err); return; }
+  if (!txt.trim()) { msg.textContent = "El archivo no tiene texto legible."; return; }
+  const caps = detectarCapitulos(txt);
+  if (!caps.length) {
+    msg.textContent = "No encontré capítulos por los títulos. Pon una línea con «Capítulo 1», «I.» o «1.» antes de cada capítulo y vuelve a subirlo.";
+    return;
+  }
+  const lista = caps.slice(0, 40).map((c, i) => (i + 1) + ". " + c.titulo + " (" + cuenta(c.texto) + " palabras)").join("\n") + (caps.length > 40 ? "\n… y " + (caps.length - 40) + " más" : "");
+  const previos = (CUR_BOOK.capitulos || []).filter(c => c && c.texto && c.texto.trim()).length;
+  if (!window.confirm("Encontré " + caps.length + " capítulo(s) en " + f.name + ":\n\n" + lista + "\n\n" + (previos ? "Esto sustituye los " + previos + " capítulo(s) actuales del libro (se guardan para «Restaurar versión anterior»). " : "") + "¿Lo cargo en el libro?")) {
+    msg.textContent = "Cancelado. No he cambiado nada."; return;
+  }
+  if (previos) CUR_BOOK.capitulosAnteriores = JSON.parse(JSON.stringify(CUR_BOOK.capitulos || []));
+  CUR_BOOK.capitulos = caps.map(c => ({ titulo: c.titulo, texto: c.texto, resumen: "", resumenLen: -1 }));
+  CUR_BOOK.numCaps = caps.length;
+  CUR_BOOK._activeCapIdx = 0;
+  saveStore(); scheduleDiskSave([CUR_BOOK.id]);
+  if (typeof renderMsPage === "function") renderMsPage();
+  if (typeof renderPublishPage === "function") renderPublishPage();
+  msg.textContent = "✓ " + caps.length + " capítulo(s) cargados desde " + f.name + ". Ya puedes poner carátula, revisar el índice y exportar.";
+};
 $("#btnSidePasarPerfil").onclick = () => {
   if (!CUR_BOOK) return;
   let lista = [];
