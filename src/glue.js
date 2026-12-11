@@ -1,9 +1,12 @@
-// src/glue.js — V499 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V500 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
 // renderMsPage, renderAll, pasadaEstilo, bloqueoIncompletos, idbSet/idbGet.
 
+// V500: la clave NO se renombra a v500 a propósito: las copias de la
+// V499 viven bajo esta clave y renombrarla las dejaría huérfanas.
+// La versión de cada copia va dentro del snapshot (BACKUP_VERSION).
 const NIA_BACKUP_LS_KEY = "nia_backups_v499";
 const niaGuardarDebounced = debounce(function () { try { saveStore(); } catch (e) { showBannerError(quotaErrorMessage(e, "guardar")); } }, 400);
 
@@ -115,7 +118,9 @@ function niaCrearCopia(motivo, opts) {
     snap.crc32 = crc32Text(JSON.stringify(payload));
     let list = niaBackupsLoadSync();
     list.push(snap);
-    const pruned = pruneSnapshots(list, BACKUP_MAX);
+    // V500: opts.keepId protege de la poda la copia que se va a
+    // restaurar/importar (si es la más antigua, la poda la borraría).
+    const pruned = pruneSnapshots(list, BACKUP_MAX, opts.keepId ? [opts.keepId] : (opts.keepIds || []));
     list = pruned.keep;
     niaBackupsSaveSync(list);
     try { idbSet(NIA_BACKUP_LS_KEY, list); } catch (e) {} // espejo en IndexedDB, sin bloquear
@@ -141,13 +146,18 @@ function niaRestaurarCopia(id) {
   const v = validateSnapshot(snap);
   if (!v.ok) { showBannerError("Esa copia está corrupta (" + v.error + "). Prueba con otra."); return; }
   if (!window.confirm("¿Restaurar la copia del " + fechaLegible(snap.fecha) + " (" + snap.motivo + ")? El contenido actual se sustituye (se hará una copia del estado actual antes).")) return;
-  niaCrearCopia("Antes de restaurar copia del " + fechaLegible(snap.fecha));
+  // V500: la copia previa no puede podar la que se va a restaurar.
+  niaCrearCopia("Antes de restaurar copia del " + fechaLegible(snap.fecha), { keepId: snap.id });
   const payload = snap.payload;
+  // V500: validateSnapshot ya lo comprueba, pero se verifica otra vez
+  // antes de asignar: sin libros (array) la app se rompería.
+  if (!Array.isArray(payload.libros)) { showBannerError("Esa copia no trae libros válidos; no se ha restaurado nada."); return; }
   DB_BOOKS.libros = payload.libros;
   DB_BOOKS.activo = payload.activo;
   CUR_BOOK = DB_BOOKS.libros.find(function (x) { return x.id === DB_BOOKS.activo; }) || DB_BOOKS.libros[0];
-  saveStore(); renderAll();
-  mostrarEnBarra("✓ Copia restaurada: " + fechaLegible(snap.fecha) + ".");
+  if (!CUR_BOOK) { showBannerError("La copia se restauró pero no trae ningún libro; revisa la lista de copias."); niaRenderBackups(); return; }
+  saveStore(); renderAll(); niaRenderBackups();
+  mostrarEnBarra("✓ Copia restaurada: " + (CUR_BOOK.titulo || "sin título") + " · " + fechaLegible(snap.fecha) + " (" + snap.motivo + ").");
 }
 function niaRenderBackups() {
   const box = $("#niaBackupList"); if (!box) return;
@@ -172,10 +182,21 @@ function niaVerificarArranque() {
   if (!buenas.length) { showBannerError("Datos de arranque sospechosos (" + chk.motivo + ") y no hay copias buenas para restaurar."); return; }
   const ultima = buenas[buenas.length - 1];
   if (window.confirm("Los datos guardados parecen dañados (" + chk.motivo + ").\n\n¿Restaurar la última copia buena (" + fechaLegible(ultima.fecha) + " · " + ultima.motivo + ")?")) {
-    DB_BOOKS.libros = ultima.payload.libros; DB_BOOKS.activo = ultima.payload.activo;
-    CUR_BOOK = DB_BOOKS.libros.find(function (x) { return x.id === DB_BOOKS.activo; }) || DB_BOOKS.libros[0];
-    saveStore();
-    mostrarEnBarra("✓ Restaurada la última copia buena.");
+    // V500: copia del estado actual antes de restaurar (aunque esté
+    // dañado/vacío) y validación de libros antes de asignar.
+    niaCrearCopia("Antes de restaurar por arranque dañado", { keepId: ultima.id });
+    if (!Array.isArray(ultima.payload.libros)) {
+      showBannerError("La última copia buena no trae libros válidos; no se ha restaurado nada.");
+    } else {
+      DB_BOOKS.libros = ultima.payload.libros; DB_BOOKS.activo = ultima.payload.activo;
+      CUR_BOOK = DB_BOOKS.libros.find(function (x) { return x.id === DB_BOOKS.activo; }) || DB_BOOKS.libros[0];
+      if (!CUR_BOOK) {
+        showBannerError("La última copia buena no trae ningún libro; no se ha restaurado nada.");
+      } else {
+        saveStore();
+        mostrarEnBarra("✓ Restaurada la última copia buena: " + (CUR_BOOK.titulo || "sin título") + " · " + fechaLegible(ultima.fecha) + ".");
+      }
+    }
   }
   niaRenderBackups();
 }
@@ -195,7 +216,8 @@ if (typeof document !== "undefined") {
       const v = validateSnapshot(snap);
       if (!v.ok) { showBannerError("Ese archivo no es una copia válida (" + v.error + ")."); return; }
       let list = niaBackupsLoadSync(); list.push(snap);
-      list = pruneSnapshots(list, BACKUP_MAX).keep;
+      // V500: la copia importada no puede ser podada por ser la más antigua.
+      list = pruneSnapshots(list, BACKUP_MAX, [snap.id]).keep;
       niaBackupsSaveSync(list);
       niaRenderBackups();
       if (window.confirm("Copia importada (" + fechaLegible(snap.fecha) + " · " + snap.motivo + "). ¿Restaurarla ahora?")) niaRestaurarCopia(snap.id);

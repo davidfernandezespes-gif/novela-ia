@@ -1,4 +1,4 @@
-# Iris Alcázar — V499
+# Iris Alcázar — V500
 
 App de un solo archivo para escribir novelas con IA local: idea → Biblia y
 canon → escaleta → manuscrito → revisión editorial (continuidad, RAE,
@@ -11,8 +11,11 @@ servidor estático).
 
 ## Cómo se usa
 
-1. Abre LM Studio, carga un modelo de texto grande (7.000 M de parámetros
-   o más) y activa el servidor (Developer → Start Server, con «Enable CORS»).
+1. Abre LM Studio, carga el modelo recomendado **google/gemma-4-12b-qat**
+   (12B, rápido en este PC) y activa el servidor (Developer → Start Server,
+   con «Enable CORS»). Evita modelos de más de 20B como el Nemotron 253B:
+   tardan 6-11 s solo en responder «hola» y la app ya no los elige sola
+   (la puntuación de modelos topa el tamaño en 12B).
 2. En la app, pulsa **☰ Motor IA** → **↻ Detectar**, elige el modelo y
    **▶ Probar IA**. Si sale «✓ Funciona», ya puedes escribir.
 3. **+ Nuevo libro** → **Ideas** → **Biblia** → **Escribir** (escaleta y
@@ -31,14 +34,19 @@ repo sigue siendo el artefacto desplegable de un solo archivo: se genera
 con el build, que inyecta `src/` en los marcadores `/*__NIA_*__*/`.
 
 ```sh
-node --test tests/   # tests (sin dependencias)
+node --test tests/*.test.mjs   # tests (sin dependencias)
 node build.mjs       # regenera index.html a partir de src/
 node --check src/humanizador.js src/backup.js src/storage.js src/glue.js
 ```
 
 - `src/humanizador.js` — puntuación y humanización puras (sin DOM):
-  marcadores, texto calificado (frases ≥10 palabras), suelo IA 2%,
-  «Repetir hasta 0» interno (hasta 10 pasadas).
+  marcadores, texto calificado (frases ≥10 palabras), suelo IA 2% (techo
+  3% con un resto mínimo), «Repetir hasta 0» interno (hasta 10 pasadas
+  + pase de rescate). Los símiles en predicado («era como un faro» →
+  «era igual que un faro») también se convierten.
+- `tests/model-scoring.test.mjs` — la puntuación de modelos de LM Studio
+  (`scoreForWriting`, en `index.html`): Gemma 4 12B QAT queda primera,
+  Nemotron 253B Q3 queda como último recurso.
 - `src/backup.js` — snapshots versionados con crc32, rotación (10) y
   detección de arranque corrupto.
 - `src/storage.js` — debounce de guardado y mensajes de cuota.

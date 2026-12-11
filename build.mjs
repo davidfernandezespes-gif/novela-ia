@@ -1,9 +1,12 @@
-// build.mjs — V499
+// build.mjs — V500
 // Genera el index.html desplegable (un solo archivo, GitHub Pages) a
 // partir de src/*.js. Los módulos viven en src/ como fuente; el build
 // los inyecta en los marcadores /*__NIA_*__*/ de index.html, quitando
 // los `export` (el index.html es un <script> clásico, no un módulo).
-// Uso: node build.mjs   (también: npm test / node --test tests/)
+// Si index.html ya está generado (sin marcadores, como se guarda en el
+// repo), primero restaura los marcadores desde los bloques inyectados,
+// así `node build.mjs` siempre se puede repetir.
+// Uso: node build.mjs   (también: node --test tests/*.test.mjs)
 import { readFileSync, writeFileSync } from "node:fs";
 
 const stripExports = (code) =>
@@ -20,7 +23,38 @@ const parts = [
   ["/*__NIA_GLUE__*/", "src/glue.js"],
 ];
 
+// Restaura los marcadores en un index.html ya generado: cada bloque
+// inyectado empieza en su cabecera `// src/<nombre>.js — V<n>` y termina
+// en su última línea de código (glue termina antes de
+// `async function pasadaEstilo()`). Las líneas en blanco que separaban
+// los bloques se eliminan: el código inyectado ya termina en salto de
+// línea y la propia línea del marcador aporta el otro, así tras el build
+// queda exactamente una línea en blanco entre bloques (como en V499).
+function restoreMarkers(html) {
+  if (html.includes("/*__NIA_HUMANIZADOR__*/")) return html; // ya es plantilla
+  const names = ["humanizador", "backup", "storage", "glue"];
+  const lines = html.split("\n");
+  const startOf = (name) => lines.findIndex((l) => new RegExp(`^// src/${name}\\.js — V\\d+`).test(l));
+  const starts = names.map(startOf);
+  if (starts.some((i) => i < 0)) throw new Error("No se encontraron los bloques inyectados para restaurar los marcadores");
+  if (!(starts[0] < starts[1] && starts[1] < starts[2] && starts[2] < starts[3])) throw new Error("Bloques inyectados fuera de orden");
+  const pasadaIdx = lines.findIndex((l) => l.startsWith("async function pasadaEstilo() {"));
+  if (pasadaIdx < 0) throw new Error("No se encontró `async function pasadaEstilo()`");
+  const limits = [starts[1], starts[2], starts[3], pasadaIdx];
+  // De atrás hacia adelante para no invalidar índices. Se borra el
+  // bloque entero más las líneas en blanco que lo siguen, y queda solo
+  // el marcador en su línea.
+  for (let i = 3; i >= 0; i--) {
+    let end = limits[i] - 1;
+    while (end > starts[i] && lines[end].trim() === "") end--;
+    if (lines[end] !== "}") throw new Error(`El bloque ${names[i]} no termina en } (línea ${end + 1})`);
+    lines.splice(starts[i], limits[i] - starts[i], parts[i][0]);
+  }
+  return lines.join("\n");
+}
+
 let html = readFileSync("index.html", "utf-8");
+html = restoreMarkers(html);
 for (const [marker, file] of parts) {
   if (!html.includes(marker)) throw new Error("Marcador no encontrado en index.html: " + marker);
   const code = stripExports(readFileSync(file, "utf-8"));

@@ -1,10 +1,10 @@
-// tests/humanizador.test.mjs — V499
-// Tests mínimos, sin dependencias: node --test tests/humanizador.test.mjs
+// tests/humanizador.test.mjs — V500
+// Tests mínimos, sin dependencias: node --test tests/*.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
   computeIaScore, repeatUntilZero, totalMarkers, qualifiedInfo,
-  markerBreakdown, formatIa,
+  markerBreakdown, formatIa, rescuePass,
 } from "../src/humanizador.js";
 import { makeSnapshot, validateSnapshot, pruneSnapshots, crc32Text, arranqueSospechoso } from "../src/backup.js";
 import { quotaErrorMessage, trySaveWithFallback } from "../src/storage.js";
@@ -67,6 +67,58 @@ test("no se inventan marcadores: un texto limpio queda limpio", () => {
   assert.ok(res.text.length > 100);
 });
 
+// ---- V500: símiles en predicado ("era como un faro") ----
+
+const TEXTO_FARO =
+  "Toñi era como un faro en medio de la residencia y su voz era como una campana que sonaba cada mañana en el pasillo largo y silencioso del edificio. " +
+  "Luz Divina era como una sombra amable que aparecía siempre detrás de la puerta cuando alguien necesitaba ayuda con las pastillas de la tarde.";
+
+test("V500 símil predicativo: «era como un faro» baja a IA 2%", () => {
+  const antes = computeIaScore(TEXTO_FARO);
+  assert.equal(antes.ia, 11, "antes debería ser 11%, fue " + antes.ia + "%");
+  const res = repeatUntilZero(TEXTO_FARO);
+  assert.equal(res.markers, 0, "marcadores tras humanizar: " + JSON.stringify(markerBreakdown(res.text)));
+  assert.equal(res.after.ia, 2, "después debe quedar en el suelo 2%, fue " + res.after.ia + "%");
+  assert.ok(/faro/i.test(res.text) && /campana/i.test(res.text) && /sombra/i.test(res.text), "se perdió el símil: " + res.text);
+  assert.ok(/Toñi/.test(res.text) && /Luz Divina/.test(res.text), "se perdió un nombre: " + res.text);
+  assert.ok(/era igual que un faro/i.test(res.text), "el predicado debe ser «era igual que un faro»: " + res.text);
+});
+
+const TEXTO_COMO_SI =
+  "Toñi caminaba por el pasillo como si fuera la dueña de la residencia y miraba las puertas como si fueran ventanas abiertas al jardín. " +
+  "Hablaba como si estuviera en una reunión importante y sonreía como si nada malo pudiera pasarle nunca en aquel lugar tan tranquilo.";
+
+test("V500 «muchos como si»: IA 2% en 4 pasadas internas o menos", () => {
+  const res = repeatUntilZero(TEXTO_COMO_SI);
+  assert.equal(res.markers, 0);
+  assert.equal(res.after.ia, 2, "después debe ser 2%, fue " + res.after.ia + "%");
+  assert.ok(res.passes <= 4, "pasadas: " + res.passes + " (antes eran 4 con 2 pasadas a 0 cambios)");
+  const ceros = res.log.filter((l) => l.cambios === 0);
+  assert.equal(ceros.length, 0, "no debe haber pasadas a 0 cambios: " + JSON.stringify(res.log));
+});
+
+test("V500 rescate: convierte «como un» predicativo directamente", () => {
+  const r = rescuePass("Toñi era como un faro en medio de la residencia y su voz era como una campana que sonaba cada mañana en el pasillo.");
+  assert.equal(totalMarkers(r.text), 0, r.text);
+  assert.ok(r.changes >= 2);
+  // Un chiste protegido no se toca ni en el rescate.
+  const prot = rescuePass("El trofeo de guerra era como un santo grial para todos los que esperaban en el pasillo sin decir nada.");
+  assert.ok(/como un santo grial/i.test(prot.text), "el chiste protegido debe quedarse: " + prot.text);
+});
+
+test("V500 techo 3%: un resto que no se puede quitar no infla la puntuación", () => {
+  // "clemente" cuenta como -mente pero es adjetivo: no se puede quitar.
+  // Texto largo y de ritmo muy regular (reg ~1): antes daba IA ~11-12%.
+  const frase = "La mañana avanzaba despacio sobre la residencia y el sol entraba por las ventanas altas del comedor principal.";
+  const resto = "El director clemente firmaba los papeles de la residencia cada mañana antes del desayuno sin falta.";
+  const texto = Array.from({ length: 30 }, () => frase).join(" ") + " " + resto;
+  const r = computeIaScore(texto);
+  assert.equal(r.scorable, true);
+  assert.ok(r.regularity > 0.8, "el ritmo debe ser muy regular para probar el techo, fue " + r.regularity);
+  assert.ok(r.ia <= 3, "con un solo resto la IA debe quedar en 3% como mucho, fue " + r.ia + "%");
+  assert.ok(r.ia >= 2, "suelo 2%");
+});
+
 test("backup: snapshot válido, crc32 detecta corrupción, rotación conserva 10", () => {
   const snap = makeSnapshot("Prueba", { libros: [1] }, { libro: "Prueba", libroId: "x1" });
   snap.crc32 = crc32Text(JSON.stringify(snap.payload));
@@ -80,6 +132,37 @@ test("backup: snapshot válido, crc32 detecta corrupción, rotación conserva 10
   assert.equal(drop.length, 5);
   assert.equal(arranqueSospechoso({ idxParseOk: false, librosCount: 0, habiaLibrosAntes: true }).sospechoso, true);
   assert.equal(arranqueSospechoso({ idxParseOk: true, librosCount: 2, habiaLibrosAntes: true }).sospechoso, false);
+});
+
+test("V500 backup: validateSnapshot rechaza payload sin libros (array)", () => {
+  const sinLibros = makeSnapshot("Mala", {}, { libro: "X", libroId: "x" });
+  sinLibros.crc32 = crc32Text(JSON.stringify(sinLibros.payload));
+  assert.equal(validateSnapshot(sinLibros).ok, false, "payload {} no debe validar");
+  const librosTexto = makeSnapshot("Mala", { libros: "no-es-un-array", activo: null }, { libro: "X", libroId: "x" });
+  librosTexto.crc32 = crc32Text(JSON.stringify(librosTexto.payload));
+  assert.equal(validateSnapshot(librosTexto).ok, false, "libros no-array no debe validar");
+  const sinActivo = makeSnapshot("Buena", { libros: [{ id: "l1", titulo: "T" }], activo: 123 }, { libro: "T", libroId: "l1" });
+  sinActivo.crc32 = crc32Text(JSON.stringify(sinActivo.payload));
+  assert.equal(validateSnapshot(sinActivo).ok, false, "activo no-string no debe validar");
+  const buena = makeSnapshot("Buena", { libros: [{ id: "l1", titulo: "T" }], activo: "l1" }, { libro: "T", libroId: "l1" });
+  buena.crc32 = crc32Text(JSON.stringify(buena.payload));
+  assert.equal(validateSnapshot(buena).ok, true, "una copia válida con libros debe validar");
+  const vacia = makeSnapshot("Vacía", { libros: [], activo: null }, { libro: "", libroId: "" });
+  vacia.crc32 = crc32Text(JSON.stringify(vacia.payload));
+  assert.equal(validateSnapshot(vacia).ok, true, "libros vacío (array) es válido, no undefined");
+});
+
+test("V500 backup: pruneSnapshots con keepId conserva la copia protegida aunque sea la más antigua", () => {
+  const lista = Array.from({ length: 15 }, (_, i) =>
+    makeSnapshot("c" + i, { libros: [] }, { fecha: new Date(2026, 0, i + 1).toISOString() }));
+  const masAntigua = lista[0];
+  const { keep, drop } = pruneSnapshots(lista, 10, [masAntigua.id]);
+  assert.ok(keep.some((s) => s.id === masAntigua.id), "la copia protegida debe conservarse");
+  assert.ok(!drop.some((s) => s.id === masAntigua.id), "la copia protegida no debe estar en drop");
+  assert.equal(keep.length, 10, "se conservan 10 en total (protegida + 9 más recientes)");
+  // Sin keepId, la más antigua sí se poda (comportamiento V499).
+  const sinProteger = pruneSnapshots(lista, 10);
+  assert.ok(!sinProteger.keep.some((s) => s.id === masAntigua.id));
 });
 
 test("storage: mensaje de cuota claro y fallback ligero", () => {

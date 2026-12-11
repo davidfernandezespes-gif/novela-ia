@@ -1,9 +1,9 @@
-// src/backup.js — V499
+// src/backup.js — V500
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // El almacenamiento real (IndexedDB con fallback a localStorage) vive en
 // el glue de index.html, que usa estas funciones puras.
-export const BACKUP_VERSION = "V499";
+export const BACKUP_VERSION = "V500";
 export const BACKUP_MAX = 10; // se conservan al menos las últimas 10
 
 export function snapshotId(fechaIso) {
@@ -43,6 +43,10 @@ export function crc32Text(str) {
 export function validateSnapshot(snap) {
   if (!snap || typeof snap !== "object") return { ok: false, error: "no es un objeto" };
   if (!snap.id || !snap.fecha || !snap.payload) return { ok: false, error: "falta id, fecha o payload" };
+  // V500: el payload debe ser un estado de libros válido; sin libros
+  // (array) restaurar rompería la app (DB_BOOKS.libros = undefined).
+  if (!Array.isArray(snap.payload.libros)) return { ok: false, error: "el payload no trae libros (array)" };
+  if (snap.payload.activo != null && typeof snap.payload.activo !== "string") return { ok: false, error: "el libro activo no es válido" };
   if (snap.crc32 != null) {
     const real = crc32Text(JSON.stringify(snap.payload));
     if (real !== snap.crc32) return { ok: false, error: "crc32 no coincide (copia corrupta)" };
@@ -50,11 +54,21 @@ export function validateSnapshot(snap) {
   return { ok: true };
 }
 // Rotación: conserva las N más recientes (por fecha), descarta el resto.
+// keepIds (V500): ids que nunca se descartan, aunque sean los más
+// antiguos (p. ej. la copia que se está restaurando o importando, que
+// la copia previa "Antes de restaurar" podría podar).
 // Devuelve { keep, drop } sin mutar la lista de entrada.
-export function pruneSnapshots(list, max = BACKUP_MAX) {
+export function pruneSnapshots(list, max = BACKUP_MAX, keepIds = []) {
+  const keepSet = new Set((keepIds || []).filter(Boolean));
   const sorted = [...(list || [])].sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")));
   if (sorted.length <= max) return { keep: sorted, drop: [] };
-  return { keep: sorted.slice(sorted.length - max), drop: sorted.slice(0, sorted.length - max) };
+  const protegidas = sorted.filter((s) => keepSet.has(s.id));
+  const resto = sorted.filter((s) => !keepSet.has(s.id));
+  const huecos = Math.max(0, max - protegidas.length);
+  const keepResto = resto.slice(Math.max(0, resto.length - huecos));
+  const drop = resto.slice(0, Math.max(0, resto.length - huecos));
+  const keep = [...protegidas, ...keepResto].sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")));
+  return { keep, drop };
 }
 // ¿Son estos datos de arranque sospechosos? (p. ej. lista vacía cuando
 // había libros, o JSON que no parsea). Si lo son y hay copia buena,

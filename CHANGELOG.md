@@ -1,5 +1,104 @@
 # CHANGELOG
 
+## V500 — 2026-12-11
+
+### 1. Humanizador afinado: queda en IA 2% (3% como mucho)
+- Bug: los símiles en predicado no bajaban nunca. «Toñi era como un
+  faro», «su voz era como una campana» o «era como una sombra» se
+  quedaban tal cual y la puntuación se atascaba en IA 11% (3 marcadores,
+  0 cambios en 4 pasadas). Causa: el pase fuerte no tocaba el predicado.
+  Ahora «era como un faro» → «era igual que un faro» (igual para es /
+  son / fue / eran / fueron), sin tocar el sentido ni los nombres, y los
+  chistes protegidos («santo grial», «trofeo de guerra») se respetan.
+- «como si» y «como un/una» restantes ya se convierten desde la 2ª
+  pasada, no solo en el pase fuerte: el caso «muchos como si» baja a 2%
+  en 2 pasadas, sin pasadas a 0 cambios.
+- Techo de puntuación: con densidad baja (<=2 marcadores por cada 1000
+  palabras calificadas) la IA queda en 3% como mucho (antes el ritmo
+  regular la subía a 11-12% aunque apenas quedara un resto). Suelo 2%
+  (nunca 0% ni 1%), asterisco 1-20%.
+- Pase de rescate: si tras las 10 pasadas internas queda algún «como
+  si» / «como un» (salvo chistes protegidos), se convierte directamente
+  y queda registrado en el log. El bucle ya no se rinde con marcadores
+  >0 mientras quede una conversión posible.
+- Tests nuevos: símil predicativo (11% → 2%), «muchos como si» (2% en
+  <=4 pasadas), rescate, techo 3% con un resto no eliminable, y backup.
+
+### 2. Restaurar blindado
+- `validateSnapshot` rechaza copias cuyo payload no trae libros (array):
+  antes, restaurar una copia malformada dejaba `DB_BOOKS.libros` en
+  undefined y rompía la app. El mismo chequeo se hace en
+  `niaRestaurarCopia` y en `niaVerificarArranque` antes de asignar.
+- La copia «Antes de restaurar» ya no puede podar la copia que se está
+  restaurando (o importando): `pruneSnapshots` acepta `keepId(s)` y
+  `niaCrearCopia` lo usa al restaurar e importar.
+- Tras restaurar, la lista de copias se repinta, se comprueba que el
+  libro restaurado exista (si la copia no trae libros, avisa y no deja
+  `CUR_BOOK` indefinido) y el mensaje dice qué libro y qué fecha se
+  restauró.
+- `niaVerificarArranque` hace copia del estado actual antes de
+  restaurar por arranque dañado, y valida los libros.
+- La clave de almacenamiento de copias sigue siendo `nia_backups_v499`
+  a propósito: renombrarla dejaría huérfanas las copias de la V499.
+  La versión de cada copia va dentro del snapshot (V500).
+
+### 3. Motor LM Studio: Gemma 4 12B QAT primera, Nemotron último recurso
+- Bug: `scoreForWriting` sumaba `min(tamaño, 40) * 2`, así el Nemotron
+  253B sacaba ~80 puntos (86 cargado) frente a Gemma 12B (~37) y la app
+  cambiaba sola al Nemotron si estaba cargado; en el chat de LM Studio
+  el Nemotron tarda 6-11 s solo en responder «hola» (muy lento,
+  probablemente descarga a CPU/RAM), así que escribir capítulos se
+  arrastraba o daba timeouts.
+- Ahora el tamaño solo suma hasta 12B (máx. 24 puntos), los modelos de
+  más de 20B penalizan -20 («demasiado grande para este PC») y la
+  cuantización Q3/IQ1-3 penaliza -10 (antes -6). Puntuación cargados:
+  Gemma 4 12B QAT 35, Llama 3.1 8B 29, Nemotron 253B Q3 4.
+- Recomendación: usar **google/gemma-4-12b-qat** en Iris (Motor IA →
+  Detectar → Probar IA), con el servidor en http://localhost:1234/v1
+  y CORS activados, como ya los tiene David. La carga bajo demanda
+  también está bien.
+- Test nuevo `tests/model-scoring.test.mjs`: extrae `scoreForWriting`
+  del `index.html` generado y comprueba el orden (Gemma > Llama 8B >
+  Nemotron, 70B por debajo de Gemma, embeddings/código descartados).
+- Caso real verificado por David (11 dic 2026): Detectar + Probar IA
+  con el Nemotron dieron «✓ Funciona. Respondió en 41.5 s con
+  llama-3_1-nemotron-ultra-253b-v1: "[object Object]"». 41,5 s para
+  responder «OK» confirma que el Nemotron es demasiado lento para
+  escribir capítulos; con Gemma debe ser cuestión de segundos.
+- Bug Probar IA: `callOpenAICompatible` devuelve un OBJETO
+  {text, model, ...} y el botón hacía `String(texto)` → se veía
+  «[object Object]» aunque el modelo sí había respondido. Ahora muestra
+  el texto y el modelo que REALMENTE respondió (puede ser otro si el
+  elegido no pudo cargar y se probó el siguiente candidato).
+- Bug Detectar: machacaba `AI_CFG.localModel` (y el campo) con el mejor
+  puntuado aunque estuviera «no cargado» y en Q3 (el Nemotron). Ahora,
+  si el mejor no está cargado, solo lo sugiere en el desplegable, sin
+  tocar el campo ni el modelo guardado, y lo avisa. La recomendación
+  ya no dice «cargado y con cuantización Q4 o superior» cuando no es
+  verdad: dice el estado real (cargado / no cargado) y avisa si es Q3
+  («lenta e imprecisa; mejor Q4 o superior»).
+- Test nuevo `tests/motor-ui.test.mjs`: regresión estática de ambos
+  arreglos sobre el `index.html` generado.
+
+### 4. Build repetible
+- `build.mjs` no podía regenerar `index.html` a partir del archivo
+  guardado en el repo (ya generado, sin marcadores `/*__NIA_*__*/`):
+  fallaba con «Marcador no encontrado». Ahora restaura primero los
+  marcadores desde los bloques inyectados, así `node build.mjs` se
+  puede repetir siempre. Comprobado: restaurar + construir reproduce
+  el `index.html` V499 byte a byte antes de aplicar los cambios V500.
+
+### Pendiente / riesgos (honesto)
+- No se ha probado en navegador real: sintaxis, tests e IDs
+  verificados, pero el clic real de «Humanizar» y «Restaurar», el
+  cambio automático de modelo y el Probar IA con Gemma (debe responder
+  «OK» en segundos y mostrar `google/gemma-4-12b-qat`, no
+  «[object Object]») deben probarse una vez en la app desplegada
+  antes de fiarse del todo.
+- La puntuación es una estimación heurística, no un detector real de IA
+  ni Turnitin: no certifica el origen de un texto.
+- No se ha hecho push a GitHub.
+
 ## V499 — 2026-12-11
 
 ### 1. Humanizador integrado (en Revisar)

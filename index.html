@@ -774,7 +774,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V499</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V500</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -4242,10 +4242,14 @@ function scoreForWriting(m) {
   if (/embed|rerank|bge|nomic|whisper|tts|speech/.test(id) || /embedding/.test(t)) return -1000;
   if (/coder|code|math/.test(id)) return -50;
   let sc = 0;
-  const pm = id.match(/(\d+(?:\.\d+)?)\s*b\b/); if (pm) sc += Math.min(+pm[1], 40) * 2;
+  // V500: el tamaño solo suma hasta 12B (antes hasta 40B): un modelo de
+  // 253B no escribe mejor que uno de 12B en este PC, solo mucho más lento
+  // (el Nemotron tardaba 6-11 s en responder "hola" en el chat de LM Studio).
+  const pm = id.match(/(\d+(?:\.\d+)?)\s*b\b/); if (pm) sc += Math.min(+pm[1], 12) * 2;
   else if (/\d+\s*m\b/.test(id)) sc -= 4; // modelos de millones de parámetros (p. ej. 40m) son demasiado pequeños para novelas
+  if (pm && +pm[1] > 20) sc -= 20; // demasiado grande para escribir en este PC: muy lento, último recurso
   if (/\be\d?b\b|e2b|e4b/.test(id)) sc -= 4;
-  if (/q[23]|iq[1-3]/.test(q + " " + id)) sc -= 6;
+  if (/q[23]|iq[1-3]/.test(q + " " + id)) sc -= 10; // V500: antes -6; Q3 es lenta e imprecisa para novelas
   if (/q[5-8]/.test(q + " " + id)) sc += 3; else if (/q4/.test(q + " " + id)) sc += 1;
   if (/instruct|chat|\bit\b/.test(id)) sc += 2;
   if (m.state === "loaded") sc += 10;
@@ -4264,9 +4268,15 @@ $("#mTestLMStudio").onclick = async () => {
   reco.textContent = "Probando " + model + " (la primera vez puede tardar, LM Studio carga el modelo)...";
   const t0 = Date.now();
   try {
-    const texto = await callOpenAICompatible({ label: "LM Studio", url, model, fallbackBase: "http://localhost:1234" }, "Responde solo con la palabra OK.", 0, ctrl.signal, "Eres un asistente de prueba. Responde brevemente.");
+    const res = await callOpenAICompatible({ label: "LM Studio", url, model, fallbackBase: "http://localhost:1234" }, "Responde solo con la palabra OK.", 0, ctrl.signal, "Eres un asistente de prueba. Responde brevemente.");
     const seg = ((Date.now() - t0) / 1000).toFixed(1);
-    reco.innerHTML = `<strong style="color:#047857">✓ Funciona.</strong> Respondió en ${seg} s con ${esc(model)}: «${esc(String(texto || "").trim().slice(0, 80))}»`;
+    // V500: callOpenAICompatible devuelve un OBJETO {text, model, ...},
+    // no un string: String(res) era "[object Object]". Se muestra el
+    // texto y el modelo que REALMENTE respondió (puede ser otro si el
+    // elegido no pudo cargar y se probó el siguiente candidato).
+    const textoOk = (res && typeof res === "object" ? res.text : res) || "";
+    const modeloReal = (res && typeof res === "object" && res.model) || model;
+    reco.innerHTML = `<strong style="color:#047857">✓ Funciona.</strong> Respondió en ${seg} s con ${esc(modeloReal)}: «${esc(String(textoOk).trim().slice(0, 80))}»`;
   } catch (e) {
     const msg = e && e.name === "AbortError" ? "no respondió en 3 minutos." : String(e && e.message || e).slice(0, 220);
     reco.innerHTML = `<strong style="color:var(--danger)">✗ No funciona:</strong> ${esc(msg)}`;
@@ -4285,12 +4295,21 @@ $("#mDetectLMStudio").onclick = async () => {
   list.forEach(({ m }) => { const o = document.createElement("option"); o.value = m.id; o.textContent = `${m.id}${m.state === "loaded" ? " · cargado" : " · no cargado"}${m.quant ? " · " + m.quant : ""}`; sel.appendChild(o); });
   const best = list[0].m;
   sel.value = best.id;
-  $("#cfgLocalModelInp").value = best.id;
-  AI_CFG.localModel = best.id; AI_CFG.models.lmstudio = best.id;
   const avisos = [];
   if (best.state !== "loaded") avisos.push("no está cargado: cárgalo en LM Studio antes de escribir");
+  if (/q[23]|iq[1-3]/.test(String(best.quant || "").toLowerCase())) avisos.push("cuantización " + best.quant + ": lenta e imprecisa para novelas; mejor Q4 o superior");
   if (best.ctx && best.ctx < 16384) avisos.push("su contexto máximo es bajo para capítulos largos");
-  reco.innerHTML = `<strong>Te recomiendo: ${esc(best.id)}</strong>${best.quant ? " (" + esc(best.quant) + ")" : ""}. Criterio: modelo de instrucciones de 7B o más, cargado y con cuantización Q4 o superior. Descarta modelos de código, embeddings y visión.${avisos.length ? " ⚠ " + esc(avisos.join("; ")) + "." : ""}`;
+  // V500: Detectar NO cambia el modelo guardado si el mejor no está
+  // cargado: solo lo sugiere en el desplegable. Antes machacaba
+  // AI_CFG.localModel (y el campo) con el mejor aunque estuviera sin
+  // cargar y en Q3 (caso real: Nemotron 253B Q3 sin cargar).
+  if (best.state === "loaded") {
+    $("#cfgLocalModelInp").value = best.id;
+    AI_CFG.localModel = best.id; AI_CFG.models.lmstudio = best.id;
+  } else {
+    avisos.push("Detectar no ha cambiado tu modelo guardado");
+  }
+  reco.innerHTML = `<strong>Te recomiendo: ${esc(best.id)}</strong>${best.quant ? " (" + esc(best.quant) + ")" : ""}${best.state === "loaded" ? " · cargado" : " · no cargado"}. Criterio: mejor puntuado para escribir en este PC (tamaño hasta 12B, cuantización y carga). Descarta modelos de código, embeddings y visión.${avisos.length ? " ⚠ " + esc(avisos.join("; ")) + "." : ""}`;
 };
 $("#cfgLocalModelSel").onchange = () => { $("#cfgLocalModelInp").value = $("#cfgLocalModelSel").value; };
 
@@ -5929,7 +5948,7 @@ async function lector0Rapido() {
 // Cada cambio pasa filtros: no puede meter nombres propios nuevos, ni alargar o acortar el fragmento de forma brusca.
 const TICS_IA = ["Además", "En conclusión", "En resumen", "Por otro lado", "Cabe mencionar", "Es importante destacar", "No solo", "sino también", "En definitiva", "Sin lugar a dudas"];
 function nombresPropios(t) { return new Set((String(t).match(/\b[A-ZÁÉÍÓÚÑ][a-záéíóúñü]+/g) || []).map(x => x.toLowerCase())); }
-// src/humanizador.js — V499
+// src/humanizador.js — V500
 // Reglas puras (sin DOM) del Humanizador de David, adaptadas a Iris Alcázar.
 // Sin dependencias. Funciona en Node (ESM) y, tras el build, dentro del
 // index.html de un solo archivo (el build quita los `export`).
@@ -6148,8 +6167,12 @@ function computeIaScore(text) {
   if (totalMarkers(text) === 0) {
     ia = 2; // sin marcadores: suelo
   } else {
+    // Densidad baja (<=2 marcadores por cada 1000 palabras calificadas):
+    // el ritmo regular no puede inflar la puntuación: techo 3%.
+    // V500: antes era reg*12 y con ritmo muy regular dejaba IA 11-12%
+    // aunque apenas quedara un marcador (p. ej. un símil protegido).
     const densityQ = totalMarkers(qtext) * per;
-    if (densityQ <= 2) ia = Math.min(ia, Math.max(2, Math.round(reg * 12)));
+    if (densityQ <= 2) ia = Math.min(ia, 3);
   }
   ia = Math.max(2, Math.min(97, ia));
   return { ia, humano: 100 - ia, scorable: true, info, regularity: reg, breakdown: b };
@@ -6275,14 +6298,33 @@ function humanizePass(source, passIndex = 0, opts = {}) {
   t = t.replace(/\bse quedó\b(?!\s+(?:allí|inmóvil|helad|callad|mirando))/gi, (m) => { bump("seQuedo"); return capLike(m, rot("quedo", ["se plantó", "no se movió", "se paralizó"])); });
   t = t.replace(/\bestaba a punto de\b/gi, (m) => { bump("aPuntoDe"); return capLike(m, rot("punto", ["iba a", "estaba por"])); });
 
+  // 9b. Desde la 2ª pasada: los "como si" / "como un" que queden se
+  // convierten ya (antes solo lo hacía el pase fuerte y se perdían
+  // pasadas con 0 cambios). V500.
+  if (passIndex >= 1) {
+    t = t.replace(/\bcomo si\b/gi, (m, off) => {
+      if (typeof off === "number" && isProtected(t, off)) return m;
+      bump("comoSi"); return capLike(m, "igual que si");
+    });
+    t = t.replace(/\bcomo\s+(un|una|unos|unas)\b/gi, (m, art, off) => {
+      const before = t.slice(Math.max(0, off - 45), off);
+      if (/\b(era|es|son|fue|eran|fueron)\s*$/i.test(before)) return m; // predicado: lo ataca el pase fuerte
+      if (isProtected(t, off)) return m;
+      bump("comoUn"); return "igual que " + art;
+    });
+  }
+
   // 10. Pase fuerte: residuales que las reglas suaves dejan.
   if (strong) {
     // "como si ..." restante -> "igual que si ..." (mismo sentido, sin marcador).
-    t = t.replace(/\bcomo si\b/gi, (m) => { bump("comoSi"); return capLike(m, "igual que si"); });
-    // "como un/una" restante (no predicado) -> "igual que un/una".
+    t = t.replace(/\bcomo si\b/gi, (m, off) => {
+      if (typeof off === "number" && isProtected(t, off)) return m;
+      bump("comoSi"); return capLike(m, "igual que si");
+    });
+    // "como un/una" restante, TAMBIÉN en predicado ("era como un faro" ->
+    // "era igual que un faro"). V500: antes el predicado se dejaba y la
+    // puntuación se quedaba atascada (ej. 11% con 3 símiles, 0 cambios).
     t = t.replace(/\bcomo\s+(un|una|unos|unas)\b/gi, (m, art, off) => {
-      const before = t.slice(Math.max(0, off - 45), off);
-      if (/\b(era|es|son|fue|eran|fueron)\s*$/i.test(before)) return m;
       if (isProtected(t, off)) return m;
       bump("comoUn"); return "igual que " + art;
     });
@@ -6352,6 +6394,23 @@ function splitLongSentence(sentence) {
   return [left + ".", upperFirst(right)];
 }
 
+// Pase de rescate (V500): convierte directamente cualquier "como si" /
+// "como un/una/unos/unas" que quede, salvo chistes protegidos. Solo se
+// usa si tras las pasadas internas aún hay marcadores.
+function rescuePass(text) {
+  let t = String(text || "");
+  let n = 0;
+  t = t.replace(/\bcomo si\b/gi, (m, off) => {
+    if (typeof off === "number" && isProtected(t, off)) return m;
+    n++; return capLike(m, "igual que si");
+  });
+  t = t.replace(/\bcomo\s+(un|una|unos|unas)\b/gi, (m, art, off) => {
+    if (isProtected(t, off)) return m;
+    n++; return "igual que " + art;
+  });
+  return { text: t, changes: n };
+}
+
 // ---- Repetir hasta 0 (interno): una sola pasada del usuario deja el
 // texto en IA 2% (suelo), con hasta 10 pasadas internas. No toca hechos
 // ni nombres: las reglas solo sustituyen marcadores de estilo. ----
@@ -6360,16 +6419,29 @@ function repeatUntilZero(source, opts = {}) {
   const log = [];
   let current = String(source || "");
   const before = computeIaScore(current);
-  let lastChanges = 0;
   for (let pass = 0; pass < maxPasses; pass++) {
     const res = humanizePass(current, pass, opts);
     const nChanges = Object.values(res.changes).reduce((a, b) => a + b, 0);
     const markers = totalMarkers(res.text);
     log.push({ pasada: pass + 1, cambios: nChanges, marcadores: markers, ia: computeIaScore(res.text).ia });
     current = res.text;
-    lastChanges = nChanges;
     if (markers === 0) break; // suelo 2% garantizado por computeIaScore
-    if (nChanges === 0 && pass >= 3) break; // sin cambios en pase fuerte: no insistir
+    // V500: no rendirse con marcadores >0 solo porque una pasada no
+    // cambiara nada: el pase fuerte (>=3) aún puede convertir residuales.
+    // Solo se para si dos pasadas seguidas no cambian nada y ya se pasó
+    // por el pase fuerte.
+    if (nChanges === 0 && pass >= 3) {
+      const prev = log[log.length - 2];
+      if (prev && prev.cambios === 0) break;
+    }
+  }
+  // Rescate (V500): si aún quedan marcadores, conversión directa.
+  if (totalMarkers(current) > 0) {
+    const r = rescuePass(current);
+    if (r.changes > 0) {
+      current = r.text;
+      log.push({ pasada: log.length + 1, cambios: r.changes, marcadores: totalMarkers(current), ia: computeIaScore(current).ia, rescate: true });
+    }
   }
   const after = computeIaScore(current);
   return { text: current, before, after, log, passes: log.length, markers: totalMarkers(current), changesTotal: log.reduce((a, l) => a + l.cambios, 0) };
@@ -6384,12 +6456,12 @@ function nombresProtegidosOk(antes, despues, nombres) {
   });
 }
 
-// src/backup.js — V499
+// src/backup.js — V500
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // El almacenamiento real (IndexedDB con fallback a localStorage) vive en
 // el glue de index.html, que usa estas funciones puras.
-const BACKUP_VERSION = "V499";
+const BACKUP_VERSION = "V500";
 const BACKUP_MAX = 10; // se conservan al menos las últimas 10
 
 function snapshotId(fechaIso) {
@@ -6429,6 +6501,10 @@ function crc32Text(str) {
 function validateSnapshot(snap) {
   if (!snap || typeof snap !== "object") return { ok: false, error: "no es un objeto" };
   if (!snap.id || !snap.fecha || !snap.payload) return { ok: false, error: "falta id, fecha o payload" };
+  // V500: el payload debe ser un estado de libros válido; sin libros
+  // (array) restaurar rompería la app (DB_BOOKS.libros = undefined).
+  if (!Array.isArray(snap.payload.libros)) return { ok: false, error: "el payload no trae libros (array)" };
+  if (snap.payload.activo != null && typeof snap.payload.activo !== "string") return { ok: false, error: "el libro activo no es válido" };
   if (snap.crc32 != null) {
     const real = crc32Text(JSON.stringify(snap.payload));
     if (real !== snap.crc32) return { ok: false, error: "crc32 no coincide (copia corrupta)" };
@@ -6436,11 +6512,21 @@ function validateSnapshot(snap) {
   return { ok: true };
 }
 // Rotación: conserva las N más recientes (por fecha), descarta el resto.
+// keepIds (V500): ids que nunca se descartan, aunque sean los más
+// antiguos (p. ej. la copia que se está restaurando o importando, que
+// la copia previa "Antes de restaurar" podría podar).
 // Devuelve { keep, drop } sin mutar la lista de entrada.
-function pruneSnapshots(list, max = BACKUP_MAX) {
+function pruneSnapshots(list, max = BACKUP_MAX, keepIds = []) {
+  const keepSet = new Set((keepIds || []).filter(Boolean));
   const sorted = [...(list || [])].sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")));
   if (sorted.length <= max) return { keep: sorted, drop: [] };
-  return { keep: sorted.slice(sorted.length - max), drop: sorted.slice(0, sorted.length - max) };
+  const protegidas = sorted.filter((s) => keepSet.has(s.id));
+  const resto = sorted.filter((s) => !keepSet.has(s.id));
+  const huecos = Math.max(0, max - protegidas.length);
+  const keepResto = resto.slice(Math.max(0, resto.length - huecos));
+  const drop = resto.slice(0, Math.max(0, resto.length - huecos));
+  const keep = [...protegidas, ...keepResto].sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")));
+  return { keep, drop };
 }
 // ¿Son estos datos de arranque sospechosos? (p. ej. lista vacía cuando
 // había libros, o JSON que no parsea). Si lo son y hay copia buena,
@@ -6455,7 +6541,7 @@ function fechaLegible(iso) {
   catch (e) { return String(iso || ""); }
 }
 
-// src/storage.js — V499
+// src/storage.js — V500
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -6489,12 +6575,15 @@ function trySaveWithFallback(saveFn, saveLightFn) {
   }
 }
 
-// src/glue.js — V499 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V500 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
 // renderMsPage, renderAll, pasadaEstilo, bloqueoIncompletos, idbSet/idbGet.
 
+// V500: la clave NO se renombra a v500 a propósito: las copias de la
+// V499 viven bajo esta clave y renombrarla las dejaría huérfanas.
+// La versión de cada copia va dentro del snapshot (BACKUP_VERSION).
 const NIA_BACKUP_LS_KEY = "nia_backups_v499";
 const niaGuardarDebounced = debounce(function () { try { saveStore(); } catch (e) { showBannerError(quotaErrorMessage(e, "guardar")); } }, 400);
 
@@ -6606,7 +6695,9 @@ function niaCrearCopia(motivo, opts) {
     snap.crc32 = crc32Text(JSON.stringify(payload));
     let list = niaBackupsLoadSync();
     list.push(snap);
-    const pruned = pruneSnapshots(list, BACKUP_MAX);
+    // V500: opts.keepId protege de la poda la copia que se va a
+    // restaurar/importar (si es la más antigua, la poda la borraría).
+    const pruned = pruneSnapshots(list, BACKUP_MAX, opts.keepId ? [opts.keepId] : (opts.keepIds || []));
     list = pruned.keep;
     niaBackupsSaveSync(list);
     try { idbSet(NIA_BACKUP_LS_KEY, list); } catch (e) {} // espejo en IndexedDB, sin bloquear
@@ -6632,13 +6723,18 @@ function niaRestaurarCopia(id) {
   const v = validateSnapshot(snap);
   if (!v.ok) { showBannerError("Esa copia está corrupta (" + v.error + "). Prueba con otra."); return; }
   if (!window.confirm("¿Restaurar la copia del " + fechaLegible(snap.fecha) + " (" + snap.motivo + ")? El contenido actual se sustituye (se hará una copia del estado actual antes).")) return;
-  niaCrearCopia("Antes de restaurar copia del " + fechaLegible(snap.fecha));
+  // V500: la copia previa no puede podar la que se va a restaurar.
+  niaCrearCopia("Antes de restaurar copia del " + fechaLegible(snap.fecha), { keepId: snap.id });
   const payload = snap.payload;
+  // V500: validateSnapshot ya lo comprueba, pero se verifica otra vez
+  // antes de asignar: sin libros (array) la app se rompería.
+  if (!Array.isArray(payload.libros)) { showBannerError("Esa copia no trae libros válidos; no se ha restaurado nada."); return; }
   DB_BOOKS.libros = payload.libros;
   DB_BOOKS.activo = payload.activo;
   CUR_BOOK = DB_BOOKS.libros.find(function (x) { return x.id === DB_BOOKS.activo; }) || DB_BOOKS.libros[0];
-  saveStore(); renderAll();
-  mostrarEnBarra("✓ Copia restaurada: " + fechaLegible(snap.fecha) + ".");
+  if (!CUR_BOOK) { showBannerError("La copia se restauró pero no trae ningún libro; revisa la lista de copias."); niaRenderBackups(); return; }
+  saveStore(); renderAll(); niaRenderBackups();
+  mostrarEnBarra("✓ Copia restaurada: " + (CUR_BOOK.titulo || "sin título") + " · " + fechaLegible(snap.fecha) + " (" + snap.motivo + ").");
 }
 function niaRenderBackups() {
   const box = $("#niaBackupList"); if (!box) return;
@@ -6663,10 +6759,21 @@ function niaVerificarArranque() {
   if (!buenas.length) { showBannerError("Datos de arranque sospechosos (" + chk.motivo + ") y no hay copias buenas para restaurar."); return; }
   const ultima = buenas[buenas.length - 1];
   if (window.confirm("Los datos guardados parecen dañados (" + chk.motivo + ").\n\n¿Restaurar la última copia buena (" + fechaLegible(ultima.fecha) + " · " + ultima.motivo + ")?")) {
-    DB_BOOKS.libros = ultima.payload.libros; DB_BOOKS.activo = ultima.payload.activo;
-    CUR_BOOK = DB_BOOKS.libros.find(function (x) { return x.id === DB_BOOKS.activo; }) || DB_BOOKS.libros[0];
-    saveStore();
-    mostrarEnBarra("✓ Restaurada la última copia buena.");
+    // V500: copia del estado actual antes de restaurar (aunque esté
+    // dañado/vacío) y validación de libros antes de asignar.
+    niaCrearCopia("Antes de restaurar por arranque dañado", { keepId: ultima.id });
+    if (!Array.isArray(ultima.payload.libros)) {
+      showBannerError("La última copia buena no trae libros válidos; no se ha restaurado nada.");
+    } else {
+      DB_BOOKS.libros = ultima.payload.libros; DB_BOOKS.activo = ultima.payload.activo;
+      CUR_BOOK = DB_BOOKS.libros.find(function (x) { return x.id === DB_BOOKS.activo; }) || DB_BOOKS.libros[0];
+      if (!CUR_BOOK) {
+        showBannerError("La última copia buena no trae ningún libro; no se ha restaurado nada.");
+      } else {
+        saveStore();
+        mostrarEnBarra("✓ Restaurada la última copia buena: " + (CUR_BOOK.titulo || "sin título") + " · " + fechaLegible(ultima.fecha) + ".");
+      }
+    }
   }
   niaRenderBackups();
 }
@@ -6686,7 +6793,8 @@ if (typeof document !== "undefined") {
       const v = validateSnapshot(snap);
       if (!v.ok) { showBannerError("Ese archivo no es una copia válida (" + v.error + ")."); return; }
       let list = niaBackupsLoadSync(); list.push(snap);
-      list = pruneSnapshots(list, BACKUP_MAX).keep;
+      // V500: la copia importada no puede ser podada por ser la más antigua.
+      list = pruneSnapshots(list, BACKUP_MAX, [snap.id]).keep;
       niaBackupsSaveSync(list);
       niaRenderBackups();
       if (window.confirm("Copia importada (" + fechaLegible(snap.fecha) + " · " + snap.motivo + "). ¿Restaurarla ahora?")) niaRestaurarCopia(snap.id);

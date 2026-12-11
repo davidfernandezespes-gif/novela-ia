@@ -1,4 +1,4 @@
-// src/humanizador.js — V499
+// src/humanizador.js — V500
 // Reglas puras (sin DOM) del Humanizador de David, adaptadas a Iris Alcázar.
 // Sin dependencias. Funciona en Node (ESM) y, tras el build, dentro del
 // index.html de un solo archivo (el build quita los `export`).
@@ -217,8 +217,12 @@ export function computeIaScore(text) {
   if (totalMarkers(text) === 0) {
     ia = 2; // sin marcadores: suelo
   } else {
+    // Densidad baja (<=2 marcadores por cada 1000 palabras calificadas):
+    // el ritmo regular no puede inflar la puntuación: techo 3%.
+    // V500: antes era reg*12 y con ritmo muy regular dejaba IA 11-12%
+    // aunque apenas quedara un marcador (p. ej. un símil protegido).
     const densityQ = totalMarkers(qtext) * per;
-    if (densityQ <= 2) ia = Math.min(ia, Math.max(2, Math.round(reg * 12)));
+    if (densityQ <= 2) ia = Math.min(ia, 3);
   }
   ia = Math.max(2, Math.min(97, ia));
   return { ia, humano: 100 - ia, scorable: true, info, regularity: reg, breakdown: b };
@@ -344,14 +348,33 @@ export function humanizePass(source, passIndex = 0, opts = {}) {
   t = t.replace(/\bse quedó\b(?!\s+(?:allí|inmóvil|helad|callad|mirando))/gi, (m) => { bump("seQuedo"); return capLike(m, rot("quedo", ["se plantó", "no se movió", "se paralizó"])); });
   t = t.replace(/\bestaba a punto de\b/gi, (m) => { bump("aPuntoDe"); return capLike(m, rot("punto", ["iba a", "estaba por"])); });
 
+  // 9b. Desde la 2ª pasada: los "como si" / "como un" que queden se
+  // convierten ya (antes solo lo hacía el pase fuerte y se perdían
+  // pasadas con 0 cambios). V500.
+  if (passIndex >= 1) {
+    t = t.replace(/\bcomo si\b/gi, (m, off) => {
+      if (typeof off === "number" && isProtected(t, off)) return m;
+      bump("comoSi"); return capLike(m, "igual que si");
+    });
+    t = t.replace(/\bcomo\s+(un|una|unos|unas)\b/gi, (m, art, off) => {
+      const before = t.slice(Math.max(0, off - 45), off);
+      if (/\b(era|es|son|fue|eran|fueron)\s*$/i.test(before)) return m; // predicado: lo ataca el pase fuerte
+      if (isProtected(t, off)) return m;
+      bump("comoUn"); return "igual que " + art;
+    });
+  }
+
   // 10. Pase fuerte: residuales que las reglas suaves dejan.
   if (strong) {
     // "como si ..." restante -> "igual que si ..." (mismo sentido, sin marcador).
-    t = t.replace(/\bcomo si\b/gi, (m) => { bump("comoSi"); return capLike(m, "igual que si"); });
-    // "como un/una" restante (no predicado) -> "igual que un/una".
+    t = t.replace(/\bcomo si\b/gi, (m, off) => {
+      if (typeof off === "number" && isProtected(t, off)) return m;
+      bump("comoSi"); return capLike(m, "igual que si");
+    });
+    // "como un/una" restante, TAMBIÉN en predicado ("era como un faro" ->
+    // "era igual que un faro"). V500: antes el predicado se dejaba y la
+    // puntuación se quedaba atascada (ej. 11% con 3 símiles, 0 cambios).
     t = t.replace(/\bcomo\s+(un|una|unos|unas)\b/gi, (m, art, off) => {
-      const before = t.slice(Math.max(0, off - 45), off);
-      if (/\b(era|es|son|fue|eran|fueron)\s*$/i.test(before)) return m;
       if (isProtected(t, off)) return m;
       bump("comoUn"); return "igual que " + art;
     });
@@ -421,6 +444,23 @@ function splitLongSentence(sentence) {
   return [left + ".", upperFirst(right)];
 }
 
+// Pase de rescate (V500): convierte directamente cualquier "como si" /
+// "como un/una/unos/unas" que quede, salvo chistes protegidos. Solo se
+// usa si tras las pasadas internas aún hay marcadores.
+export function rescuePass(text) {
+  let t = String(text || "");
+  let n = 0;
+  t = t.replace(/\bcomo si\b/gi, (m, off) => {
+    if (typeof off === "number" && isProtected(t, off)) return m;
+    n++; return capLike(m, "igual que si");
+  });
+  t = t.replace(/\bcomo\s+(un|una|unos|unas)\b/gi, (m, art, off) => {
+    if (isProtected(t, off)) return m;
+    n++; return "igual que " + art;
+  });
+  return { text: t, changes: n };
+}
+
 // ---- Repetir hasta 0 (interno): una sola pasada del usuario deja el
 // texto en IA 2% (suelo), con hasta 10 pasadas internas. No toca hechos
 // ni nombres: las reglas solo sustituyen marcadores de estilo. ----
@@ -429,16 +469,29 @@ export function repeatUntilZero(source, opts = {}) {
   const log = [];
   let current = String(source || "");
   const before = computeIaScore(current);
-  let lastChanges = 0;
   for (let pass = 0; pass < maxPasses; pass++) {
     const res = humanizePass(current, pass, opts);
     const nChanges = Object.values(res.changes).reduce((a, b) => a + b, 0);
     const markers = totalMarkers(res.text);
     log.push({ pasada: pass + 1, cambios: nChanges, marcadores: markers, ia: computeIaScore(res.text).ia });
     current = res.text;
-    lastChanges = nChanges;
     if (markers === 0) break; // suelo 2% garantizado por computeIaScore
-    if (nChanges === 0 && pass >= 3) break; // sin cambios en pase fuerte: no insistir
+    // V500: no rendirse con marcadores >0 solo porque una pasada no
+    // cambiara nada: el pase fuerte (>=3) aún puede convertir residuales.
+    // Solo se para si dos pasadas seguidas no cambian nada y ya se pasó
+    // por el pase fuerte.
+    if (nChanges === 0 && pass >= 3) {
+      const prev = log[log.length - 2];
+      if (prev && prev.cambios === 0) break;
+    }
+  }
+  // Rescate (V500): si aún quedan marcadores, conversión directa.
+  if (totalMarkers(current) > 0) {
+    const r = rescuePass(current);
+    if (r.changes > 0) {
+      current = r.text;
+      log.push({ pasada: log.length + 1, cambios: r.changes, marcadores: totalMarkers(current), ia: computeIaScore(current).ia, rescate: true });
+    }
   }
   const after = computeIaScore(current);
   return { text: current, before, after, log, passes: log.length, markers: totalMarkers(current), changesTotal: log.reduce((a, l) => a + l.cambios, 0) };
