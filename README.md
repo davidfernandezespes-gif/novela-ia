@@ -1,4 +1,4 @@
-# Iris Alcázar — V508
+# Iris Alcázar — V509
 
 App de un solo archivo para escribir novelas con IA local: idea → Biblia y
 canon → escaleta → manuscrito → revisión editorial (continuidad, RAE,
@@ -39,6 +39,21 @@ servidor estático).
    de salida al 120 %).
 7. En **Manual → Copias de seguridad** están las copias versionadas
    (últimas 10), con Restaurar (confirmación en dos clics dentro de la app, sin diálogos del navegador), exportar e importar.
+8. **☁ Copia en Drive (automática cada minuto):** en Manual, bajo las
+   copias, pega tu Client ID de Google (la propia app explica cómo
+   crearlo en Google Cloud Console, con el origen ya calculado) y pulsa
+   **Conectar con Google** una sola vez. A partir de ahí, cada minuto la
+   app comprueba si algo ha cambiado (hash) y solo entonces sube una
+   copia a la carpeta «Iris Alcázar — copias» de tu Drive, en segundo
+   plano y sin parar la escritura ni la cola. La copia lleva todos los
+   libros, el libro activo, la cola y la configuración (sin claves
+   API), con la misma forma que las copias locales: descargada de Drive
+   se puede importar con «Importar / restaurar (.json)». Rotación: 10
+   últimas + una por hora del último día + una por día de las últimas
+   dos semanas; solo se borran copias creadas por la app (permiso
+   mínimo drive.file: la app solo ve lo que ella crea). El estado
+   (última copia, al día o error) se ve en la barra lateral y en la
+   tarjeta de Drive, con botón «Guardar en Drive ahora».
 
 ## Desarrollo
 
@@ -49,7 +64,7 @@ con el build, que inyecta `src/` en los marcadores `/*__NIA_*__*/`.
 ```sh
 node --test tests/*.test.mjs   # tests (sin dependencias)
 node build.mjs       # regenera index.html a partir de src/
-node --check src/humanizador.js src/backup.js src/storage.js src/glue.js
+node --check src/humanizador.js src/backup.js src/drive.js src/storage.js src/glue.js
 ```
 
 - `src/humanizador.js` — puntuación y humanización puras (sin DOM):
@@ -65,7 +80,10 @@ node --check src/humanizador.js src/backup.js src/storage.js src/glue.js
 - `src/storage.js` — debounce de guardado, mensajes de cuota, helpers
   puros de Guardar todo y de reacción V508 (configuración por velocidad,
   recorte de contexto, esperas de reintento y detección de cola parada).
-- `src/glue.js` — unión con la app (botones, paneles, copias, arranque).
+- `src/drive.js` — copia en Google Drive pura (nombres, hash de
+  cambios, rotación segura, payload sin claves, mensajes de error).
+- `src/glue.js` — unión con la app (botones, paneles, copias, Drive,
+  arranque).
 
 No hay push automático: los cambios se revisan en local y se suben a
 GitHub a mano cuando David lo pida.

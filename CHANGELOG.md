@@ -1,5 +1,55 @@
 # CHANGELOG
 
+## V509 — 2026-12-11
+
+### Copia automática en Google Drive cada minuto (petición de David, 17:34)
+«Quiero que se guarde una copia automática cada minuto en drive».
+
+- **Sección «☁ Copia en Drive»** en Manual, bajo Copias de seguridad, y
+  acceso con estado en la barra lateral («Libro activo y copias»).
+  David pega su Client ID de Google una vez (se guarda solo en su
+  navegador, no en el código; la tarjeta explica cómo crearlo en
+  Google Cloud Console con el origen de la app ya calculado) y pulsa
+  «Conectar con Google»: autoriza su cuenta una sola vez con el ámbito
+  mínimo **drive.file** (la app solo ve los archivos que ella crea).
+- **Cada 60 segundos** se comprueba si algo ha cambiado (hash SHA-256
+  del payload) y solo entonces se sube, en segundo plano, sin pausar la
+  cola ni la redacción y sin subidas solapadas. Si falla (sin conexión,
+  permiso caducado), el estado lo dice en español y se reintenta solo
+  en el siguiente minuto, sin molestar. Botón «Guardar en Drive ahora»
+  y «Desconectar Drive». El token vive solo en memoria.
+- **Contenido:** lo mismo que «Guardar» — todos los libros (incluido el
+  capítulo en streaming, volcado solo en el clon con la guardia V505),
+  libro activo, cola y configuración — reutilizando la forma de las
+  copias existentes (`payload.libros`, crc32), así que el archivo
+  descargado de Drive se importa con «Importar / restaurar (.json)».
+  La configuración sube **sin claves API** (se filtran los campos de
+  clave/token/secreto).
+- **Destino y rotación:** carpeta «Iris Alcázar — copias» creada por la
+  app; archivos `iris-alcazar-copia-AAAA-MM-DD_HH-MM-SS.json` marcados
+  con appProperties. Se conservan las 10 últimas + una por hora de las
+  últimas 24 h + una por día de los últimos 14 días. Solo se borran
+  archivos con la marca de la app y nombre exacto de copia: nunca
+  archivos de David. Subida reanudable (vale con carátulas pesadas).
+- **Estado visible:** última copia en Drive (hora y archivo), al día /
+  sin cambios, o error claro, en la tarjeta y en la barra lateral.
+
+**Tests y límites**
+- `src/drive.js` puro nuevo + 14 tests (`tests/drive.test.mjs`):
+  nombres, marca segura, rotación (hora/día, nunca ajenos, proteger la
+  recién subida), detección de cambios, hash, configuración sin
+  secretos, payload importable, errores y UI. **63/63 en verde**
+  (49 anteriores + 14 nuevos); build idempotente y sintaxis de los 12
+  scripts inline de index.html verificada.
+- Simulación en Node del flujo completo con Drive/GIS simulados: sube
+  la primera vez (libros+cola+config sin secretos, streaming incluido),
+  sin cambios no sube, con cambios sube, la rotación borra la antigua
+  marcada y no toca la sin marca, y tras un fallo de red el estado lo
+  dice y el siguiente intento sube.
+- Sin probar en real: la autorización de la cuenta de Google de David
+  y la primera subida a su Drive (necesita su Client ID y su clic de
+  autorización; no se tocó su navegador ni sus datos mientras escribe).
+
 ## V508 — 2026-12-11
 
 ### Reaccionar antes, lo más rápido posible (petición de David, 09:34)

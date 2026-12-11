@@ -1,4 +1,4 @@
-// build.mjs — V500
+// build.mjs — V509
 // Genera el index.html desplegable (un solo archivo, GitHub Pages) a
 // partir de src/*.js. Los módulos viven en src/ como fuente; el build
 // los inyecta en los marcadores /*__NIA_*__*/ de index.html, quitando
@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const stripExports = (code) =>
   code
-    .replace(/^export\s+function /gm, "function ")
+    .replace(/^export\s+(async\s+)?function /gm, "$1function ")
     .replace(/^export\s+const /gm, "const ")
     .replace(/^export\s+let /gm, "let ")
     .replace(/^export\s+\{[^}]*\};?\s*$/gm, "");
@@ -19,6 +19,7 @@ const stripExports = (code) =>
 const parts = [
   ["/*__NIA_HUMANIZADOR__*/", "src/humanizador.js"],
   ["/*__NIA_BACKUP__*/", "src/backup.js"],
+  ["/*__NIA_DRIVE__*/", "src/drive.js"],
   ["/*__NIA_STORAGE__*/", "src/storage.js"],
   ["/*__NIA_GLUE__*/", "src/glue.js"],
 ];
@@ -32,19 +33,19 @@ const parts = [
 // queda exactamente una línea en blanco entre bloques (como en V499).
 function restoreMarkers(html) {
   if (html.includes("/*__NIA_HUMANIZADOR__*/")) return html; // ya es plantilla
-  const names = ["humanizador", "backup", "storage", "glue"];
+  const names = ["humanizador", "backup", "drive", "storage", "glue"];
   const lines = html.split("\n");
   const startOf = (name) => lines.findIndex((l) => new RegExp(`^// src/${name}\\.js — V\\d+`).test(l));
   const starts = names.map(startOf);
   if (starts.some((i) => i < 0)) throw new Error("No se encontraron los bloques inyectados para restaurar los marcadores");
-  if (!(starts[0] < starts[1] && starts[1] < starts[2] && starts[2] < starts[3])) throw new Error("Bloques inyectados fuera de orden");
+  if (!starts.every((v, i) => i === 0 || starts[i - 1] < v)) throw new Error("Bloques inyectados fuera de orden");
   const pasadaIdx = lines.findIndex((l) => l.startsWith("async function pasadaEstilo() {"));
   if (pasadaIdx < 0) throw new Error("No se encontró `async function pasadaEstilo()`");
-  const limits = [starts[1], starts[2], starts[3], pasadaIdx];
+  const limits = [...starts.slice(1), pasadaIdx];
   // De atrás hacia adelante para no invalidar índices. Se borra el
   // bloque entero más las líneas en blanco que lo siguen, y queda solo
   // el marcador en su línea.
-  for (let i = 3; i >= 0; i--) {
+  for (let i = names.length - 1; i >= 0; i--) {
     let end = limits[i] - 1;
     while (end > starts[i] && lines[end].trim() === "") end--;
     if (lines[end] !== "}") throw new Error(`El bloque ${names[i]} no termina en } (línea ${end + 1})`);

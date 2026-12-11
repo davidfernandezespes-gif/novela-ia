@@ -1,4 +1,4 @@
-// src/glue.js — V503 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V509 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -268,4 +268,333 @@ if (typeof document !== "undefined") {
     } catch (err) { showBannerError("No se pudo importar esa copia: " + String(err && err.message || err).slice(0, 140)); }
   };
   niaRenderBackups();
+}
+
+// ---------- Copia automática en Google Drive cada minuto (V509) ----------
+// Petición de David (2026-12-11): «Quiero que se guarde una copia
+// automática cada minuto en drive». OAuth con Google Identity Services
+// y ámbito mínimo drive.file: la app solo ve los archivos que ella crea.
+// El Client ID lo pega David una vez (se guarda en este navegador, no en
+// el código) y autoriza su cuenta la primera vez; a partir de ahí, cada
+// 60 s se comprueba si algo cambió (hash) y solo entonces se sube, en
+// segundo plano, sin pausar la cola ni la redacción. Si falla, el estado
+// lo dice en español y se reintenta solo en el siguiente minuto.
+// El token de acceso vive solo en memoria (nunca se guarda en disco).
+const NIA_DRIVE_LS_KEY = "nIA_studio_v5:drive";
+let niaDriveToken = null;
+let niaDriveTokenExp = 0;
+let niaDriveTokenClient = null;
+let niaDriveGisPromise = null;
+let niaDriveEnCurso = false;
+let niaDriveUltimoError = "";
+
+function niaDriveEstado() {
+  try { return JSON.parse(localStorage.getItem(NIA_DRIVE_LS_KEY) || "{}") || {}; }
+  catch (e) { return {}; }
+}
+function niaDriveGuardarEstado(patch) {
+  const st = Object.assign(niaDriveEstado(), patch || {});
+  try { localStorage.setItem(NIA_DRIVE_LS_KEY, JSON.stringify(st)); } catch (e) {}
+  return st;
+}
+function niaDriveHora(ts) {
+  if (!ts) return "";
+  return new Date(ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+function niaDrivePintar(extra) {
+  const st = niaDriveEstado();
+  const el = document.getElementById("niaDriveStatus");
+  const side = document.getElementById("niaDriveSideStatus");
+  const btnConectar = document.getElementById("btnDriveConectar");
+  const btnAhora = document.getElementById("btnDriveGuardarAhora");
+  const btnDesconectar = document.getElementById("btnDriveDesconectar");
+  const inp = document.getElementById("inpDriveClientId");
+  const origen = document.getElementById("niaDriveOrigen");
+  if (origen) origen.textContent = location.origin && location.origin !== "null" ? location.origin : "(abre la app desde GitHub Pages, no como archivo local)";
+  if (inp && st.clientId && !inp.value) inp.value = st.clientId;
+  let msg, sideMsg;
+  if (!st.connected || !st.clientId) {
+    msg = "Sin conectar. Pega tu Client ID de Google y pulsa «Conectar con Google» una sola vez; después la copia en Drive será automática cada minuto (solo sube si algo ha cambiado).";
+    sideMsg = "☁ Drive: sin conectar";
+  } else if (niaDriveUltimoError) {
+    msg = "⚠ " + niaDriveUltimoError + (st.lastOkAt ? " Última copia buena en Drive: " + niaDriveHora(st.lastOkAt) + "." : " Aún no hay ninguna copia en Drive.");
+    sideMsg = "☁ Drive: error (mira Manual → Copia en Drive)";
+  } else if (st.lastOkAt) {
+    msg = "✓ Última copia en Drive: " + niaDriveHora(st.lastOkAt) + (st.lastFile ? " · " + st.lastFile : "") +
+      ". Al día: se revisa cada minuto y solo sube si algo ha cambiado." + (extra ? " " + extra : "");
+    sideMsg = "☁ Drive: copia a las " + niaDriveHora(st.lastOkAt) + " ✓";
+  } else {
+    msg = "Conectado con Google. La primera copia se hará en el siguiente minuto, o pulsa «Guardar en Drive ahora».";
+    sideMsg = "☁ Drive: conectado, primera copia en camino";
+  }
+  if (el) el.textContent = msg;
+  if (side) side.textContent = sideMsg;
+  if (btnConectar) btnConectar.textContent = st.connected ? "☁ Reconectar con Google" : "☁ Conectar con Google";
+  if (btnAhora) btnAhora.disabled = niaDriveEnCurso;
+  if (btnDesconectar) btnDesconectar.style.display = st.connected ? "" : "none";
+}
+function niaDriveCargarGis() {
+  if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+  if (niaDriveGisPromise) return niaDriveGisPromise;
+  niaDriveGisPromise = new Promise(function (resolve, reject) {
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client";
+    s.async = true;
+    s.onload = function () { resolve(); };
+    s.onerror = function () { niaDriveGisPromise = null; reject(new Error("Failed to fetch Google Identity Services")); };
+    document.head.appendChild(s);
+  });
+  return niaDriveGisPromise;
+}
+// Pide un token. interactivo=true solo desde un clic (la primera vez o
+// al reconectar): Google puede abrir su ventana de autorización. En
+// automático se pide sin ventana; si Google no lo da, el estado avisa
+// y se reintenta en el siguiente minuto, sin molestar.
+async function niaDrivePedirToken(interactivo) {
+  if (niaDriveToken && Date.now() < niaDriveTokenExp) return niaDriveToken;
+  const st = niaDriveEstado();
+  if (!st.clientId) throw new Error("Falta el Client ID de Google");
+  await niaDriveCargarGis();
+  return new Promise(function (resolve, reject) {
+    let hecho = false;
+    const ok = function (v) { if (!hecho) { hecho = true; resolve(v); } };
+    const mal = function (e) { if (!hecho) { hecho = true; reject(e); } };
+    niaDriveTokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: st.clientId,
+      scope: DRIVE_SCOPE,
+      callback: function (resp) {
+        if (resp && resp.access_token) {
+          niaDriveToken = resp.access_token;
+          niaDriveTokenExp = Date.now() + Math.max(60, (Number(resp.expires_in) || 3600) - 120) * 1000;
+          ok(niaDriveToken);
+        } else {
+          mal({ status: 401, message: (resp && resp.error) || "sin token" });
+        }
+      },
+      error_callback: function (err) { mal({ message: (err && (err.type || err.message)) || "popup_closed" }); },
+    });
+    try {
+      niaDriveTokenClient.requestAccessToken({ prompt: interactivo && !st.connected ? "consent" : "" });
+    } catch (e) { mal(e); }
+    setTimeout(function () { mal({ message: "popup timeout" }); }, 120000);
+  });
+}
+async function niaDriveFetch(url, opts) {
+  const resp = await fetch(url, opts);
+  if (!resp.ok) {
+    let detalle = "";
+    try { detalle = (await resp.text()).slice(0, 300); } catch (e) {}
+    if (resp.status === 401) { niaDriveToken = null; niaDriveTokenExp = 0; }
+    throw { status: resp.status, message: detalle || resp.statusText };
+  }
+  return resp;
+}
+function niaDriveAuthHeaders(extra) {
+  return Object.assign({ Authorization: "Bearer " + niaDriveToken }, extra || {});
+}
+// Carpeta propia de la app en Drive: se busca por su marca y, si no
+// existe, se crea. Con drive.file la app solo ve lo que ella crea.
+async function niaDriveCarpeta() {
+  const st = niaDriveEstado();
+  if (st.folderId) return st.folderId;
+  const q = "mimeType='application/vnd.google-apps.folder' and trashed=false and appProperties has {key='" +
+    DRIVE_APP_PROP_KEY + "' and value='" + DRIVE_APP_PROP_VALUE + "'}";
+  const url = "https://www.googleapis.com/drive/v3/files?" + new URLSearchParams({
+    q: q, fields: "files(id,name)", pageSize: "10",
+  }).toString();
+  const lista = await (await niaDriveFetch(url, { headers: niaDriveAuthHeaders() })).json();
+  let id = lista.files && lista.files[0] && lista.files[0].id;
+  if (!id) {
+    const creada = await (await niaDriveFetch("https://www.googleapis.com/drive/v3/files", {
+      method: "POST",
+      headers: niaDriveAuthHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        name: DRIVE_FOLDER_NAME,
+        mimeType: "application/vnd.google-apps.folder",
+        description: "Copias automáticas de Iris Alcázar (cada minuto si algo cambió).",
+        appProperties: { [DRIVE_APP_PROP_KEY]: DRIVE_APP_PROP_VALUE },
+      }),
+    })).json();
+    id = creada.id;
+  }
+  niaDriveGuardarEstado({ folderId: id });
+  return id;
+}
+// Foto de todo lo que guarda «Guardar», sin tocar el estado vivo: los
+// libros se clonan y el capítulo en streaming se vuelca solo en el clon
+// (con la misma guardia anti-machaque de V505).
+function niaDrivePayload() {
+  const libros = JSON.parse(JSON.stringify((DB_BOOKS && DB_BOOKS.libros) || []));
+  const s = window.NIA_STREAM_ACTUAL;
+  if (s && s.bookId && Number.isInteger(s.chapterIdx)) {
+    const libro = libros.find(function (b) { return b && b.id === s.bookId; });
+    if (libro) {
+      if (!Array.isArray(libro.capitulos)) libro.capitulos = [];
+      while (libro.capitulos.length <= s.chapterIdx) libro.capitulos.push({ titulo: "", texto: "", resumen: "", resumenLen: -1 });
+      const cap = libro.capitulos[s.chapterIdx];
+      if (cap && debeVolcarStreaming(cap.texto, s.texto)) {
+        cap.texto = s.texto;
+        if (!cap.titulo && s.titulo) cap.titulo = s.titulo;
+        cap.resumenLen = -1;
+      }
+    }
+  }
+  const jobs = [];
+  if (typeof JOB_RUNNING !== "undefined" && JOB_RUNNING) jobs.push(JOB_RUNNING);
+  if (typeof JOB_QUEUE !== "undefined" && Array.isArray(JOB_QUEUE)) JOB_QUEUE.forEach(function (j) { jobs.push(j); });
+  return construirPayloadDrive({
+    libros: libros,
+    activo: DB_BOOKS ? DB_BOOKS.activo : null,
+    colaJobs: jobs,
+    colaStartAt: typeof QUEUE_START_AT !== "undefined" ? QUEUE_START_AT : 0,
+    config: typeof AI_CFG !== "undefined" ? AI_CFG : {},
+    ideas: { lista: typeof IDEAS_GENERADAS !== "undefined" ? IDEAS_GENERADAS : [], snap: typeof BASE_IDEAS_SNAP !== "undefined" ? BASE_IDEAS_SNAP : null },
+    perfil: window.NIA_PERFIL || "",
+  });
+}
+async function niaDriveSubir(nombre, contenido, hash) {
+  const folderId = await niaDriveCarpeta();
+  const meta = {
+    name: nombre,
+    parents: [folderId],
+    mimeType: "application/json",
+    description: "Copia automática de Iris Alcázar (" + DRIVE_VERSION + "). Se puede importar desde Manual → Copias de seguridad.",
+    appProperties: { [DRIVE_APP_PROP_KEY]: DRIVE_APP_PROP_VALUE, version: DRIVE_VERSION, hash: String(hash || "").slice(0, 100) },
+  };
+  // Subida reanudable: vale también si la copia pesa varios MB (carátulas).
+  const inicio = await niaDriveFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable", {
+    method: "POST",
+    headers: niaDriveAuthHeaders({ "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "application/json" }),
+    body: JSON.stringify(meta),
+  });
+  const sesion = inicio.headers.get("Location");
+  if (!sesion) throw { status: 500, message: "Drive no dio sesión de subida" };
+  const resp = await niaDriveFetch(sesion, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: contenido,
+  });
+  return resp.json();
+}
+// Rotación: lista las copias de la carpeta y borra solo las que sobran
+// según planRotacionDrive (que ya ignora todo lo que no creó la app).
+async function niaDriveRotar(protegerId) {
+  const st = niaDriveEstado();
+  if (!st.folderId) return 0;
+  const q = "'" + st.folderId + "' in parents and trashed=false and appProperties has {key='" +
+    DRIVE_APP_PROP_KEY + "' and value='" + DRIVE_APP_PROP_VALUE + "'}";
+  const url = "https://www.googleapis.com/drive/v3/files?" + new URLSearchParams({
+    q: q, fields: "files(id,name,createdTime,modifiedTime,appProperties)", pageSize: "1000", orderBy: "createdTime desc",
+  }).toString();
+  const lista = await (await niaDriveFetch(url, { headers: niaDriveAuthHeaders() })).json();
+  const plan = planRotacionDrive(lista.files || [], { ahora: Date.now(), protegerId: protegerId });
+  let borradas = 0;
+  for (const f of plan.drop) {
+    try {
+      await niaDriveFetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(f.id), {
+        method: "DELETE", headers: niaDriveAuthHeaders(),
+      });
+      borradas++;
+    } catch (e) { /* si una no se puede borrar, se reintenta en la próxima copia */ }
+  }
+  return borradas;
+}
+// Una comprobación de copia. Nunca lanza ni bloquea la interfaz: todo
+// es async y cualquier fallo queda en el estado, para reintentar en el
+// siguiente minuto. No pausa la cola ni la redacción.
+async function niaDriveCopiar(opts) {
+  opts = opts || {};
+  const st = niaDriveEstado();
+  if (!st.connected || !st.clientId) { niaDrivePintar(); return { ok: false, motivo: "sin-conectar" }; }
+  if (niaDriveEnCurso) return { ok: false, motivo: "en-curso" };
+  niaDriveEnCurso = true;
+  niaDrivePintar();
+  try {
+    const payload = niaDrivePayload();
+    const payloadTxt = JSON.stringify(payload);
+    const hash = await hashTextoDrive(payloadTxt);
+    if (!debeSubirDrive(hash, st.lastHash, !!opts.forzar)) {
+      niaDriveUltimoError = "";
+      niaDrivePintar("Sin cambios desde la última copia.");
+      return { ok: true, sinCambios: true };
+    }
+    await niaDrivePedirToken(!!opts.interactivo);
+    const snap = makeSnapshot(opts.forzar ? "Copia en Drive (manual)" : "Copia automática en Drive", payload, {
+      libro: CUR_BOOK && CUR_BOOK.titulo, libroId: CUR_BOOK && CUR_BOOK.id,
+    });
+    snap.crc32 = crc32Text(payloadTxt);
+    const nombre = driveFileName(new Date());
+    const subido = await niaDriveSubir(nombre, JSON.stringify(snap), hash);
+    niaDriveGuardarEstado({ lastHash: hash, lastOkAt: Date.now(), lastFile: (subido && subido.name) || nombre });
+    niaDriveUltimoError = "";
+    try { await niaDriveRotar(subido && subido.id); } catch (e) { /* la copia ya está subida; la rotación se reintenta luego */ }
+    niaDrivePintar();
+    if (opts.interactivo) mostrarEnBarra("✓ Copia guardada en Drive a las " + niaDriveHora(Date.now()) + " (" + nombre + ").");
+    return { ok: true, subido: subido };
+  } catch (e) {
+    // Carpeta borrada a mano en Drive: se olvida y se recrea al reintentar.
+    if (e && e.status === 404) niaDriveGuardarEstado({ folderId: null });
+    niaDriveUltimoError = mensajeErrorDrive(e);
+    niaDrivePintar();
+    if (opts.interactivo) mostrarEnBarra("⚠ " + niaDriveUltimoError);
+    return { ok: false, error: e };
+  } finally {
+    niaDriveEnCurso = false;
+    niaDrivePintar();
+  }
+}
+async function niaDriveConectar() {
+  const inp = document.getElementById("inpDriveClientId");
+  const clientId = String((inp && inp.value) || "").trim();
+  if (!clientIdValido(clientId)) {
+    niaDriveUltimoError = "Ese Client ID no parece válido: debe terminar en .apps.googleusercontent.com. Créalo en Google Cloud Console (abajo tienes los pasos) y pégalo aquí.";
+    niaDrivePintar();
+    mostrarEnBarra("⚠ " + niaDriveUltimoError);
+    return;
+  }
+  niaDriveGuardarEstado({ clientId: clientId });
+  niaDriveToken = null; niaDriveTokenExp = 0;
+  try {
+    await niaDrivePedirToken(true);
+    niaDriveGuardarEstado({ connected: true });
+    niaDriveUltimoError = "";
+    niaDrivePintar();
+    mostrarEnBarra("✓ Conectado con Google. Haciendo la primera copia en Drive…");
+    await niaDriveCopiar({ forzar: true, interactivo: true });
+  } catch (e) {
+    niaDriveUltimoError = mensajeErrorDrive(e);
+    niaDrivePintar();
+    mostrarEnBarra("⚠ " + niaDriveUltimoError);
+  }
+}
+function niaDriveDesconectar() {
+  const token = niaDriveToken;
+  niaDriveToken = null; niaDriveTokenExp = 0;
+  niaDriveGuardarEstado({ connected: false, folderId: null, lastHash: null });
+  niaDriveUltimoError = "";
+  niaDrivePintar();
+  mostrarEnBarra("Copia en Drive desconectada. Las copias que ya están en tu Drive se quedan ahí.");
+  try {
+    if (token && window.google && google.accounts && google.accounts.oauth2) google.accounts.oauth2.revoke(token, function () {});
+  } catch (e) {}
+}
+if (typeof document !== "undefined") {
+  const bConectar = document.getElementById("btnDriveConectar");
+  if (bConectar) bConectar.onclick = function () { niaDriveConectar(); };
+  const bAhoraDrive = document.getElementById("btnDriveGuardarAhora");
+  if (bAhoraDrive) bAhoraDrive.onclick = function () { niaDriveCopiar({ forzar: true, interactivo: true }); };
+  const bDesconectar = document.getElementById("btnDriveDesconectar");
+  if (bDesconectar) bDesconectar.onclick = function () { niaDriveDesconectar(); };
+  const bSideDrive = document.getElementById("btnSideDrive");
+  if (bSideDrive) bSideDrive.onclick = function () {
+    try { switchPage("manual"); } catch (e) {}
+    const card = document.getElementById("niaDriveCard");
+    if (card) setTimeout(function () { card.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
+  };
+  niaDrivePintar();
+  // Cada minuto: si no está conectado no hace nada; si lo está, copia
+  // solo cuando algo cambió. La primera comprobación espera unos
+  // segundos a que la app termine de cargar los libros.
+  setInterval(function () { niaDriveCopiar({}); }, DRIVE_INTERVAL_MS);
+  setTimeout(function () { if (niaDriveEstado().connected) niaDriveCopiar({}); }, 5000);
 }
