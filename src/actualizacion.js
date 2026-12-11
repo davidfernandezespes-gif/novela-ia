@@ -1,10 +1,10 @@
-// src/actualizacion.js — V513
+// src/actualizacion.js — V515
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-export const ACTUALIZACION_VERSION = "V513";
+export const ACTUALIZACION_VERSION = "V515";
 
 export function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -46,7 +46,12 @@ function trabajoSeguro(t) {
   const bookId = t.bookId == null ? null : String(t.bookId).slice(0, 120);
   const btnId = t.btnId == null ? null : String(t.btnId).slice(0, 120);
   if (!label && !btnId) return null;
-  return { label, bookId, btnId };
+  return {
+    label, bookId, btnId,
+    hold: t.hold === true,
+    autoHold: t.autoHold === true,
+    nextRetryAt: Number(t.nextRetryAt) || 0,
+  };
 }
 
 export function crearMarcaActualizacion(datos) {

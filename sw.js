@@ -1,8 +1,8 @@
-// Iris Alcázar V513 — service worker.
+// Iris Alcázar V515 — service worker.
 // Red primero para recibir cada versión desplegada; la caché solo es
 // respaldo sin conexión. Al activarse borra las cachés de versiones
 // anteriores para que la PWA instalada no se quede con la vieja.
-const CACHE = "novela-ia-v513";
+const CACHE = "novela-ia-v514";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icon-v252-192.png", "./icon-v252-512.png"];
 
 self.addEventListener("install", e => {

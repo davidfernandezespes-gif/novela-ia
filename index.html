@@ -781,7 +781,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V513</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V515</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1424,7 +1424,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <div class="card" id="niaBackupCard" style="margin-bottom:12px;padding:14px 18px">
   <strong style="font-size:0.96rem">💾 Copias de seguridad: disco + Drive, cada minuto</strong>
   <div style="font-size:0.82rem;color:var(--muted)">Cada minuto, si algo cambió, se guarda <b>todo</b> (todos los libros empezados, terminados y a medias, la cola y la configuración) en <b>la carpeta del disco</b> y en <b>Google Drive</b> a la vez. Ninguno de los dos depende del almacenamiento del navegador, que queda solo como caché. Además, copia versionada antes de borrar, rehacer, vaciar o regenerar (historial de 10 en IndexedDB, cada copia con fecha, versión y crc32).</div>
-  <div style="font-size:0.82rem;margin-top:6px;color:var(--muted)">🔄 <b>Actualización automática:</b> la app comprueba sola si hay una versión nueva al arrancar y cada 5 minutos. Si la hay, espera a que termine el trabajo en curso, guarda todo en disco/Drive y se actualiza sola; al volver te dice «Actualizada a V…» y reanuda la cola. Si no puede guardar, no recarga y te enseña un botón «Guardar y actualizar».</div>
+  <div style="font-size:0.82rem;margin-top:6px;color:var(--muted)">🔄 <b>Actualización automática:</b> la app comprueba sola si hay una versión nueva al arrancar y cada 5 minutos. Si la hay, guarda todo en disco/Drive —libros, capítulo en curso y cola pendiente y en ejecución— y se actualiza sola; al volver te dice «Actualizada a V…, todo guardado y reanudado» y sigue donde estaba. Si algo no se puede reanudar con seguridad, espera. Si no puede guardar, no recarga y te enseña un botón «Guardar y actualizar».</div>
   <div id="niaDiscoStatus" style="font-size:0.85rem;margin-top:6px;font-weight:600">💾 Disco: comprobando carpeta…</div>
   <div id="niaUsoNavegador" style="font-size:0.82rem;margin-top:6px;color:var(--muted)"></div>
   <div class="row" style="gap:8px;margin-top:8px">
@@ -2124,9 +2124,19 @@ function resumeSavedQueue() {
       try { saveSchedule(); renderSchedule(); } catch (e) {}
     }
     try { localStorage.removeItem(ACTUALIZACION_MARCA_KEY); } catch (e) {}
-    automaticos.forEach(j => enqueueJob(j.label, () => JOB_HANDLERS[j.btnId](j.bookId), j.btnId, j.bookId));
+    automaticos.forEach(j => {
+      const enPausa = !!(j.hold || j.autoHold);
+      if (enPausa) { QUEUE_PAUSED = true; LOOP_PAUSED = true; }
+      enqueueJob(j.label, () => JOB_HANDLERS[j.btnId](j.bookId), j.btnId, j.bookId);
+      if (enPausa) {
+        const encolado = JOB_QUEUE.find(x => x.btnId === j.btnId && x.bookId === j.bookId && x.label === j.label);
+        if (encolado) { encolado.hold = !!j.hold; encolado.autoHold = !!j.autoHold; encolado.nextRetryAt = j.nextRetryAt || 0; }
+        if (!marca.colaPausada) { QUEUE_PAUSED = false; LOOP_PAUSED = false; }
+        saveQueue(); renderBusyBar(); processJobs();
+      }
+    });
     if (automaticos.length) {
-      mostrarEnBarra("✓ Actualizada a " + versionAbierta.trim() + ". Todo guardado y " + automaticos.length + " trabajo(s) de la cola reanudado(s) solo(s).");
+      mostrarEnBarra("✓ Actualizada a " + versionAbierta.trim() + ", todo guardado y reanudado (" + automaticos.length + " trabajo(s) de la cola).");
     }
   }
   const restantes = jobs.filter(j => !automaticos.includes(j));
@@ -3718,7 +3728,7 @@ function renderBiblePage() {
     inpName.oninput = () => { pjs[idx].nombre = inpName.value; saveStore(); };
     taDesc.oninput = () => { pjs[idx].descripcion = taDesc.value; saveStore(); };
     btnDel.onclick = () => { pjs.splice(idx, 1); saveStore(); renderBiblePage(); };
-    btnAdj.onclick = async () => { const instr = inpAdjust.value.trim(); if (!instr) return; const raw = await runPrompt("Modifica este personaje según " + JSON.stringify(instr) + ". Devuelve SOLO JSON {\"nombre\":\"...\",\"descripcion\":\"...\"}:\n" + JSON.stringify(pjs[idx]), "default").catch(() => ""); if (raw) { try { const s = raw.indexOf("{"), e = raw.lastIndexOf("}"); const obj = JSON.parse(raw.slice(s, e + 1)); pjs[idx] = { nombre: obj.nombre || pjs[idx].nombre, descripcion: obj.descripcion || pjs[idx].descripcion }; inpAdjust.value = ""; saveStore(); renderBiblePage(); } catch (err) {} } };
+    btnAdj.onclick = async () => { const instr = inpAdjust.value.trim(); if (!instr) return; const raw = await runPrompt("Modifica este personaje según " + JSON.stringify(instr) + ". Devuelve SOLO JSON {\"nombre\":\"...\",\"descripcion\":\"...\"}:\n" + JSON.stringify(pjs[idx]), "default").catch(() => ""); if (raw) { try { const obj = extraerJsonIA(raw); if (!obj) throw new Error("sin JSON"); pjs[idx] = { nombre: obj.nombre || pjs[idx].nombre, descripcion: obj.descripcion || pjs[idx].descripcion }; inpAdjust.value = ""; saveStore(); renderBiblePage(); } catch (err) {} } };
     box.appendChild(d);
   });
 }
@@ -4847,7 +4857,7 @@ async function prepararLote() {
     let raw = "";
     try { raw = await runPrompt(prompt, "default", SIS, { maxTokens: 800 }); } catch (e) { raw = ""; }
     let obj = null;
-    try { const a = raw.indexOf("{"), b = raw.lastIndexOf("}"); obj = JSON.parse(raw.slice(a, b + 1)); } catch (e) { obj = null; }
+    obj = extraerJsonIA(raw);
     if (!obj || !obj.premisa) { fallos++; continue; }
     const titulo = String(obj.titulo || "Libro " + (i + 1)).trim();
     if (sp.parte === 1) { sagaTitulo[sp.grupo] = titulo; premisaSaga[sp.grupo] = obj.premisa; }
@@ -5225,8 +5235,8 @@ async function extractBibleNow(resetFirst, attempt = 1) {
   }
   if (!raw) { st.textContent = "No hubo respuesta del modelo" + (motivo ? " (" + motivo.slice(0, 220) + ")" : "") + ". Revisa LM Studio."; return; }
   let obj = null;
-  try { const s0 = raw.indexOf("{"), e0 = raw.lastIndexOf("}"); obj = JSON.parse(raw.slice(s0, e0 + 1)); }
-  catch (err) { st.textContent = "No se pudo interpretar la respuesta JSON."; return; }
+  obj = extraerJsonIA(raw);
+  if (!obj) { st.textContent = "No se pudo interpretar la respuesta JSON."; return; }
   const probs = orientationProblems(CUR_BOOK.bible, obj);
   if (probs.length && attempt < 2) { EXTRACT_FIX = probs.join("; "); return extractBibleNow(false, attempt + 1); }
   if (probs.length) {
@@ -5285,7 +5295,7 @@ $("#btnRetoneBookFull").onclick = async () => {
   renderBiblePage();
 };
 $("#btnAddBibleChar").onclick = () => { const n = $("#bibleNewCharName").value.trim(); const desc = $("#bibleNewCharDesc").value.trim(); if (!n) return; CUR_BOOK.bible.personajes.push({ nombre: n, descripcion: desc }); $("#bibleNewCharName").value = ""; $("#bibleNewCharDesc").value = ""; saveStore(); renderBiblePage(); };
-$("#btnModifyAllCharsAI").onclick = async () => { const instr = $("#bibleGlobalCharInstr").value.trim(); const pjs = CUR_BOOK.bible.personajes || []; if (!instr || !pjs.length) return; const raw = await runPrompt("Modifica todos estos personajes según " + JSON.stringify(instr) + ". Devuelve SOLO JSON array [{\"nombre\":\"...\",\"descripcion\":\"...\"}]:\n" + JSON.stringify(pjs), "default").catch(() => ""); if (raw) { try { const s = raw.indexOf("["), e = raw.lastIndexOf("]"); const arr = JSON.parse(raw.slice(s, e + 1)); if (Array.isArray(arr) && arr.length) { CUR_BOOK.bible.personajes = arr; $("#bibleGlobalCharInstr").value = ""; saveStore(); renderBiblePage(); } } catch (err) {} } };
+$("#btnModifyAllCharsAI").onclick = async () => { const instr = $("#bibleGlobalCharInstr").value.trim(); const pjs = CUR_BOOK.bible.personajes || []; if (!instr || !pjs.length) return; const raw = await runPrompt("Modifica todos estos personajes según " + JSON.stringify(instr) + ". Devuelve SOLO JSON array [{\"nombre\":\"...\",\"descripcion\":\"...\"}]:\n" + JSON.stringify(pjs), "default").catch(() => ""); if (raw) { try { const arr = extraerJsonIA(raw); if (Array.isArray(arr) && arr.length) { CUR_BOOK.bible.personajes = arr; $("#bibleGlobalCharInstr").value = ""; saveStore(); renderBiblePage(); } } catch (err) {} } };
 
 $("#btnGenChaptersOutline").onclick = async () => {
   sincronizarCapitulos(CUR_BOOK);
@@ -5312,12 +5322,8 @@ $("#btnGenChaptersOutline").onclick = async () => {
     const raw = await runPrompt(promptBatch, "default").catch(() => "");
     if (raw) {
       try {
-        const clean = raw.replace(/```json\s*/gi, "").replace(/```/g, "").trim();
-        const a = clean.indexOf("["), b = clean.lastIndexOf("]");
-        if (a >= 0 && b > a) {
-          const parsed = JSON.parse(clean.slice(a, b + 1));
-          if (Array.isArray(parsed)) batchArr = parsed;
-        }
+        const parsed = extraerJsonIA(raw);
+        if (Array.isArray(parsed)) batchArr = parsed;
       } catch (eParse) {}
     }
 
@@ -5595,10 +5601,8 @@ async function raeCapitulo(book, idx) {
   try { raw = await runPrompt(promptRae, "strict", null, { maxTokens: 2500 }); } catch (e) { return; }
   if (!raw) return;
   try {
-    const clean = raw.replace(/```json\s*/gi, "").replace(/```/g, "").trim();
-    const s0 = clean.indexOf("{"), e0 = clean.lastIndexOf("}");
-    if (s0 < 0 || e0 <= s0) return;
-    const obj = JSON.parse(clean.slice(s0, e0 + 1));
+    const obj = extraerJsonIA(raw);
+    if (!obj) return;
     const chgs = Array.isArray(obj.cambios) ? obj.cambios : [];
     let n = 0;
     chgs.forEach(ch => {
@@ -5618,8 +5622,7 @@ async function controlarYCorregirCapitulo(book, idx) {
   const contexto = "CANON:\n" + truncarContexto(book.canon || "", cfgVelocidadActual().canonChars) + "\nLO YA OCURRIDO (diario):\n" + (previo || "(primer capítulo)") + (sc ? "\nESCENA PREVISTA: " + (sc.titulo || "") + " - " + (sc.que || "") : "");
   const comprobar = async texto => {
     const raw = await runPrompt("Comprueba SOLO la continuidad del capítulo " + (idx + 1) + " frente a lo ya ocurrido y al canon. No juzgues el estilo.\n" + contexto + "\nCAPÍTULO:\n\"\"\"" + texto.slice(0, 9000) + "\"\"\"\nDevuelve SOLO JSON: {\"ok\":true} si no hay contradicciones, o {\"ok\":false,\"problema\":\"...\"} con la contradicción concreta (nombres, géneros, orientación, hechos, lugares).", "default", SIS, { maxTokens: 600 });
-    const s0 = raw.indexOf("{"), e0 = raw.lastIndexOf("}");
-    try { const o = JSON.parse(raw.slice(s0, e0 + 1)); return o.ok ? { ok: true } : { ok: false, problema: String(o.problema || "contradicción sin detallar") }; }
+    try { const o = extraerJsonIA(raw); if (!o) throw new Error("sin JSON"); return o.ok ? { ok: true } : { ok: false, problema: String(o.problema || "contradicción sin detallar") }; }
     catch (e) { return { ok: true, sinDatos: true }; }   // respuesta ilegible: no bloquea
   };
   setMsDraftStatus("Control de continuidad del capítulo " + (idx + 1) + "...", false);
@@ -5812,7 +5815,7 @@ $("#btnMs3Options").onclick = async () => {
   const raw = await runPrompt(`Dame 3 continuaciones distintas en JSON ["op1","op2","op3"]${hint ? " sobre " + hint : ""}:
 """${tail}"""`, "quick").catch(() => "");
   const box = $("#msContinueOptions"); box.innerHTML = "";
-  if (raw) { try { const s = raw.indexOf("["), e = raw.lastIndexOf("]"); const arr = JSON.parse(raw.slice(s, e + 1)); arr.forEach((op, k) => { const d = document.createElement("div"); d.className = "info-box"; d.innerHTML = `<strong>Opción ${k + 1}</strong><div style="margin-top:4px">${esc(op)}</div><button type="button" class="btn primary sm" style="margin-top:6px">Usar</button>`; d.querySelector("button").onclick = () => { MS_UNDO_STACK.push({ idx, cap: JSON.parse(JSON.stringify(cap)) }); cap.texto = (cap.texto ? cap.texto.trim() + "\n\n" : "") + op; saveStore(); box.innerHTML = ""; renderMsPage(); }; box.appendChild(d); }); } catch (err) {} }
+  if (raw) { try { const arr = extraerJsonIA(raw); if (!Array.isArray(arr)) throw new Error("sin JSON"); arr.forEach((op, k) => { const d = document.createElement("div"); d.className = "info-box"; d.innerHTML = `<strong>Opción ${k + 1}</strong><div style="margin-top:4px">${esc(op)}</div><button type="button" class="btn primary sm" style="margin-top:6px">Usar</button>`; d.querySelector("button").onclick = () => { MS_UNDO_STACK.push({ idx, cap: JSON.parse(JSON.stringify(cap)) }); cap.texto = (cap.texto ? cap.texto.trim() + "\n\n" : "") + op; saveStore(); box.innerHTML = ""; renderMsPage(); }; box.appendChild(d); }); } catch (err) {} }
 };
 async function ensureChapterCacheFicha(idx) {
   const cap = CUR_BOOK.capitulos[idx];
@@ -5868,18 +5871,10 @@ function saveEditorialMemory(obj) {
 }
 
 function parseLooseJsonObject(raw) {
-  const clean = String(raw || "").replace(/```json\s*/gi, "").replace(/```/g, "").trim();
-  const s = clean.indexOf("{");
-  const e = clean.lastIndexOf("}");
-  if (s >= 0 && e > s) {
-    const trozo = clean.slice(s, e + 1);
-    try { return JSON.parse(trozo); }
-    catch (err) {
-      // Reparación habitual de modelos locales: comas sobrantes antes de } o ]
-      return JSON.parse(trozo.replace(/,\s*([}\]])/g, "$1"));
-    }
-  }
-  return null;
+  // V515: extracción/reparación robusta (src/jsonia.js): ```, prosa
+  // alrededor, comas sobrantes, comillas tipográficas, saltos sin
+  // escapar y salida truncada. Null solo si no hay forma.
+  return extraerJsonIA(raw);
 }
 
 $("#btnAuditWholeBook").onclick = async () => {
@@ -5901,9 +5896,10 @@ $("#btnAuditWholeBook").onclick = async () => {
       onProgreso: (hecho, total, detalle) => setMsAuditStatus("Auditoría entre capítulos · " + detalle + " · " + hecho + "/" + total, false),
     });
     setMsAuditStatus(
-      r.pendingCount > 0
+      (r.pendingCount > 0
         ? "Auditoría completada: " + r.pendingCount + " fallo(s) verificado(s)" + (r.dudosos ? " y " + r.dudosos + " dudoso(s) sin aplicar" : "") + ". Pulsa el botón de abajo para arreglarlos."
-        : "✓ Auditoría limpia: 0 fallos nuevos de continuidad entre capítulos" + (r.dudosos ? " (" + r.dudosos + " dudoso(s) sin aplicar)" : "") + ".",
+        : "✓ Auditoría limpia: 0 fallos nuevos de continuidad entre capítulos" + (r.dudosos ? " (" + r.dudosos + " dudoso(s) sin aplicar)" : "") + ".") +
+      ((r.saltados && r.saltados.length) ? " Ojo: " + r.saltados.length + " bloque(s) saltado(s) porque la IA no devolvió el formato esperado ni troceando; el resto se auditó igual." : ""),
       false
     );
   } catch (err) {
@@ -5964,10 +5960,8 @@ async function runRaeCorrection(onlyCur) {
     if (raw) {
       let appliedHere = 0;
       try {
-        const clean = raw.replace(/```json\s*/gi, "").replace(/```/g, "").trim();
-        const s = clean.indexOf("{"), e = clean.lastIndexOf("}");
-        if (s >= 0 && e > s) {
-          const obj = JSON.parse(clean.slice(s, e + 1));
+        const obj = extraerJsonIA(raw);
+        if (obj) {
           const chgs = Array.isArray(obj.cambios) ? obj.cambios : [];
           if (chgs.length) {
             MS_UNDO_STACK.push({ idx, cap: JSON.parse(JSON.stringify(cap)) });
@@ -6086,7 +6080,7 @@ async function lector0Rapido() {
       let raw = "";
       try { raw = await runPrompt(prompt, "quick", SIS_L0, { maxTokens: 1500 }); } catch (e) { raw = ""; }
       let obj = null;
-      try { const a = raw.indexOf("{"), b = raw.lastIndexOf("}"); obj = JSON.parse(raw.slice(a, b + 1)); } catch (e) { obj = null; }
+      obj = extraerJsonIA(raw);
       const fallos = obj && Array.isArray(obj.fallos) ? obj.fallos.filter(f => f && typeof f.antes === "string" && f.antes.trim() && typeof f.despues === "string" && f.antes !== f.despues) : [];
       if (!fallos.length) break;
       MS_UNDO_STACK.push({ idx, cap: JSON.parse(JSON.stringify(cap)) });
@@ -6618,13 +6612,13 @@ function nombresProtegidosOk(antes, despues, nombres) {
   });
 }
 
-// src/backup.js — V513
+// src/backup.js — V515
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-const BACKUP_VERSION = "V513";
+const BACKUP_VERSION = "V515";
 const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 function snapshotId(fechaIso) {
@@ -6733,7 +6727,7 @@ function crearArmadorRestaurar(opts = {}) {
   };
 }
 
-// src/drive.js — V513
+// src/drive.js — V515
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -6743,7 +6737,7 @@ const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 const DRIVE_APP_PROP_KEY = "irisAlcazar";
 const DRIVE_APP_PROP_VALUE = "copia-drive";
-const DRIVE_VERSION = "V513";
+const DRIVE_VERSION = "V515";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json
@@ -6894,7 +6888,7 @@ function clientIdValido(id) {
   return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(id || "").trim());
 }
 
-// src/storage.js — V513
+// src/storage.js — V515
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -7457,7 +7451,310 @@ function registrarAvisosIgnorados(ignorados, avisos) {
   return ig;
 }
 
-// src/revision.js — V513
+// src/jsonia.js — V515
+// JSON de la IA sin atascos. Fallo real de David (2026-12-11 19:43):
+// en la revisión automática, etapa 2/4 RAE cap. 4, el modelo local
+// respondió pero no como JSON válido; el ciclo entero se paró y la
+// app reintentaba la MISMA petición cada 5 minutos, pudiendo fallar
+// para siempre. Aquí: extracción/reparación robusta de lo que
+// devuelva el modelo, escalada al momento (reparar → reintento con
+// instrucción correctiva → trozos más pequeños, con tope de
+// intentos) y salto de lo que se resista para seguir con el resto.
+const JSONIA_VERSION = "V515";
+
+// Se añade al prompt cuando la respuesta anterior no era JSON válido.
+// Nunca se reintenta la petición idéntica.
+const CORRECCION_JSON =
+  "\n\nIMPORTANTE: tu respuesta anterior no era JSON válido. " +
+  "Responde SOLO con el JSON, sin texto antes ni después, sin ``` " +
+  "y sin comillas tipográficas. Si no hay nada que corregir, " +
+  "devuelve el JSON con la lista vacía.";
+
+// ¿Este error guardado es de la clase «la IA respondió pero no en
+// JSON válido»? Sirve para no reanudar en bucle tareas antiguas.
+function esErrorJson(msg) {
+  return /JSON|Expected|Unexpected token|position \d+/i.test(String(msg || ""));
+}
+
+function intentarParse(s) {
+  try { return { ok: true, valor: JSON.parse(s) }; }
+  catch (e) { return { ok: false, valor: null }; }
+}
+
+// Escaneo reparador desde el primer { o [: quita comas sobrantes,
+// convierte comillas tipográficas y simples, escapa saltos de línea
+// dentro de cadenas, quita comentarios, pone comillas a claves sin
+// ellas, inserta comas que faltan entre valores, traduce
+// True/False/None y, si la salida viene truncada, corta en el
+// último valor completo y cierra los corchetes que queden abiertos.
+// Devuelve el texto reparado o null si no hay nada aprovechable.
+function repararDesde(s, inicio) {
+  let out = "";
+  const pila = []; // { tipo: "{"|"[", estado: "clave"|"colon"|"valor"|"coma" }
+  let seguro = null; // { largo, pila: [...] } último punto cerrable
+  const marcarSeguro = () => {
+    const top = pila[pila.length - 1];
+    if (!pila.length || (top && top.estado === "coma")) {
+      seguro = { largo: out.length, pila: pila.map(f => f.tipo) };
+    }
+  };
+  const trasValor = () => {
+    const top = pila[pila.length - 1];
+    if (top) top.estado = "coma";
+    marcarSeguro();
+  };
+  let i = inicio;
+  while (i < s.length) {
+    const ch = s[i];
+    // Espacios fuera de cadenas: se conserva uno solo si hace falta.
+    if (ch === " " || ch === "\t" || ch === "\n" || ch === "\r") { i++; continue; }
+    // Comentarios // y /* */ fuera de cadenas.
+    if (ch === "/" && s[i + 1] === "/") { while (i < s.length && s[i] !== "\n") i++; continue; }
+    if (ch === "/" && s[i + 1] === "*") {
+      const fin = s.indexOf("*/", i + 2);
+      i = fin < 0 ? s.length : fin + 2;
+      continue;
+    }
+    const top = pila[pila.length - 1];
+    if (ch === "{" || ch === "[") {
+      if (top && top.estado === "coma") out += ",";
+      out += ch;
+      pila.push({ tipo: ch, estado: ch === "{" ? "clave" : "valor" });
+      i++; continue;
+    }
+    if (ch === "}" || ch === "]") {
+      const esperado = ch === "}" ? "{" : "[";
+      if (!top) break; // cierre de más: fin del bloque
+      if (top.tipo !== esperado) { i++; continue; } // cierre cruzado: se ignora
+      // {"clave":} o {"clave"} no son cerrables tal cual.
+      if (top.tipo === "{" && (top.estado === "colon" || top.estado === "clave" && out.endsWith('"'))) {
+        // se descarta la clave sin valor cortando al último punto seguro
+        if (!seguro) return null;
+        out = out.slice(0, seguro.largo);
+        pila.length = 0;
+        seguro.pila.forEach(t => pila.push({ tipo: t, estado: "coma" }));
+        continue;
+      }
+      if (out.endsWith(",")) out = out.slice(0, -1); // coma sobrante ante el cierre
+      out += ch;
+      pila.pop();
+      i++;
+      if (!pila.length) return out;
+      trasValor();
+      continue;
+    }
+    if (ch === ",") {
+      if (top && top.estado === "coma") {
+        out += ",";
+        top.estado = top.tipo === "{" ? "clave" : "valor";
+      }
+      i++; continue; // comas sobrantes o repetidas: fuera
+    }
+    if (ch === ":") {
+      if (top && top.tipo === "{" && top.estado === "colon") {
+        out += ":";
+        top.estado = "valor";
+      }
+      i++; continue;
+    }
+    if (ch === '"' || ch === "“" || ch === "'") {
+      // Cadena (con comillas rectas, tipográficas o simples).
+      if (top && top.estado === "coma") out += ",";
+      const cierre = ch === "“" ? "”" : ch;
+      let j = i + 1, cadena = '"', cerrada = false;
+      while (j < s.length) {
+        const c = s[j];
+        if (c === "\\" && j + 1 < s.length) {
+          const n = s[j + 1];
+          if ('"/\\bfnrt'.includes(n)) { cadena += "\\" + n; j += 2; continue; }
+          if (n === "u" && /^[0-9a-fA-F]{4}$/.test(s.slice(j + 2, j + 6))) {
+            cadena += s.slice(j, j + 6); j += 6; continue;
+          }
+          cadena += n === '"' ? '\\"' : n; // escape inválido: queda el carácter
+          j += 2; continue;
+        }
+        if (c === cierre || (ch === "“" && c === '"')) { cerrada = true; j++; break; }
+        if (c === '"') { cadena += '\\"'; j++; continue; }
+        if (c === "\n") { cadena += "\\n"; j++; continue; }
+        if (c === "\r") { j++; continue; }
+        if (c === "\t") { cadena += "\\t"; j++; continue; }
+        if (c < " ") { j++; continue; } // controles crudos fuera
+        cadena += c; j++;
+      }
+      if (!cerrada && j >= s.length) {
+        // Truncado a mitad de cadena: solo vale si era un valor y hay
+        // un punto seguro anterior al que volver… o se cierra la
+        // cadena si el contenido ya es un valor completo en contexto.
+        if (top && top.estado === "valor") {
+          out += cadena + '"';
+          trasValor();
+        }
+        i = s.length;
+        break;
+      }
+      out += cadena + '"';
+      i = j;
+      let k2 = i;
+      while (k2 < s.length && /\s/.test(s[k2])) k2++;
+      if (top && top.tipo === "{" && (top.estado === "clave" ||
+          (top.estado === "coma" && s[k2] === ":"))) top.estado = "colon";
+      else trasValor();
+      continue;
+    }
+    // Números, literales y claves sin comillas.
+    const resto = s.slice(i);
+    const mNum = /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(resto);
+    const mPal = /^[A-Za-z_À-ÿ][\wÀ-ÿ]*/.exec(resto);
+    if (mNum && (!mPal || mNum[0].length >= mPal[0].length)) {
+      if (top && top.estado === "coma") out += ",";
+      out += mNum[0];
+      i += mNum[0].length;
+      trasValor();
+      continue;
+    }
+    if (mPal) {
+      const pal = mPal[0];
+      let k = i + pal.length;
+      while (k < s.length && /\s/.test(s[k])) k++;
+      if (top && top.tipo === "{" && top.estado === "clave" && s[k] === ":") {
+        out += JSON.stringify(pal);
+        top.estado = "colon";
+        i += pal.length;
+        continue;
+      }
+      const lit = { true: "true", false: "false", null: "null",
+        True: "true", False: "false", None: "null",
+        NaN: "null", Infinity: "null", undefined: "null" }[pal];
+      if (lit) {
+        if (top && top.estado === "coma") out += ",";
+        out += lit;
+        i += pal.length;
+        trasValor();
+        continue;
+      }
+      return null; // palabra suelta: no es JSON aprovechable
+    }
+    i++; // carácter extraño fuera de cadena: se salta
+  }
+  // Truncado: cortar en el último valor completo y cerrar la pila.
+  if (!seguro || seguro.largo < 2) return null;
+  let res = out.slice(0, seguro.largo);
+  for (let k = seguro.pila.length - 1; k >= 0; k--) {
+    res += seguro.pila[k] === "{" ? "}" : "]";
+  }
+  return res;
+}
+
+// Extrae el primer objeto/array JSON aprovechable de la respuesta
+// del modelo, venga como venga: con ```, con prosa antes/después,
+// comas sobrantes, comillas tipográficas, saltos sin escapar o
+// truncado. Devuelve el valor parseado o null si no hay forma.
+function extraerJsonIA(raw) {
+  if (raw && typeof raw === "object") return raw;
+  const s = String(raw || "").replace(/^﻿/, "").trim();
+  if (!s) return null;
+  const candidatos = [];
+  const reFence = /```(?:json)?\s*([\s\S]*?)```/gi;
+  let m;
+  while ((m = reFence.exec(s)) !== null) candidatos.push(m[1]);
+  candidatos.push(s);
+  for (const cand of candidatos) {
+    const directo = intentarParse(cand.trim());
+    if (directo.ok && directo.valor && typeof directo.valor === "object") return directo.valor;
+    // Probar desde cada { o [ inicial (la prosa puede traer alguno).
+    let probados = 0;
+    for (let i = 0; i < cand.length && probados < 8; i++) {
+      if (cand[i] !== "{" && cand[i] !== "[") continue;
+      probados++;
+      const reparado = repararDesde(cand, i);
+      if (!reparado) continue;
+      const r = intentarParse(reparado);
+      if (r.ok && r.valor && typeof r.valor === "object") return r.valor;
+    }
+  }
+  return null;
+}
+
+// Escalada con tope: llamada normal → (si no sale JSON) reintento
+// inmediato con la instrucción correctiva → (si sigue sin salir)
+// trozos más pequeños, cada uno ya con la correctiva. Nunca repite
+// la petición idéntica ni espera minutos. Los errores del motor
+// (sin IA, red, contexto) se propagan tal cual: son otra clase.
+// op: { llamar(extra)->raw, partir()->[{llamar,partir}]|null,
+//       combinar(objs)->obj, onAviso(tipo), correccionInicial,
+//       profundidad }
+async function pedirJsonEscalado(op) {
+  const o = op || {};
+  const profundidad = o.profundidad || 0;
+  const avisar = (t) => { if (o.onAviso) o.onAviso(t); };
+  let intentos = 0;
+  const intentar = async (extra) => {
+    intentos++;
+    const raw = await o.llamar(extra || "");
+    if (!raw || !String(raw).trim()) return null;
+    return extraerJsonIA(raw);
+  };
+  let obj = await intentar(o.correccionInicial ? CORRECCION_JSON : "");
+  if (obj) return { obj, via: o.correccionInicial ? "correccion" : "normal", intentos };
+  if (!o.correccionInicial) {
+    avisar("correccion");
+    obj = await intentar(CORRECCION_JSON);
+    if (obj) return { obj, via: "correccion", intentos };
+  }
+  if (o.partir && profundidad < 3) {
+    const partes = o.partir();
+    if (Array.isArray(partes) && partes.length > 1) {
+      avisar("trozos");
+      const objs = [];
+      for (const parte of partes) {
+        const r = await pedirJsonEscalado(Object.assign({}, parte, {
+          combinar: o.combinar, onAviso: o.onAviso,
+          correccionInicial: true, profundidad: profundidad + 1,
+        }));
+        objs.push(r.obj);
+        intentos += r.intentos;
+      }
+      const combinado = o.combinar ? o.combinar(objs) : objs[objs.length - 1];
+      return { obj: combinado, via: "trozos", intentos };
+    }
+  }
+  const err = new Error("La IA respondió, pero no en el formato JSON esperado ni troceando la petición.");
+  err.saltable = true;
+  err.esJson = true;
+  err.intentos = intentos;
+  throw err;
+}
+
+// Procesa ítems en orden sin que uno malo pare el resto: si un ítem
+// falla con error «saltable» (JSON irrecuperable tras la escalada)
+// se salta, se sigue con los demás y al final se reintenta una vez
+// cada saltado. Los errores no saltables (cancelación, motor caído)
+// se propagan en el acto. Devuelve { hechos, saltados }.
+async function ejecutarConSaltos(items, procesar, onSaltado) {
+  const hechos = [];
+  let saltados = [];
+  const pasada = async (lista, esReintento) => {
+    const quedan = [];
+    for (const item of lista) {
+      try {
+        await procesar(item, esReintento);
+        hechos.push(item);
+      } catch (e) {
+        if (!e || !e.saltable) throw e;
+        quedan.push({ item, motivo: String(e.message || e) });
+        if (onSaltado) onSaltado(item, e, esReintento);
+      }
+    }
+    return quedan;
+  };
+  saltados = await pasada(items || [], false);
+  if (saltados.length) {
+    saltados = await pasada(saltados.map(x => x.item), true);
+  }
+  return { hechos, saltados };
+}
+
+// src/revision.js — V515
 // Revisión automática del libro (continuidad + RAE + lector 0), lógica
 // pura sin DOM: caché por hash, deduplicación y verificación de fallos,
 // correcciones por fragmentos verificados, parada temprana e informe.
@@ -7473,7 +7770,7 @@ function registrarAvisosIgnorados(ignorados, avisos) {
 // comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
 // tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
 // no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
-const REVISION_VERSION = "V513";
+const REVISION_VERSION = "V515";
 const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
 
 // Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
@@ -7663,6 +7960,19 @@ function informeRevision(entradas, dudosos, opts) {
       (f.motivoDuda ? " [" + f.motivoDuda + "]" : "")));
     if (dud.length > 12) lineas.push("· …y " + (dud.length - 12) + " más.");
   }
+  // V515: capítulos/bloques saltados porque la IA no devolvió JSON
+  // válido ni con la escalada. No pararon la revisión y quedan
+  // listados con su motivo; no se marcaron como revisados.
+  const salt = Array.isArray(op.saltados) ? op.saltados : [];
+  if (salt.length) {
+    lineas.push(salt.length + " capítulo(s)/bloque(s) SALTADO(s) en esta revisión (la IA no devolvió el formato esperado ni troceando; no se tocaron y el resto siguió):");
+    salt.slice(0, 20).forEach((x) => lineas.push(
+      "· " + (x.fase ? x.fase + " · " : "") +
+      (x.capitulo ? "Cap. " + x.capitulo : (x.bloque ? "Bloque " + x.bloque : "Sin capítulo")) +
+      (x.motivo ? ": " + String(x.motivo).slice(0, 160) : "")));
+    if (salt.length > 20) lineas.push("· …y " + (salt.length - 20) + " más.");
+    lineas.push("Puedes relanzar la revisión cuando quieras: solo se revisará lo que quedó saltado y lo que haya cambiado.");
+  }
   if (op.respaldo) lineas.push("Copia previa guardada («" + op.respaldo + "»): puedes deshacer la revisión restaurándola desde Copias de seguridad.");
   return lineas.join("\n");
 }
@@ -7750,13 +8060,13 @@ function trocearPorParrafos(texto, maxChars) {
   return bloques;
 }
 
-// src/actualizacion.js — V513
+// src/actualizacion.js — V515
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-const ACTUALIZACION_VERSION = "V513";
+const ACTUALIZACION_VERSION = "V515";
 
 function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -7798,7 +8108,12 @@ function trabajoSeguro(t) {
   const bookId = t.bookId == null ? null : String(t.bookId).slice(0, 120);
   const btnId = t.btnId == null ? null : String(t.btnId).slice(0, 120);
   if (!label && !btnId) return null;
-  return { label, bookId, btnId };
+  return {
+    label, bookId, btnId,
+    hold: t.hold === true,
+    autoHold: t.autoHold === true,
+    nextRetryAt: Number(t.nextRetryAt) || 0,
+  };
 }
 
 function crearMarcaActualizacion(datos) {
@@ -7839,7 +8154,7 @@ function trabajosReanudablesTrasActualizacion(marca, trabajosGuardados) {
   return (Array.isArray(trabajosGuardados) ? trabajosGuardados : []).filter(t => permitidos.has(claveTrabajo(t)));
 }
 
-// src/glue.js — V513 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V515 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -8582,7 +8897,7 @@ async function pasadaEstilo() {
       let raw = "";
       try { raw = await runPrompt(prompt, "default", SIS, { maxTokens: 4000 }); } catch (e) { raw = ""; }
       let obj = null;
-      try { const a = raw.indexOf("{"), b = raw.lastIndexOf("}"); obj = JSON.parse(raw.slice(a, b + 1)); } catch (e) { obj = null; }
+      obj = extraerJsonIA(raw);
       const cambios = obj && Array.isArray(obj.cambios) ? obj.cambios.slice(0, 25).filter(c => c && typeof c.antes === "string" && typeof c.despues === "string" && c.antes.trim() && c.antes !== c.despues) : [];
       if (!cambios.length) break;
       MS_UNDO_STACK.push({ idx, cap: JSON.parse(JSON.stringify(cap)) });
@@ -8624,7 +8939,7 @@ $("#btnMsExpandNovela").onclick = async () => {
   if (!baseTxt.trim()) return;
   const raw = await runPrompt(`Expande esta historia a una novela de ${n} capítulos. Devuelve SOLO JSON [{"capitulo":1,"titulo":"...","que":"..."}]:
 """${baseTxt}"""`, "default").catch(() => "");
-  if (raw) { try { const s = raw.indexOf("["), e = raw.lastIndexOf("]"); const arr = JSON.parse(raw.slice(s, e + 1)); if (Array.isArray(arr)) { CUR_BOOK.numCaps = n; CUR_BOOK.escenas = arr; CUR_BOOK.capitulos = Array.from({ length: n }, (_, k) => ({ titulo: arr[k]?.titulo || `Capítulo ${k + 1}`, texto: "", resumen: "", resumenLen: -1 })); saveStore(); renderMsPage(); } } catch (err) {} }
+  if (raw) { try { const arr = extraerJsonIA(raw); if (Array.isArray(arr)) { CUR_BOOK.numCaps = n; CUR_BOOK.escenas = arr; CUR_BOOK.capitulos = Array.from({ length: n }, (_, k) => ({ titulo: arr[k]?.titulo || `Capítulo ${k + 1}`, texto: "", resumen: "", resumenLen: -1 })); saveStore(); renderMsPage(); } } catch (err) {} }
 };
 $("#btnSubTabDocx").onclick = () => $("#btnExportDocx").click();
 $("#btnSubTabEpub").onclick = () => $("#btnExportEpub").click();
@@ -9108,9 +9423,8 @@ $("#btnSuggestTitle").onclick = async () => {
   const raw = await runPrompt("Propón 5 títulos originales en español (2-6 palabras) para este libro. Devuelve SOLO JSON {\"titulos\":[\"...\"]}:\n" + ctx, "quick").catch(() => "");
   const box = $("#titleSuggestionsBox"); box.innerHTML = ""; if (!raw) return;
   try {
-    const clean = raw.replace(/```json\s*/gi, "").replace(/```/g, "").trim();
-    const s = clean.indexOf("{"), e = clean.lastIndexOf("}");
-    const obj = JSON.parse(clean.slice(s, e + 1));
+    const obj = extraerJsonIA(raw);
+    if (!obj) throw new Error("sin JSON");
     (obj.titulos || []).slice(0, 5).forEach(t => {
       const b = document.createElement("button"); b.type = "button"; b.className = "btn sm"; b.textContent = t;
       b.onclick = () => { CUR_BOOK.titulo = t; $("#bookTitleInput").value = t; saveStore(); box.innerHTML = ""; renderAll(); };
@@ -9148,13 +9462,8 @@ function buildIdeasPrompt(batch, ctx) {
 }
 
 function parseJsonArray(raw) {
-  try {
-    const c = String(raw || "").replace(/```json\s*/gi, "").replace(/```/g, "");
-    const a = c.indexOf("["), z = c.lastIndexOf("]");
-    if (a < 0 || z <= a) return [];
-    const arr = JSON.parse(c.slice(a, z + 1));
-    return Array.isArray(arr) ? arr : [];
-  } catch (e) { return []; }
+  const arr = extraerJsonIA(raw);
+  return Array.isArray(arr) ? arr : [];
 }
 
 // Ideas de análisis o de «Dame ideas de este libro»: cada una se puede elegir igual que las de «Dame ideas completas»
@@ -9333,9 +9642,7 @@ function muestraLibroParaAnalisis(texto) {
   return partes.join("\n[...]\n");
 }
 function parseAnalisisLibro(raw) {
-  const s0 = raw.indexOf("{"), e0 = raw.lastIndexOf("}");
-  if (s0 < 0 || e0 < 0) return null;
-  try { return JSON.parse(raw.slice(s0, e0 + 1)); } catch (err) { return null; }
+  return extraerJsonIA(raw);
 }
 const listaTxt = v => Array.isArray(v) ? v.join(", ") : String(v || "—");
 function renderAnalisisLibro() {
@@ -9377,8 +9684,7 @@ function renderAnalisisLibro() {
     const out = $("#ideasAnalisisBox"); out.innerHTML = `<div class="info-box">Generando ideas…</div>`;
     const raw2 = await runPrompt("Con este análisis de un libro: " + JSON.stringify(UPLOADED_BOOK.analisis) + ". Propón 6 ideas originales en español para un libro nuevo del mismo género, subgénero y temática. Devuelve SOLO JSON array [{\"titulo\":\"...\",\"resumen\":\"...\"}].", "default", buildSystemPrompt(CUR_BOOK)).catch(() => "");
     out.innerHTML = "";
-    const s1 = raw2.indexOf("["), e1 = raw2.lastIndexOf("]");
-    let arr = []; try { arr = JSON.parse(raw2.slice(s1, e1 + 1)); } catch (err) {}
+    let arr = extraerJsonIA(raw2) || [];
     if (!Array.isArray(arr) || !arr.length) { out.innerHTML = `<div class="info-box">${esc(raw2.slice(0, 300) || "Sin respuesta del modelo.")}</div>`; return; }
     arr.slice(0, 6).forEach(item => out.appendChild(ideaSeleccionable(item)));
   };
@@ -9486,9 +9792,7 @@ $("#btnGenIdeasFromSrc").onclick = async () => {
   const raw = await runPrompt("A partir de " + JSON.stringify(refBook.titulo) + " (enfoque: " + mode + (extra ? ", extra: " + extra : "") + "), propón 6 ideas en español. Devuelve SOLO JSON array [{\"titulo\":\"...\",\"resumen\":\"...\"}]." + bloqueTema + "\nEl texto de referencia:\n" + JSON.stringify(sample), "default").catch(() => "");
   box.innerHTML = ""; if (!raw) return;
   try {
-    const clean = raw.replace(/```json\s*/gi, "").replace(/```/g, "").trim();
-    const s = clean.indexOf("["), e = clean.lastIndexOf("]");
-    const arr = JSON.parse(clean.slice(s, e + 1));
+    const arr = extraerJsonIA(raw);
     (Array.isArray(arr) ? arr : []).slice(0, 6).forEach(item => box.appendChild(ideaSeleccionable(item)));
   } catch (err) { box.innerHTML = `<div class="info-box">${esc(raw.slice(0, 300))}</div>`; }
 };
@@ -9643,9 +9947,8 @@ async function runBookAdaptation(rewriteChapters) {
   const rawPlan = await runPrompt(specPrompt, "strict").catch(() => "");
   if (rawPlan) {
     try {
-      const clean = rawPlan.replace(/```json\s*/gi, "").replace(/```/g, "").trim();
-      const s = clean.indexOf("{"), e = clean.lastIndexOf("}");
-      const obj = JSON.parse(clean.slice(s, e + 1));
+      const obj = extraerJsonIA(rawPlan);
+      if (!obj) throw new Error("sin JSON");
       if (obj.sinopsis) newBook.bible.sinopsis = obj.sinopsis;
       if (obj.canon) newBook.canon = obj.canon;
       if (Array.isArray(obj.personajes) && obj.personajes.length) newBook.bible.personajes = obj.personajes;
@@ -9812,7 +10115,27 @@ async function executeSingleAuditPass(targetBook, opts) {
   for (let k = 0; k < fichas.length; k += TAM_BLOQUE) bloques.push(fichas.slice(k, k + TAM_BLOQUE));
   if (!b.revisionCacheBloques || typeof b.revisionCacheBloques !== "object") b.revisionCacheBloques = {};
   let fallos = [], resumenes = [], verificados = [], bloquesCache = 0;
-  for (let bi = 0; bi < bloques.length; bi++) {
+  // V515: si un bloque no devuelve JSON válido ni reparando, se
+  // reintenta al momento con instrucción correctiva, luego con el
+  // bloque partido en mitades, y si aun así no sale se salta ese
+  // bloque, se sigue con el resto y se reintenta al final. Antes
+  // (fallo real de David) el ciclo entero se paraba y reintentaba
+  // la misma petición cada 5 minutos.
+  const promptDeBloque = (bi, fichasBloque) => {
+    const restoAll = fichas.filter(f => !fichasBloque.includes(f));
+    const paso = Math.max(1, Math.ceil(restoAll.length / 60));
+    const resto = restoAll.filter((f, k) => k % paso === 0).map(f => f.slice(0, 120)).join("\n");
+    return "Eres el auditor de continuidad/coherencia de la revisión final. Cada capítulo YA fue auditado al escribirse: no repitas fallos internos de un capítulo. Busca SOLO contradicciones ENTRE capítulos: personajes y nombres, cronología, lugares, hilos de la trama, objetos y datos que se contradicen de un capítulo a otro (bloque " + (bi + 1) + " de " + bloques.length + "). Lista de comprobación: ¿cada personaje es el mismo en todo el libro? ¿la cronología cuadra? ¿los lugares y objetos no cambian sin explicación? ¿los hilos abiertos se cierran o se retoman? Revisa solo inconsistencias reales; no inventes fallos ni repitas fallos ya corregidos. Si no hay ninguno, devuelve fallos vacío. Devuelve SOLO JSON válido " + formato + ":\nCanon: " + String(b.canon || "").slice(0, 1500) + "\n" + (notesTxt ? "Notas:\n" + notesTxt.slice(0, 1000) + "\n" : "") + resolvedBlock + "\nFICHAS A AUDITAR:\n" + fichasBloque.join("\n") + (resto ? "\n\nRESUMEN CORTO DEL RESTO DE LA OBRA (solo para contrastar, no auditar):\n" + resto : "");
+  };
+  const specBloqueAudit = (bi, fichasBloque) => ({
+    llamar: (extra) => runPrompt(promptDeBloque(bi, fichasBloque) + extra, "strict", SISTEMA_AUDIT, { maxTokens: 1800 }),
+    partir: fichasBloque.length > 1 ? () => {
+      const mitad = Math.ceil(fichasBloque.length / 2);
+      return [fichasBloque.slice(0, mitad), fichasBloque.slice(mitad)]
+        .map(f => specBloqueAudit(bi, f));
+    } : null,
+  });
+  const procesarBloqueAudit = async (bi) => {
     await gate();
     const hashBloque = hashTexto(bloques[bi].join("\n") + "|" + String(b.canon || "").slice(0, 1500));
     const enCache = b.revisionCacheBloques[bi];
@@ -9822,21 +10145,25 @@ async function executeSingleAuditPass(targetBook, opts) {
       if (enCache.resumen) resumenes.push(enCache.resumen);
       verificados.push(...(enCache.verificado || []));
       if (opts.onProgreso) opts.onProgreso(bi + 1, bloques.length, "bloque " + (bi + 1) + " sin cambios (caché, sin llamar a la IA)");
-      continue;
+      return;
     }
     if (opts.onProgreso) opts.onProgreso(bi, bloques.length, "auditando bloque " + (bi + 1) + " de " + bloques.length);
     if (isViewing) setMsAuditStatus("Auditando bloque " + (bi + 1) + "/" + bloques.length + " (" + bloques[bi].length + " capítulos)...", false);
-    const restoAll = fichas.filter(f => !bloques[bi].includes(f));
-    const paso = Math.max(1, Math.ceil(restoAll.length / 60));
-    const resto = restoAll.filter((f, k) => k % paso === 0).map(f => f.slice(0, 120)).join("\n");
-    const promptAudit = "Eres el auditor de continuidad/coherencia de la revisión final. Cada capítulo YA fue auditado al escribirse: no repitas fallos internos de un capítulo. Busca SOLO contradicciones ENTRE capítulos: personajes y nombres, cronología, lugares, hilos de la trama, objetos y datos que se contradicen de un capítulo a otro (bloque " + (bi + 1) + " de " + bloques.length + "). Lista de comprobación: ¿cada personaje es el mismo en todo el libro? ¿la cronología cuadra? ¿los lugares y objetos no cambian sin explicación? ¿los hilos abiertos se cierran o se retoman? Revisa solo inconsistencias reales; no inventes fallos ni repitas fallos ya corregidos. Si no hay ninguno, devuelve fallos vacío. Devuelve SOLO JSON válido " + formato + ":\nCanon: " + String(b.canon || "").slice(0, 1500) + "\n" + (notesTxt ? "Notas:\n" + notesTxt.slice(0, 1000) + "\n" : "") + resolvedBlock + "\nFICHAS A AUDITAR:\n" + bloques[bi].join("\n") + (resto ? "\n\nRESUMEN CORTO DEL RESTO DE LA OBRA (solo para contrastar, no auditar):\n" + resto : "");
-    let raw = "", obj = null, ultimoErr = null;
-    for (let intento = 1; intento <= 2; intento++) {
-      raw = await runPrompt(promptAudit, "strict", SISTEMA_AUDIT, { maxTokens: 1800 });
-      try { obj = parseLooseJsonObject(raw); ultimoErr = null; break; }
-      catch (err) { ultimoErr = err; obj = null; }
-    }
-    if (ultimoErr) throw new Error("Bloque " + (bi + 1) + ": " + ultimoErr.message + " · respuesta de la IA: " + String(raw || "(vacía)").replace(/\s+/g, " ").slice(0, 220));
+    const r = await pedirJsonEscalado(Object.assign(specBloqueAudit(bi, bloques[bi]), {
+      combinar: (objs) => ({
+        resumen: objs.map(o => o && o.resumen).filter(Boolean).join(" "),
+        fallos: objs.flatMap(o => (o && Array.isArray(o.fallos)) ? o.fallos : []),
+        verificado: objs.flatMap(o => (o && Array.isArray(o.verificado)) ? o.verificado : []),
+      }),
+      onAviso: (t) => {
+        const txt = "la IA no devolvió el formato esperado en el bloque " + (bi + 1) + ": " +
+          (t === "trozos" ? "parto el bloque en trozos más pequeños y sigo" : "reintento al momento pidiendo solo el JSON") +
+          "… no tienes que hacer nada";
+        if (opts.onProgreso) opts.onProgreso(bi, bloques.length, txt);
+        if (isViewing) setMsAuditStatus("Bloque " + (bi + 1) + ": " + txt, false);
+      },
+    }));
+    const obj = r.obj;
     const fallosBloque = [];
     if (obj) {
       saveEditorialMemory(obj);
@@ -9848,7 +10175,17 @@ async function executeSingleAuditPass(targetBook, opts) {
     b.revisionCacheBloques[bi] = { hash: hashBloque, fallos: fallosBloque, resumen: (obj && obj.resumen) || "", verificado: (obj && obj.verificado) || [] };
     b.auditProgreso = { totalBloques: bloques.length, hecho: bi + 1 };
     saveSpecificBook(b, true);
-  }
+  };
+  const resSaltosAudit = await ejecutarConSaltos(
+    bloques.map((_, bi) => bi), procesarBloqueAudit,
+    (bi, e, esReintento) => {
+      const txt = "bloque " + (bi + 1) + " saltado por ahora (la IA no devolvió el formato esperado); sigo con el resto" +
+        (esReintento ? " y queda anotado en el informe" : " y lo reintento al final de la etapa") +
+        ". No tienes que hacer nada";
+      if (opts.onProgreso) opts.onProgreso(bi, bloques.length, txt);
+      if (isViewing) setMsAuditStatus(txt, false);
+    });
+  const saltadosAudit = resSaltosAudit.saltados.map(x => ({ bloque: x.item + 1, motivo: x.motivo }));
   delete b.auditProgreso;
   // Clasificación V511: solo los fallos nuevos y verificados se
   // corrigen; repetidos se ignoran y dudosos se enseñan sin aplicar.
@@ -9864,7 +10201,7 @@ async function executeSingleAuditPass(targetBook, opts) {
   if (isViewing) MS_AUDIT_DATA = nextAudit;
   saveSpecificBook(b, true);
   if (isViewing) renderMsAuditFindings();
-  return { ok: true, pendingCount: cls.nuevos.length, dudosos: cls.dudosos.length, repetidos: cls.repetidos.length, bloquesCache };
+  return { ok: true, pendingCount: cls.nuevos.length, dudosos: cls.dudosos.length, repetidos: cls.repetidos.length, bloquesCache, saltados: saltadosAudit };
 }
 
 async function executeFixAllPendingOnce(targetBook, opts) {
@@ -9923,38 +10260,43 @@ async function executeFixAllPendingOnce(targetBook, opts) {
         if (!fallosBloque.length) continue;
         const listaBloque = fallosBloque.map(({ f, k }) => (k + 1) + ". " + (f.problema || "") + (f.evidencia ? " [evidencia: " + f.evidencia + "]" : "")).join("\n");
         const promptFix = "Corrige SOLO estos fallos de continuidad del Capítulo " + capNum + " con cambios mínimos por fragmentos. No reescribas el capítulo ni toques lo que está bien. Devuelve SOLO JSON válido {\"cambios\":[{\"fallo\":1,\"antes\":\"fragmento exacto del capítulo\",\"despues\":\"fragmento corregido\",\"motivo\":\"qué contradicción arregla\"}]}. «antes» debe copiarse tal cual del capítulo y «fallo» es el número de la lista. Si un fallo no se puede arreglar con un fragmento, no lo incluyas.\nCanon:\n" + String(b.canon || "").slice(0, 1500) + (prevTxt ? "\nFinal anterior:\n" + prevTxt : "") + "\nFallos:\n" + listaBloque + "\nCAPÍTULO ACTUAL:\n" + bloque;
-        let raw = "";
-        try {
-          raw = await runPrompt(promptFix, "strict", SISTEMA_FIX, { maxTokens: 2000 });
-        } catch (e) {
-          if (!esErrorContexto(e && e.message)) raw = "";
-          else {
-            // Divide y reintenta una vez con bloques mitad de tamaño.
-            for (const mitad of trocearPorParrafos(bloque, Math.ceil(bloque.length / 2))) {
-              const rMitad = await runPrompt(promptFix.replace(bloque, mitad), "strict", SISTEMA_FIX, { maxTokens: 2000 }).catch(() => "");
-              let oMitad = null;
-              try { oMitad = parseLooseJsonObject(rMitad); } catch (e2) { oMitad = null; }
-              if (oMitad) {
-                huboRespuesta = true;
-                const r2 = aplicarCambiosVerificados(cap.texto, Array.isArray(oMitad.cambios) ? oMitad.cambios : []);
-                if (r2.aplicados > 0) cap.texto = r2.texto;
-                res.aplicados += r2.aplicados;
-                res.rechazados.push(...r2.rechazados);
-                r2.fallosResueltos.forEach(n => { if (!res.fallosResueltos.includes(n)) res.fallosResueltos.push(n); });
-              }
-            }
-            continue;
-          }
-        }
+        // V515: escalada JSON (reparar → correctiva → trozos). Si ni
+        // así sale, este capítulo se salta y se sigue con el resto;
+        // sus fallos quedan como dudosos en el informe.
+        const specFix = (prompt) => ({
+          llamar: (extra) => runPrompt(prompt + extra, "strict", SISTEMA_FIX, { maxTokens: 2000 }),
+          partir: null,
+        });
+        const aplicarObjFix = (obj) => {
+          huboRespuesta = true;
+          const rB = aplicarCambiosVerificados(cap.texto, Array.isArray(obj.cambios) ? obj.cambios : []);
+          if (rB.aplicados > 0) cap.texto = rB.texto;
+          res.aplicados += rB.aplicados;
+          res.rechazados.push(...rB.rechazados);
+          rB.fallosResueltos.forEach(n => { if (!res.fallosResueltos.includes(n)) res.fallosResueltos.push(n); });
+        };
         let obj = null;
-        try { obj = parseLooseJsonObject(raw); } catch (e) { obj = null; }
+        try {
+          const rFixJson = await pedirJsonEscalado(Object.assign(specFix(promptFix), {
+            onAviso: () => {
+              if (opts.onProgreso) opts.onProgreso(capHecho, totalCaps, "la IA no devolvió el formato esperado en el cap. " + capNum + ": reintento al momento pidiendo solo el JSON… no tienes que hacer nada");
+            },
+          }));
+          obj = rFixJson.obj;
+        } catch (e) {
+          if (esErrorContexto(e && e.message)) {
+            // Divide y reintenta con bloques mitad de tamaño.
+            for (const mitad of trocearPorParrafos(bloque, Math.ceil(bloque.length / 2))) {
+              try {
+                const rMitad = await pedirJsonEscalado(specFix(promptFix.replace(bloque, mitad)));
+                aplicarObjFix(rMitad.obj);
+              } catch (e2) { /* mitad saltada: sigue el resto */ }
+            }
+          }
+          continue;
+        }
         if (!obj) continue;
-        huboRespuesta = true;
-        const rBloque = aplicarCambiosVerificados(cap.texto, Array.isArray(obj.cambios) ? obj.cambios : []);
-        if (rBloque.aplicados > 0) cap.texto = rBloque.texto;
-        res.aplicados += rBloque.aplicados;
-        res.rechazados.push(...rBloque.rechazados);
-        rBloque.fallosResueltos.forEach(n => { if (!res.fallosResueltos.includes(n)) res.fallosResueltos.push(n); });
+        aplicarObjFix(obj);
       }
       if (!huboRespuesta) {
         errors += fallos.length;
@@ -10200,8 +10542,8 @@ function renderMasterPipelineUI() {
     const aviso = cancelada
       ? "Lo cancelaste tú, así que <b>no se reanuda sola</b>. Pulsa «Continuar tarea guardada» cuando quieras seguir."
       : errJson
-      ? "La IA sí respondió, pero el texto no salió como JSON válido, así que el ciclo se paró. No es falta de IA: esperar no lo arregla. Lo reintento cada 5 minutos con la misma petición, y puede volver a fallar hasta que la respuesta salga bien."
-      : "Se reanudará <b>sola</b> en cuanto vuelva a haber IA (compruebo cada 5 minutos, sin límite de intentos).";
+      ? "La IA respondió, pero no en el formato esperado. Al continuar, la app lo arregla sola: repara la respuesta, reintenta al momento pidiendo solo el JSON, trocea el capítulo si hace falta y, si un capítulo se resiste, lo salta, sigue con el resto y lo reintenta al final de la etapa, anotándolo en el informe. <b>No tienes que hacer nada</b>: se reanuda sola o pulsa «Continuar tarea guardada»."
+      : "Se reanudará <b>sola</b> en cuanto vuelva a haber IA (compruebo cada 15 segundos). No tienes que hacer nada.";
     stBox.innerHTML = "<b>Tarea guardada a medias en «" + esc(b.titulo) + "»</b> (etapa: <code>" + esc(job.stage) + "</code>, ronda " + (job.auditRound || 1) + ", cap. " + ((job.capCursor || 0) + 1) + "). Motivo: " + esc(job.lastError || "Interrumpido / sin IA") + ". " + aviso;
     resumeBtn.textContent = "▶ Continuar tarea guardada";
     resumeBtn.classList.add("primary");
@@ -10226,6 +10568,7 @@ $("#btnSaveResumePipeline").onclick = () => {
   const job = getBookPipelineJob(b);
   if (!b || !job) return;
   if (job.status === "paused" && !RUNNING_JOBS_BY_BOOK[b.id]) {
+    job.autoReanudosJson = 0;
     runUnifiedTotalPipeline(true, b);
     return;
   }
@@ -10305,6 +10648,8 @@ async function runUnifiedTotalPipeline(isResuming, targetBook) {
     job.lastError = "";
     job.informe = [];
     job.informeTexto = "";
+    job.saltados = [];
+    job.autoReanudosJson = 0;
     book.revisionVistos = [];
     book.revisionDudosos = [];
     // Respaldo previo automático: deshacer = restaurar esta copia.
@@ -10333,11 +10678,19 @@ async function runUnifiedTotalPipeline(isResuming, targetBook) {
   const anotar = (fase, capitulo, cambios, rechazados) => {
     if (cambios > 0 || rechazados > 0) job.informe.push({ fase, capitulo, cambios, rechazados: rechazados || 0 });
   };
+  if (!Array.isArray(job.saltados)) job.saltados = [];
+  const registrarSaltado = (fase, capitulo, motivo, bloque) => {
+    const clave = fase + "|" + (capitulo || "") + "|" + (bloque || "");
+    if (!job.saltados.some(x => (x.fase + "|" + (x.capitulo || "") + "|" + (x.bloque || "")) === clave)) {
+      job.saltados.push({ fase, capitulo: capitulo || null, bloque: bloque || null, motivo: String(motivo || "") });
+    }
+  };
   const cerrarInforme = (cancelada) => {
     job.informeTexto = informeRevision(job.informe, book.revisionDudosos || [], {
       cancelada: !!cancelada,
       duracionMs: Date.now() - inicio,
       respaldo: job.respaldoMotivo || "",
+      saltados: job.saltados,
     });
   };
 
@@ -10351,6 +10704,7 @@ async function runUnifiedTotalPipeline(isResuming, targetBook) {
           gate,
           onProgreso: (h, t, d) => progreso("1/4 Continuidad", job.auditRound, REV_MAX_RONDAS.auditoria, h, t, d),
         });
+        (rAud.saltados || []).forEach(x => registrarSaltado("Continuidad", null, x.motivo, x.bloque));
         if (!rAud.ok) { job.stage = "rae"; job.raeRound = 1; job.capCursor = 0; saveSpecificBook(book); break; }
         if (!debeSeguirRonda(rAud.pendingCount, job.auditRound, REV_MAX_RONDAS.auditoria + 1) || rAud.pendingCount === 0) {
           progreso("1/4 Continuidad", job.auditRound, REV_MAX_RONDAS.auditoria, 1, 1,
@@ -10387,33 +10741,53 @@ async function runUnifiedTotalPipeline(isResuming, targetBook) {
     // ---- Fases por capítulo con correcciones por fragmentos ----
     const fasePorCapitulos = async (cfg) => {
       // cfg: {stage, cacheKey, fase, maxRondas, rondaJob, prompt(cap,idx), aplicar(cap,idx,raw)->{cambios,rechazados}}
+      // V515: un capítulo cuya respuesta no salga en JSON válido ni
+      // reparando, ni con la instrucción correctiva, ni troceado, se
+      // SALTA: la revisión sigue con el resto, lo reintenta una vez
+      // al final de la etapa y, si sigue sin salir, queda anotado en
+      // el informe sin marcarse como revisado. Nunca para el ciclo
+      // ni reintenta la misma petición cada 5 minutos (fallo real
+      // de David en 2/4 RAE cap. 4).
+      const saltadosEtapa = new Set();
       while (job.stage === cfg.stage) {
-        const pendientes = capitulosPendientes(book.capitulos || [], job.cache[cfg.cacheKey]);
+        const pendientes = capitulosPendientes(book.capitulos || [], job.cache[cfg.cacheKey])
+          .filter(i => !saltadosEtapa.has(i));
         if (!pendientes.length) {
           progreso(cfg.fase, job[cfg.rondaJob], cfg.maxRondas, 1, 1, "✓ nada que revisar (sin cambios desde la última pasada)");
           job.stage = cfg.siguiente; job.capCursor = 0; saveSpecificBook(book); break;
         }
         let cambiosRonda = 0;
-        for (let pos = 0; pos < pendientes.length; pos++) {
+        let hechos = 0;
+        const acumulado = new Map(); // idx -> {aplicados, rechazados[]} entre intento y reintento
+        const procesarCapitulo = async (idx) => {
           await gate();
-          const idx = pendientes[pos];
-          job.capCursor = pos;
+          job.capCursor = pendientes.indexOf(idx);
           const cap = book.capitulos[idx];
-          progreso(cfg.fase, job[cfg.rondaJob], cfg.maxRondas, pos, pendientes.length,
+          progreso(cfg.fase, job[cfg.rondaJob], cfg.maxRondas, hechos, pendientes.length,
             cfg.detalle + " cap. " + (idx + 1));
-          // V511: capítulo troceado por párrafos (nunca el libro ni un
-          // capítulo gigante en un solo prompt) y, si aun así el motor
-          // devuelve error de contexto, se divide en partes más
-          // pequeñas y se reintenta en vez de fallar.
+          // Capítulo troceado por párrafos (nunca el libro ni un
+          // capítulo gigante en un solo prompt); error de contexto →
+          // partes más pequeñas; JSON inválido → escalada de
+          // src/jsonia.js (reparar, correctiva, trozos, con tope).
+          const specBloque = (textoBloque) => ({
+            llamar: (extra) => runPrompt(cfg.prompt(textoBloque, idx) + extra, "strict", cfg.sistema, { maxTokens: cfg.maxTokens || 2000 }),
+            partir: textoBloque.length > 1200 ? () =>
+              trocearPorParrafos(textoBloque, Math.ceil(textoBloque.length / 2)).map(specBloque) : null,
+          });
           const procesarBloque = async (textoBloque, profundidad) => {
-            let raw;
+            let r;
             try {
-              raw = await runPrompt(cfg.prompt(textoBloque, idx), "strict", cfg.sistema, { maxTokens: cfg.maxTokens || 2000 });
+              r = await pedirJsonEscalado(Object.assign(specBloque(textoBloque), {
+                combinar: (objs) => ({ cambios: objs.flatMap(o => (o && Array.isArray(o.cambios)) ? o.cambios : []) }),
+                onAviso: (t) => progreso(cfg.fase, job[cfg.rondaJob], cfg.maxRondas, hechos, pendientes.length,
+                  "la IA no devolvió el formato esperado en el cap. " + (idx + 1) + ": " +
+                  (t === "trozos" ? "troceo el capítulo en partes más pequeñas y sigo" : "reintento al momento pidiendo solo el JSON") +
+                  "… no tienes que hacer nada"),
+              }));
             } catch (e) {
               if (esErrorContexto(e && e.message) && profundidad < 3 && textoBloque.length > 1500) {
-                const mitades = trocearPorParrafos(textoBloque, Math.ceil(textoBloque.length / 2));
-                let tot = { aplicados: 0, rechazados: [] };
-                for (const mitad of mitades) {
+                const tot = { aplicados: 0, rechazados: [] };
+                for (const mitad of trocearPorParrafos(textoBloque, Math.ceil(textoBloque.length / 2))) {
                   const r2 = await procesarBloque(mitad, profundidad + 1);
                   tot.aplicados += r2.aplicados;
                   tot.rechazados.push(...r2.rechazados);
@@ -10422,15 +10796,12 @@ async function runUnifiedTotalPipeline(isResuming, targetBook) {
               }
               throw e;
             }
-            if (!raw || !raw.trim()) throw new Error("Respuesta vacía en " + cfg.fase + " (Cap. " + (idx + 1) + ").");
-            let obj = null;
-            try { obj = parseLooseJsonObject(raw); } catch (e) { obj = null; }
-            if (!obj) throw new Error("La IA no devolvió JSON válido en " + cfg.fase + " (Cap. " + (idx + 1) + ").");
-            const r = aplicarCambiosVerificados(cap.texto, Array.isArray(obj.cambios) ? obj.cambios : []);
-            if (r.aplicados > 0) cap.texto = r.texto;
-            return r;
+            const rr = aplicarCambiosVerificados(cap.texto, Array.isArray(r.obj.cambios) ? r.obj.cambios : []);
+            if (rr.aplicados > 0) cap.texto = rr.texto;
+            return rr;
           };
-          const res = { aplicados: 0, rechazados: [] };
+          const res = acumulado.get(idx) || { aplicados: 0, rechazados: [] };
+          acumulado.set(idx, res);
           for (const bloque of trocearPorParrafos(cap.texto, 9000)) {
             await gate();
             const rBloque = await procesarBloque(bloque, 0);
@@ -10448,9 +10819,29 @@ async function runUnifiedTotalPipeline(isResuming, targetBook) {
           if (res.aplicados === 0 || job[cfg.rondaJob] >= cfg.maxRondas) {
             job.cache[cfg.cacheKey] = marcarRevisado(job.cache[cfg.cacheKey], idx, cap.texto);
           }
+          hechos++;
           saveSpecificBook(book, true);
-        }
+        };
+        const { saltados } = await ejecutarConSaltos(pendientes, procesarCapitulo,
+          (idx, e, esReintento) => progreso(cfg.fase, job[cfg.rondaJob], cfg.maxRondas, hechos, pendientes.length,
+            "cap. " + (idx + 1) + " saltado por ahora (la IA no devolvió el formato esperado ni troceando); sigo con el resto" +
+            (esReintento ? " y queda anotado en el informe" : " y lo reintento al final de la etapa") +
+            ". No tienes que hacer nada"));
+        saltados.forEach(({ item, motivo }) => {
+          saltadosEtapa.add(item);
+          registrarSaltado(cfg.nombre, item + 1, motivo);
+          const res = acumulado.get(item);
+          if (res && (res.aplicados > 0 || res.rechazados.length)) {
+            anotar(cfg.nombre, item + 1, res.aplicados, res.rechazados.length);
+            if (res.aplicados > 0) {
+              const cap = book.capitulos[item];
+              if (cap) cap.resumenLen = -1;
+              cambiosRonda += res.aplicados;
+            }
+          }
+        });
         job.capCursor = 0;
+        saveSpecificBook(book, true);
         if (!debeSeguirRonda(cambiosRonda, job[cfg.rondaJob], cfg.maxRondas)) {
           job.stage = cfg.siguiente; saveSpecificBook(book); break;
         }
@@ -10519,6 +10910,7 @@ async function runUnifiedTotalPipeline(isResuming, targetBook) {
 
     job.status = "completed";
     job.intentos = 0;
+    job.autoReanudosJson = 0;
     cerrarInforme(false);
     delete RUNNING_JOBS_BY_BOOK[book.id];
     saveSpecificBook(book);
@@ -11043,7 +11435,12 @@ function vigilarCola() {
 function libroConCicloPausadoPorFallo() {
   return DB_BOOKS.libros.find(b => {
     const j = b.pipelineJob;
-    return j && j.status === "paused" && !/Cancelado por el usuario/i.test(j.lastError || "") && !RUNNING_JOBS_BY_BOOK[b.id];
+    if (!j || j.status !== "paused" || /Cancelado por el usuario/i.test(j.lastError || "") || RUNNING_JOBS_BY_BOOK[b.id]) return false;
+    // V515: parada por JSON inválido solo se reanuda sola una vez
+    // (la escalada nueva lo resuelve o salta el capítulo); nunca en
+    // bucle repitiendo la misma petición.
+    if (esErrorJson(j.lastError) && (j.autoReanudosJson || 0) >= 1) return false;
+    return true;
   }) || null;
 }
 let REINTENTO_PROXIMA_SONDA = 0, REINTENTO_ULTIMO_AVISO = 0;
@@ -11074,6 +11471,10 @@ async function reintentoAutomaticoCiclo() {
     REINTENTO_PROXIMA_SONDA = 0;
     vencidos.forEach(j => { j.hold = false; j.autoHold = false; j.nextRetryAt = 0; });
     if (b && !cicloYaEnCola) {
+      if (esErrorJson(b.pipelineJob && b.pipelineJob.lastError)) {
+        b.pipelineJob.autoReanudosJson = (b.pipelineJob.autoReanudosJson || 0) + 1;
+        saveSpecificBook(b, true);
+      }
       mostrarEnBarra(`↻ ${hora}: vuelve a haber IA. Reanudo el ciclo de «${b.titulo}» solo.`);
       enqueueJob("Reanudar ciclo · " + b.titulo, () => runUnifiedTotalPipeline(true, b), "reanudarCicloAuto", b.id);
     } else if (vencidos.length) {
@@ -12623,12 +13024,15 @@ $("#munecoMic").onclick = () => {
   if (RECO) { try { RECO.stop(); } catch (e) {} return; }
   munecoEscuchar();
 };
-// ===== V513: actualización automática segura =====
+// ===== V513/V514: actualización automática segura =====
 // David autorizó subir cada versión a GitHub sin pedir permiso; la app
 // instalada ya no debe obligarle a recargar a mano. Detecta la versión
-// desplegada al arrancar y cada 5 minutos (version.json, ligero), espera
-// a que no haya trabajo en curso, guarda TODO en disco NOVELAIA (y en
-// Drive si está conectado) y solo recarga si ese guardado fue bien.
+// desplegada al arrancar y cada 5 minutos (version.json, ligero),
+// guarda TODO en disco NOVELAIA (y en Drive si está conectado) —libros,
+// capítulo en curso, cola pendiente y en ejecución y configuración— y
+// solo recarga si ese guardado fue bien. Tras actualizar reanuda sola
+// la cola y sigue donde estaba, casi sin que David se dé cuenta. Si un
+// trabajo no se puede reanudar con seguridad, espera en vez de perderlo.
 const VERSION_ABIERTA = ((document.getElementById("brandBook") && document.getElementById("brandBook").previousElementSibling) || {}).textContent.trim();
 const ACTUALIZACION_INTENTO_KEY = "nIA_studio_v5:actualizacion_intento";
 let ACTUALIZACION_NUEVA = "";
@@ -12653,14 +13057,25 @@ function avisoActualizacion(texto, conBoton) {
   return aviso;
 }
 
+function trabajoReanudableActualizacion(j) {
+  return !!(j && j.btnId && typeof JOB_HANDLERS !== "undefined" && JOB_HANDLERS[j.btnId] &&
+    (!j.bookId || DB_BOOKS.libros.some(b => b.id === j.bookId)));
+}
 function actualizacionOcupada() {
   const activo = document.activeElement;
   const editando = activo && (activo.matches && activo.matches("input, textarea, select, [contenteditable='true']"));
+  // V514: un trabajo en ejecución (o en cola) que se puede reanudar no
+  // bloquea la actualización: se guarda con la cola y el capítulo en
+  // curso, se actualiza y se relanza solo. Lo que NO se puede reanudar
+  // con seguridad sí espera: nunca perder trabajo por actualizar.
+  const trabajoNoReanudable =
+    (JOB_RUNNING && !trabajoReanudableActualizacion(JOB_RUNNING)) ||
+    JOB_QUEUE.some(j => !trabajoReanudableActualizacion(j)) ||
+    (window.NIA_STREAM_ACTUAL && !JOB_RUNNING);
   return !!(
-    JOB_RUNNING ||
-    window.NIA_STREAM_ACTUAL ||
-    (typeof ACTIVE_OP_ID !== "undefined" && ACTIVE_OP_ID > 0) ||
-    (typeof RUNNING_JOBS_BY_BOOK !== "undefined" && Object.keys(RUNNING_JOBS_BY_BOOK).length) ||
+    trabajoNoReanudable ||
+    (typeof ACTIVE_OP_ID !== "undefined" && ACTIVE_OP_ID > 0 && !JOB_RUNNING) ||
+    (typeof RUNNING_JOBS_BY_BOOK !== "undefined" && Object.keys(RUNNING_JOBS_BY_BOOK).length && !JOB_RUNNING) ||
     GUARDANDO_TODO ||
     (DIR_HANDLE && !FILE_PENDING && !DISCO_CARGADO) ||
     document.getElementById("coherModalBg") ||
@@ -12679,7 +13094,7 @@ async function aplicarActualizacionSegura(intentoManual) {
     intentoManual: !!intentoManual,
   });
   if (decision.accion === "esperar") {
-    avisoActualizacion("🔄 Hay una versión nueva (" + ACTUALIZACION_NUEVA + "). Se aplicará sola al terminar el trabajo en curso, tras guardar todo en disco/Drive.", true);
+    avisoActualizacion("🔄 Hay una versión nueva (" + ACTUALIZACION_NUEVA + "). Se aplicará sola en cuanto todo se pueda guardar y reanudar con seguridad.", true);
     return;
   }
   if (decision.accion === "mostrar-boton") {
@@ -12704,22 +13119,30 @@ async function aplicarActualizacionSegura(intentoManual) {
     return;
   }
   ACTUALIZACION_FALLO_GUARDADO = false;
-  // Si durante el guardado empezó un trabajo, no se interrumpe: se
-  // esperará a que termine y se volverá a guardar antes de recargar.
+  // Si durante el guardado empezó algo que no se puede reanudar con
+  // seguridad, no se interrumpe: se esperará y se volverá a guardar.
   if (actualizacionOcupada()) {
-    avisoActualizacion("🔄 Todo guardado. Hay una versión nueva (" + ACTUALIZACION_NUEVA + ") y se aplicará sola al terminar el trabajo en curso.", true);
+    avisoActualizacion("🔄 Todo guardado. Hay una versión nueva (" + ACTUALIZACION_NUEVA + ") y se aplicará sola en cuanto todo se pueda reanudar con seguridad.", true);
     return;
   }
+  const colaPausadaAntes = QUEUE_PAUSED;
   const marca = crearMarcaActualizacion({
     desde: VERSION_ABIERTA,
     hasta: ACTUALIZACION_NUEVA,
     guardadoOk: true,
     ahora: Date.now(),
-    trabajos: JOB_QUEUE.map(j => ({ label: j.label, bookId: j.bookId, btnId: j.btnId })),
-    colaPausada: QUEUE_PAUSED,
+    trabajos: [
+      ...(JOB_RUNNING ? [JOB_RUNNING] : []),
+      ...JOB_QUEUE,
+    ].map(j => ({ label: j.label, bookId: j.bookId, btnId: j.btnId, hold: !!j.hold, autoHold: !!j.autoHold, nextRetryAt: j.nextRetryAt || 0 })),
+    colaPausada: colaPausadaAntes,
     programadaPara: QUEUE_START_AT,
   });
   try {
+    // Que no arranque el siguiente trabajo entre el guardado y la
+    // recarga: la cola queda guardada tal cual y se reanuda al volver
+    // (la pausa original de David se respeta en la marca).
+    QUEUE_PAUSED = true; LOOP_PAUSED = true;
     saveQueue();
     localStorage.setItem(ACTUALIZACION_MARCA_KEY, JSON.stringify(marca));
     localStorage.setItem(ACTUALIZACION_INTENTO_KEY, JSON.stringify({ hasta: ACTUALIZACION_NUEVA, en: Date.now() }));
@@ -12773,7 +13196,7 @@ async function comprobarVersionNueva() {
   try {
     const marca = JSON.parse(localStorage.getItem(ACTUALIZACION_MARCA_KEY) || "null");
     if (estadoMarcaActualizacion(marca, VERSION_ABIERTA, Date.now()) !== "actualizada") return;
-    const aviso = avisoActualizacion("✓ Actualizada a " + VERSION_ABIERTA + ". Todo estaba guardado antes de recargar.", false);
+    const aviso = avisoActualizacion("✓ Actualizada a " + VERSION_ABIERTA + ", todo guardado y reanudado.", false);
     setTimeout(() => { if (aviso && aviso.isConnected) aviso.remove(); }, 12000);
   } catch (e) {}
 })();
@@ -14331,8 +14754,8 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
       "Devuelve JSON {\"viñetas\":[{\"imagen\":\"prompt de la viñeta\",\"dialogo\":\"globo de diálogo o vacío\",\"narrador\":\"caja de narrador o vacío\"}]} con " + vinetas.length + " viñetas.";
     const raw = await runPrompt(user, "quick", sistema).catch(() => "");
     try {
-      const s = raw.indexOf("{"), e = raw.lastIndexOf("}");
-      const obj = JSON.parse(raw.slice(s, e + 1));
+      const obj = extraerJsonIA(raw);
+      if (!obj) throw new Error("sin JSON");
       return Array.isArray(obj.viñetas) ? obj.viñetas : [];
     } catch (err) { return []; }
   }
@@ -14847,8 +15270,8 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
       try {
         const lista = pers.map(x => "- " + x.nombre + ": " + String(x.descripcion || "").slice(0, 400)).join("\n");
         const raw = await runPrompt("Para cada personaje de esta lista, describe su aspecto visual en unas 40 palabras (edad aparente, rasgos del rostro, pelo, complexión, ropa típica y un rasgo distintivo fijo). Devuelve SOLO un JSON: [{\"nombre\":\"...\",\"descripcion\":\"...\"}].\n\nPERSONAJES:\n" + lista, "strict", "Eres un ilustrador que escribe fichas visuales. Solo JSON válido en español.", { maxTokens: 1500 });
-        const ini = raw.indexOf("["), fin = raw.lastIndexOf("]");
-        const arr = JSON.parse(raw.slice(ini, fin + 1));
+        const arr = extraerJsonIA(raw);
+        if (!Array.isArray(arr)) throw new Error("sin JSON");
         CUR_BOOK.refsVisuales = CUR_BOOK.refsVisuales || [];
         let n = 0;
         arr.forEach(x => {

@@ -1,4 +1,4 @@
-// src/revision.js — V513
+// src/revision.js — V515
 // Revisión automática del libro (continuidad + RAE + lector 0), lógica
 // pura sin DOM: caché por hash, deduplicación y verificación de fallos,
 // correcciones por fragmentos verificados, parada temprana e informe.
@@ -14,7 +14,7 @@
 // comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
 // tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
 // no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
-export const REVISION_VERSION = "V513";
+export const REVISION_VERSION = "V515";
 export const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
 
 // Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
@@ -203,6 +203,19 @@ export function informeRevision(entradas, dudosos, opts) {
       "· Cap. " + Math.max(1, +f.capitulo || 1) + ": " + String(f.problema || "").slice(0, 160) +
       (f.motivoDuda ? " [" + f.motivoDuda + "]" : "")));
     if (dud.length > 12) lineas.push("· …y " + (dud.length - 12) + " más.");
+  }
+  // V515: capítulos/bloques saltados porque la IA no devolvió JSON
+  // válido ni con la escalada. No pararon la revisión y quedan
+  // listados con su motivo; no se marcaron como revisados.
+  const salt = Array.isArray(op.saltados) ? op.saltados : [];
+  if (salt.length) {
+    lineas.push(salt.length + " capítulo(s)/bloque(s) SALTADO(s) en esta revisión (la IA no devolvió el formato esperado ni troceando; no se tocaron y el resto siguió):");
+    salt.slice(0, 20).forEach((x) => lineas.push(
+      "· " + (x.fase ? x.fase + " · " : "") +
+      (x.capitulo ? "Cap. " + x.capitulo : (x.bloque ? "Bloque " + x.bloque : "Sin capítulo")) +
+      (x.motivo ? ": " + String(x.motivo).slice(0, 160) : "")));
+    if (salt.length > 20) lineas.push("· …y " + (salt.length - 20) + " más.");
+    lineas.push("Puedes relanzar la revisión cuando quieras: solo se revisará lo que quedó saltado y lo que haya cambiado.");
   }
   if (op.respaldo) lineas.push("Copia previa guardada («" + op.respaldo + "»): puedes deshacer la revisión restaurándola desde Copias de seguridad.");
   return lineas.join("\n");

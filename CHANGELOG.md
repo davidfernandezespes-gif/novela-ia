@@ -1,5 +1,57 @@
 # CHANGELOG
 
+## V515 — 2026-12-11
+
+### La revisión ya no se atasca si la IA no devuelve JSON válido
+
+Fallo real de David: en la revisión automática, etapa 2/4 RAE
+cap. 4, el modelo local respondió pero no como JSON válido; el
+ciclo entero se paró y reintentaba la misma petición cada 5
+minutos, pudiendo fallar para siempre.
+
+- Extracción/reparación robusta del JSON del modelo en toda la app
+  (`src/jsonia.js`): bloques ```, prosa antes/después, comas
+  sobrantes, comillas tipográficas o simples, claves sin comillas,
+  saltos de línea sin escapar y salida truncada cortada en el
+  último valor completo.
+- Escalada al momento, con tope de intentos: reparar → reintento
+  inmediato con instrucción correctiva («responde SOLO con el
+  JSON») → trozos más pequeños. Nunca la petición idéntica ni
+  esperas de minutos.
+- Un capítulo o bloque que se resista se salta: la revisión sigue
+  con el resto, lo reintenta una vez al final de la etapa y, si
+  sigue sin salir, queda listado en el informe sin marcarse como
+  revisado. El progreso no se para.
+- Una tarea antigua parada por este error se reanuda sola una vez
+  ya con la escalada nueva; nunca en bucle. Los errores de motor
+  caído siguen reanudándose solos cuando vuelve la IA.
+- Avisos en claro: qué falló, qué está haciendo la app y que no
+  hay que hacer nada. Fuera el mensaje sin salida de los 5 minutos.
+
+## V514 — 2026-12-11
+
+### Guardar la tarea pendiente, actualizar y seguir casi sin darse cuenta
+
+Confirmación de David: «Que se suban a GitHub automáticamente las
+nuevas versiones y que la página web se autoactualice también, o sea,
+guarde todo lo que está, ¿vale? La tarea pendiente la guarde, ¿vale?
+Actualice la versión y siga continuando, casi sin yo darme cuenta.»
+
+- Antes de autoactualizarse, la app guarda TODO: libros, capítulo en
+  curso (streaming incluido), cola de trabajos pendientes **y en
+  ejecución** y configuración, en disco NOVELAIA y en Drive si está
+  conectado. Solo recarga si ese guardado fue bien.
+- Una tarea en ejecución reanudable ya no bloquea la actualización: se
+  guarda en la marca de reanudación con la cola (respetando pausa,
+  trabajos en pausa y hora programada), se actualiza y al volver
+  recarga los libros desde la carpeta, restaura la cola y sigue donde
+  estaba. Solo un aviso breve: «✓ Actualizada a V514, todo guardado y
+  reanudado».
+- Si algo no se puede guardar o reanudar con seguridad (trabajo sin
+  reanudación automática, operación directa en curso, guardado
+  fallido), no se actualiza sola: espera o pide un clic con «Guardar y
+  actualizar». Nunca pierde trabajo por actualizar.
+
 ## V513 — 2026-12-11
 
 ### Actualización automática y botón «↻ Recargar desde la carpeta»

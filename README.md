@@ -1,4 +1,4 @@
-# Iris Alcázar — V513
+# Iris Alcázar — V515
 
 App de un solo archivo para escribir novelas con IA local: idea → Biblia y
 canon → escaleta → manuscrito → revisión editorial (continuidad, RAE,
@@ -91,9 +91,11 @@ node --check src/humanizador.js src/backup.js src/drive.js src/storage.js src/re
 Las versiones se suben a GitHub directamente, sin pedir permiso cada
 vez, por autorización permanente de David (2026-12-11). La app instalada
 se actualiza sola: comprueba `version.json` al arrancar y cada 5 minutos,
-espera a que no haya trabajo en curso, guarda todo en NOVELAIA (y en
-Drive si está conectado) y solo recarga si el guardado fue bien; al
-volver anuncia «Actualizada a V…» y reanuda la cola. Si no puede
+guarda todo en NOVELAIA (y en Drive si está conectado) —libros,
+capítulo en curso y cola pendiente y en ejecución— y solo recarga si
+el guardado fue bien; al volver anuncia «Actualizada a V…, todo
+guardado y reanudado» y sigue donde estaba. Si algo no se puede
+reanudar con seguridad, espera. Si no puede
 guardar, no recarga y enseña un botón «Guardar y actualizar».
 
 En la barra lateral, **↻ Recargar desde la carpeta** vuelve a leer
