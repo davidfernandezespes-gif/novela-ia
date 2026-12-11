@@ -774,7 +774,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V510</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V511</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1253,16 +1253,20 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
   <div class="row" style="justify-content:space-between;align-items:center;gap:10px">
     <div>
       <strong style="font-size:0.96rem">Ciclo completo de revisión editorial</strong>
-      <div style="font-size:0.78rem;color:var(--muted)" id="msMasterPipelineSummary">Continuidad total (0 fallos) + Revisión RAE total + Lector 0 total en un solo flujo con guardado de progreso.</div>
+      <div style="font-size:0.78rem;color:var(--muted)" id="msMasterPipelineSummary">Cuatro auditores (continuidad entre capítulos, RAE, lector 0 y voz humana): incremental, solo lo que cambió, con parada temprana e informe de cambios.</div>
     </div>
     <div class="row" style="gap:8px">
       <button type="button" class="btn" id="btnEstiloCard" title="Quita tics de IA y varía la prosa, sin tocar hechos ni nombres">✍ Pasada de estilo</button>
       <button type="button" class="btn" id="btnLector0Card" title="Lanza el lector 0 sobre todo el libro">📖 Lector 0</button>
       <button type="button" class="btn primary" id="btnRunAllThreeTotal">⚡ Auditoría + RAE + Lector 0 total</button>
       <button type="button" class="btn" id="btnSaveResumePipeline">💾 Guardar tarea / Continuar</button>
+      <button type="button" class="btn" id="btnPipePausar" style="display:none">⏸ Pausar revisión</button>
+      <button type="button" class="btn" id="btnPipeCancelar" style="display:none;border-color:var(--danger);color:var(--danger)">⏹ Cancelar revisión</button>
+      <button type="button" class="btn" id="btnPipeDeshacer" style="display:none" title="Restaura la copia previa a la revisión">↩ Deshacer revisión</button>
     </div>
   </div>
   <div id="msMasterPipelineStatus" class="info-box" style="display:none;margin-top:10px;font-size:0.82rem"></div>
+  <div id="msMasterPipelineInforme" class="info-box" style="display:none;margin-top:10px;font-size:0.82rem;white-space:pre-wrap"></div>
 </div>
 <div class="card" style="padding:0;overflow:hidden">
           <div class="top-tabs" id="msSubTabs" style="display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line);background:var(--surface-2);gap:0">
@@ -3297,7 +3301,10 @@ async function callOpenAICompatible(engine, prompt, temp, signal, system) {
     if (!models.length) throw new Error(`${engine.label} está activo pero no tiene ningún modelo cargado. Carga uno y vuelve a intentarlo.`);
     try {
       const r2 = await fetch(base + "/api/v0/models", { signal });
-      if (r2.ok) { const d2 = await r2.json(); cargados = (Array.isArray(d2.data) ? d2.data : []).filter(m => m && m.state === "loaded").map(m => m.id).filter(id => models.includes(id) && isChat(id)); }
+      if (r2.ok) { const d2 = await r2.json(); const datos = Array.isArray(d2.data) ? d2.data : []; cargados = datos.filter(m => m && m.state === "loaded").map(m => m.id).filter(id => models.includes(id) && isChat(id));
+        // V511: contexto realmente cargado, para el presupuesto de prompts
+        const conCtx = datos.find(m => m && m.state === "loaded" && +m.loaded_context_length > 0);
+        if (conCtx) window.NIA_CTX_MODELO = +conCtx.loaded_context_length; }
     } catch (e) { if (e.name === "AbortError") throw e; }
     LOCAL_MODELOS_CACHE = { base, at: Date.now(), models, cargados };
   }
@@ -3405,7 +3412,26 @@ async function callCloudChat(c, prompt, temp, signal, system) {
 }
 
 async function runPrompt(prompt, tier = "default", system = null, opts = null) {
-  const sys = system || buildSystemPrompt(CUR_BOOK);
+  let sys = system || buildSystemPrompt(CUR_BOOK);
+  // V511: ningún prompt supera el contexto del modelo local. David
+  // vio «demasiado largo para el contexto del modelo (25370 tokens)»
+  // en la revisión: el capítulo entero más el sistema completo del
+  // libro (guías, referencias, canon). Se calcula antes de enviar,
+  // con margen para la respuesta, y si no cabe se recorta el sistema
+  // y el centro del prompt sin enseñar ningún error. En la nube (con
+  // contextos enormes) no se recorta.
+  if ((AI_CFG.provider === "lmstudio" || AI_CFG.provider === "auto") &&
+      typeof ajustarPromptAContexto === "function") {
+    const ajuste = ajustarPromptAContexto(sys, prompt, {
+      contextoTokens: (opts && opts.contextoTokens) || window.NIA_CTX_MODELO || CTX_DEFECTO_TOKENS,
+      maxTokensRespuesta: (opts && opts.maxTokens) || 2500,
+    });
+    if (ajuste.recortado) {
+      sys = ajuste.system;
+      prompt = ajuste.prompt;
+      window.NIA_ULTIMO_RECORTE = ajuste;
+    }
+  }
   const ctx = JOB_CTX;
   const generacion = JOB_GENERATION;
   JOB_CTX = null;               // mientras espera la respuesta, la pantalla no queda atada al trabajo
@@ -4345,7 +4371,7 @@ async function lmStudioInventory(chatUrl) {
     if (r.ok) {
       const d = await r.json();
       const arr = Array.isArray(d.data) ? d.data : [];
-      if (arr.length) return arr.map(m => ({ id: m.id, type: m.type || "", state: m.state || "", arch: m.arch || "", quant: m.quantization || "", ctx: +m.max_context_length || 0 }));
+      if (arr.length) return arr.map(m => ({ id: m.id, type: m.type || "", state: m.state || "", arch: m.arch || "", quant: m.quantization || "", ctx: +m.max_context_length || 0, ctxCargado: +m.loaded_context_length || 0 }));
     }
   } catch (e) {}
   try {
@@ -5456,7 +5482,7 @@ setInterval(() => { if (!niaPestanaActiva("capitulos") && !niaPestanaActiva("man
   };
   colocar(); setTimeout(colocar, 1500);
   const st = document.getElementById("msMasterPipelineSummary");
-  if (st) st.textContent = "Se ejecuta sola al terminar el último capítulo: continuidad, RAE y lector 0, repetido hasta que no quede ningún fallo.";
+  if (st) st.textContent = "Se ejecuta sola al terminar el último capítulo: cuatro auditores (continuidad entre capítulos, RAE, lector 0 y voz humana), solo sobre lo que cambió y parando en cuanto no queda nada real que corregir.";
 })();
 
 // ===== Revisión automática: al terminar el último capítulo se revisa sola, sin botón =====
@@ -5778,7 +5804,7 @@ REGLAS INQUEBRANTABLES:
 - Distingue siempre entre HECHO PROBADO en el texto e INTERPRETACIÓN o HIPÓTESIS editorial.`;
 function editorialMemory() {
   const m = CUR_BOOK && CUR_BOOK.memoriaEditorial;
-  return m ? "MEMORIA DE RONDAS ANTERIORES (respétala; no repitas lo ya corregido):\n" + m : "MEMORIA DE RONDAS ANTERIORES: ninguna todavía.";
+  return m ? "MEMORIA DE RONDAS ANTERIORES (respétala; no repitas lo ya corregido):\n" + String(m).slice(0, 1500) : "MEMORIA DE RONDAS ANTERIORES: ninguna todavía.";
 }
 function editorialPreamble(phase) {
   const nombres = ["", "AUDITOR DE CONTINUIDAD", "CORRECTOR NORMATIVO RAE", "LECTOR 0"];
@@ -5809,73 +5835,32 @@ function parseLooseJsonObject(raw) {
 }
 
 $("#btnAuditWholeBook").onclick = async () => {
+  // V511: ya no se manda la obra entera en un solo prompt (25.370
+  // tokens y error de contexto en el Gemma de David). Se usa la
+  // misma auditoría por bloques con caché de la revisión automática:
+  // fichas compactas por capítulo y coherencia entre capítulos.
   const btn = $("#btnAuditWholeBook");
-  const written = (CUR_BOOK.capitulos || []).map((c, i) => ({ c, i })).filter(x => x.c && x.c.texto && x.c.texto.trim());
+  const written = (CUR_BOOK.capitulos || []).filter(c => c && c.texto && c.texto.trim());
   if (!written.length) {
     setMsAuditStatus("No hay ningún capítulo con texto escrito todavía para auditar.", true);
     return;
   }
-
   btn.disabled = true;
   const origTxt = btn.textContent;
-  btn.textContent = "⏳ Auditando obra...";
-  setMsAuditStatus(`Escaneando fichas de ${written.length} capítulo(s) en caché...`, false);
-
+  btn.textContent = "⏳ Auditando por bloques...";
   try {
-    const fichas = [];
-    for (let k = 0; k < written.length; k++) {
-      const item = written[k];
-      setMsAuditStatus(`Ficha ${k + 1}/${written.length} (Cap. ${item.i + 1})...`, false);
-      const fTxt = await ensureChapterCacheFicha(item.i);
-      fichas.push(`Cap. ${item.i + 1}: ${fTxt}`);
-    }
-
-    setMsAuditStatus(`Analizando continuidad global de ${written.length} capítulo(s) con la IA...`, false);
-    const notesTxt = (CUR_BOOK.notasAuditoria || []).map(n => `[${n.scope}] ${n.texto}`).join("\n");
-    const alreadyResolved = [
-      ...((CUR_BOOK.resolvedAuditIssues) || []),
-      ...(((CUR_BOOK.auditData && CUR_BOOK.auditData.fallos) || []).filter(x => x && x.resuelto).map(x => `Cap. ${x.capitulo}: ${x.problema}`))
-    ];
-    const resolvedBlock = alreadyResolved.length
-      ? `\nFALLOS YA REPARADOS PREVIAMENTE (NO los vuelvas a reportar si ya están corregidos en el texto):\n${[...new Set(alreadyResolved)].map(r => "- " + r).join("\n")}\n`
-      : "";
-    const promptAudit = `${editorialPreamble(1)}
-
-Audita toda la obra usando estas fichas y revisa solo inconsistencias reales de nombres, heridas, objetos, saltos temporales o enlaces entre capítulos. No inventes fallos ni repitas fallos ya corregidos. Devuelve SOLO JSON válido, sin texto antes ni después. Dentro de los textos no uses comillas dobles (usa comillas simples) ni saltos de línea. Formato {"resumen":"...","fallos":[{"capitulo":1,"tipo":"Continuidad|Personaje|Objeto|Tiempo|Enlace","problema":"...","gravedad":"Crítico|Menor|Duda","evidencia":"frase corta copiada del texto, sin comillas dobles ni saltos de línea","correccion":"...","hecho_o_hipotesis":"HECHO|HIPÓTESIS"}],"verificado":["elementos concretos revisados y confirmados"],"no_verificable":["datos no verificables en este tramo"],"estado":{"hechos":["..."],"pendientes":["..."],"criterios_autor":["..."]}}:\nCanon: ${CUR_BOOK.canon || ""}\n${notesTxt ? "Notas:\n" + notesTxt : ""}${resolvedBlock}\nFICHAS:\n${fichas.join("\n")}`;
-    const raw = await runPrompt(promptAudit, "strict");
-    const obj = parseLooseJsonObject(raw);
-    saveEditorialMemory(obj);
-
-    if (obj) {
-      MS_AUDIT_DATA = {
-        resumen: obj.resumen || "Auditoría de continuidad completada.",
-        fallos: (Array.isArray(obj.fallos) ? obj.fallos : []).map(x => ({
-          capitulo: +x.capitulo || 1,
-          tipo: x.tipo || "Continuidad",
-          problema: x.problema || "",
-          resuelto: false
-        }))
-      };
-    } else {
-      MS_AUDIT_DATA = {
-        resumen: String(raw || "Auditoría completada.").slice(0, 600),
-        fallos: []
-      };
-    }
-
-    CUR_BOOK.auditData = MS_AUDIT_DATA;
-    saveStore();
-    renderMsAuditFindings();
-    const pendCount = (MS_AUDIT_DATA.fallos || []).filter(f => !f.resuelto).length;
+    const r = await executeSingleAuditPass(CUR_BOOK, {
+      onProgreso: (hecho, total, detalle) => setMsAuditStatus("Auditoría entre capítulos · " + detalle + " · " + hecho + "/" + total, false),
+    });
     setMsAuditStatus(
-      pendCount > 0
-        ? `Auditoría completada: se encontraron ${pendCount} fallo(s) de continuidad. Pulsa el botón de abajo para arreglarlos.`
-        : "✓ Auditoría limpia: 0 fallos de continuidad detectados.",
+      r.pendingCount > 0
+        ? "Auditoría completada: " + r.pendingCount + " fallo(s) verificado(s)" + (r.dudosos ? " y " + r.dudosos + " dudoso(s) sin aplicar" : "") + ". Pulsa el botón de abajo para arreglarlos."
+        : "✓ Auditoría limpia: 0 fallos nuevos de continuidad entre capítulos" + (r.dudosos ? " (" + r.dudosos + " dudoso(s) sin aplicar)" : "") + ".",
       false
     );
   } catch (err) {
-    const msg = String((err && err.message) || err || "Error durante la auditoría.");
-    setMsAuditStatus("No se pudo auditar: " + msg, true);
+    if (err && err.name === "AbortError") throw err;
+    setMsAuditStatus("No se pudo auditar: " + String((err && err.message) || err), true);
   } finally {
     btn.disabled = false;
     btn.textContent = origTxt;
@@ -6067,7 +6052,7 @@ async function lector0Rapido() {
     palHechas += cuenta(cap.texto);
   }
   const resFin = document.getElementById("msMasterPipelineSummary");
-  if (resFin) resFin.textContent = "Se ejecuta sola al terminar el último capítulo: continuidad, RAE y lector 0, repetido hasta que no quede ningún fallo.";
+  if (resFin) resFin.textContent = "Se ejecuta sola al terminar el último capítulo: cuatro auditores, incremental y con parada temprana.";
   rep.style.color = "var(--ok)";
   rep.innerHTML = `<div style="font-weight:700;margin-bottom:6px">✓ Lector 0 rápido terminado${CANCEL_REQUESTED ? " (cancelado)" : ""}:</div>` +
     (logs.length ? logs.map(x => `<div style="margin-top:3px">• ${esc(x)}</div>`).join("") : `<div style="margin-top:3px">• No he encontrado fallos graves en ningún capítulo.</div>`);
@@ -6585,13 +6570,13 @@ function nombresProtegidosOk(antes, despues, nombres) {
   });
 }
 
-// src/backup.js — V510
+// src/backup.js — V511
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-const BACKUP_VERSION = "V510";
+const BACKUP_VERSION = "V511";
 const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 function snapshotId(fechaIso) {
@@ -6700,7 +6685,7 @@ function crearArmadorRestaurar(opts = {}) {
   };
 }
 
-// src/drive.js — V510
+// src/drive.js — V511
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -6710,7 +6695,7 @@ const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 const DRIVE_APP_PROP_KEY = "irisAlcazar";
 const DRIVE_APP_PROP_VALUE = "copia-drive";
-const DRIVE_VERSION = "V510";
+const DRIVE_VERSION = "V511";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json
@@ -6861,7 +6846,7 @@ function clientIdValido(id) {
   return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(id || "").trim());
 }
 
-// src/storage.js — V510
+// src/storage.js — V511
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -7220,7 +7205,300 @@ function fusionarLibros(memoria, disco) {
   return { libros: Array.from(porId.values()), deMemoria: deMemoria, deDisco: deDisco };
 }
 
-// src/glue.js — V510 (solo navegador, lo inyecta build.mjs en index.html)
+// src/revision.js — V511
+// Revisión automática del libro (continuidad + RAE + lector 0), lógica
+// pura sin DOM: caché por hash, deduplicación y verificación de fallos,
+// correcciones por fragmentos verificados, parada temprana e informe.
+// David: «PUEDES MEJORAR ESTO, VA MUY LENTO Y CREO QUE MAL».
+//
+// Por qué iba lento y mal (V510): RAE repetía TODOS los capítulos en
+// cada ronda (hasta 5) si uno solo cambiaba; el lector 0 reescribía el
+// capítulo entero (hasta 4 rondas) y como el modelo nunca devuelve el
+// texto idéntico, siempre hacía el máximo de rondas; la auditoría
+// repetía hasta 6 rondas completas y el modelo inventaba fallos nuevos
+// en cada una (sin deduplicar ni verificar la evidencia), y las
+// correcciones de continuidad reescribían el capítulo entero sin
+// comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
+// tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
+// no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
+const REVISION_VERSION = "V511";
+const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
+
+// Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
+function hashTexto(s) {
+  const t = String(s || "");
+  let h = 0x811c9dc5;
+  for (let i = 0; i < t.length; i++) {
+    h ^= t.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return t.length.toString(36) + "-" + h.toString(36);
+}
+
+// Normaliza para comparar: minúsculas, sin acentos ni puntuación,
+// espacios colapsados. Dos fallos redactados casi igual dan la misma
+// clave y se deduplican entre rondas.
+function normalizarRev(s) {
+  return String(s || "")
+    .toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9ñ ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+function claveFallo(f) {
+  if (!f) return "";
+  return (Math.max(1, +f.capitulo || 1)) + "|" +
+    normalizarRev(f.tipo || "continuidad").slice(0, 24) + "|" +
+    normalizarRev(f.problema || "").slice(0, 120);
+}
+
+// ¿La evidencia citada está de verdad en el capítulo? Comparación con
+// espacios colapsados y sin distinguir mayúsculas. Sin evidencia
+// localizable, el fallo no se puede verificar.
+function evidenciaEnTexto(evidencia, texto) {
+  const ev = String(evidencia || "").replace(/\s+/g, " ").trim();
+  if (ev.length < 12) return false;
+  const tx = String(texto || "").replace(/\s+/g, " ");
+  if (tx.includes(ev)) return true;
+  return tx.toLowerCase().includes(ev.toLowerCase());
+}
+
+// Clasifica los fallos de una ronda:
+// - nuevos: verificados (evidencia en el texto, no es Duda ni
+//   HIPÓTESIS) y no vistos antes -> se corrigen.
+// - repetidos: ya vistos en rondas anteriores -> se ignoran (esto es
+//   lo que hace que el bucle converja en vez de inventar sin fin).
+// - dudosos: sin evidencia localizable o marcados Duda/HIPÓTESIS ->
+//   se enseñan en el informe, NO se aplican.
+// vistos: array de claves ya tratadas. textoPorCap: {capNum: texto}.
+function clasificarFallos(fallos, vistos, textoPorCap) {
+  const ya = new Set(Array.isArray(vistos) ? vistos : []);
+  const nuevos = [], repetidos = [], dudosos = [];
+  for (const f of (Array.isArray(fallos) ? fallos : [])) {
+    if (!f || !String(f.problema || "").trim()) continue;
+    const clave = claveFallo(f);
+    if (ya.has(clave)) { repetidos.push(f); continue; }
+    const esDuda = /duda/i.test(String(f.gravedad || "")) ||
+      /hip[oó]tesis/i.test(String(f.hecho_o_hipotesis || ""));
+    const texto = (textoPorCap || {})[Math.max(1, +f.capitulo || 1)] || "";
+    if (esDuda || !evidenciaEnTexto(f.evidencia, texto)) {
+      dudosos.push(Object.assign({}, f, {
+        motivoDuda: esDuda ? "marcado como duda/hipótesis por el propio modelo"
+          : "la evidencia citada no aparece en el capítulo",
+      }));
+      ya.add(clave); // no volver a enseñarlo en cada ronda
+      continue;
+    }
+    nuevos.push(f);
+    ya.add(clave);
+  }
+  return { nuevos, repetidos, dudosos, vistos: [...ya] };
+}
+
+// Parada temprana: sin fallos nuevos reales no hay otra ronda, aunque
+// queden dudosos o repetidos. Nunca se fuerzan las rondas máximas.
+function debeSeguirRonda(nuevos, ronda, maxRondas) {
+  return (nuevos || 0) > 0 && ronda < (maxRondas || 1);
+}
+
+// Capítulos que hay que (re)revisar en una fase: los escritos cuyo
+// hash no coincide con la caché de esa fase. En la ronda siguiente
+// solo entran los que cambiaron en la anterior.
+function capitulosPendientes(capitulos, cacheFase) {
+  const cache = cacheFase || {};
+  const idxs = [];
+  (capitulos || []).forEach((c, i) => {
+    if (!c || !c.texto || !c.texto.trim()) return;
+    if (cache[i] !== hashTexto(c.texto)) idxs.push(i);
+  });
+  return idxs;
+}
+function marcarRevisado(cacheFase, idx, texto) {
+  const cache = Object.assign({}, cacheFase || {});
+  cache[idx] = hashTexto(texto || "");
+  return cache;
+}
+
+// Aplica correcciones por fragmentos {antes, despues, motivo, fallo}
+// verificando cada una antes de tocar el texto:
+// - «antes» tiene que existir tal cual en el capítulo;
+// - si aparece varias veces y es corto, es ambiguo -> se rechaza
+//   (antes se sustituían TODAS las apariciones sin mirar);
+// - «despues» no puede ser desproporcionado respecto a «antes»
+//   (protege de reescrituras encubiertas o texto inventado).
+// Devuelve { texto, aplicados, rechazados, fallosResueltos }.
+function aplicarCambiosVerificados(texto, cambios) {
+  let tx = String(texto || "");
+  let aplicados = 0;
+  const rechazados = [];
+  const fallosResueltos = [];
+  for (const ch of (Array.isArray(cambios) ? cambios : [])) {
+    const antes = ch && typeof ch.antes === "string" ? ch.antes : "";
+    const despues = ch && typeof ch.despues === "string" ? ch.despues : "";
+    const rechazar = (motivo) => rechazados.push({ antes: antes.slice(0, 120), motivo });
+    if (!antes || !despues || antes === despues) { rechazar("cambio vacío o idéntico"); continue; }
+    if (despues.length > antes.length * 3 + 200) { rechazar("la corrección es desproporcionada respecto al fragmento"); continue; }
+    const veces = tx.split(antes).length - 1;
+    if (veces === 0) { rechazar("el fragmento no aparece en el capítulo"); continue; }
+    if (veces > 1 && antes.length < 40) { rechazar("fragmento ambiguo: aparece " + veces + " veces"); continue; }
+    tx = tx.split(antes).join(despues);
+    aplicados++;
+    if (ch.fallo != null && !fallosResueltos.includes(ch.fallo)) fallosResueltos.push(ch.fallo);
+  }
+  return { texto: tx, aplicados, rechazados, fallosResueltos };
+}
+
+// Red de seguridad para cualquier reescritura completa que quede:
+// solo se acepta si el tamaño es parecido y no se pierde el texto.
+function verificarReescritura(antes, despues) {
+  const a = String(antes || ""), d = String(despues || "").trim();
+  if (!d) return { ok: false, motivo: "respuesta vacía" };
+  const ratio = d.length / Math.max(1, a.length);
+  if (ratio < 0.85 || ratio > 1.15) {
+    return { ok: false, motivo: "cambia el tamaño un " + Math.round(Math.abs(1 - ratio) * 100) + " %" };
+  }
+  return { ok: true, motivo: "" };
+}
+
+// Tiempo transcurrido legible para el progreso (mm:ss o h:mm:ss).
+function formatearDuracion(ms) {
+  const s = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), seg = s % 60;
+  const p = (n) => String(n).padStart(2, "0");
+  return h > 0 ? h + ":" + p(m) + ":" + p(seg) : m + ":" + p(seg);
+}
+
+// Línea de progreso: fase, ronda, capítulo hecho/total, % y tiempo.
+function textoProgresoRev(o) {
+  const op = o || {};
+  const total = Math.max(0, op.total || 0), hecho = Math.min(total, Math.max(0, op.hecho || 0));
+  const pct = total ? Math.round((hecho / total) * 100) : 100;
+  let t = "[" + (op.titulo || "Libro") + " · " + (op.fase || "") +
+    (op.ronda ? " · Ronda " + op.ronda + "/" + (op.maxRondas || op.ronda) : "") + "] ";
+  t += op.detalle || "";
+  if (total) t += " · " + hecho + "/" + total + " (" + pct + " %)";
+  if (op.inicio) t += " · " + formatearDuracion((op.ahora || Date.now()) - op.inicio);
+  return t;
+}
+
+// Informe final por capítulos: qué se cambió en cada fase, qué quedó
+// como dudoso sin tocar y si hay copia previa para deshacer.
+function informeRevision(entradas, dudosos, opts) {
+  const op = opts || {};
+  const lineas = [];
+  const porCap = new Map();
+  for (const e of (Array.isArray(entradas) ? entradas : [])) {
+    if (!e || !(e.cambios > 0)) continue;
+    const cap = Math.max(1, +e.capitulo || 1);
+    if (!porCap.has(cap)) porCap.set(cap, []);
+    porCap.get(cap).push(e.fase + ": " + e.cambios + " cambio(s)" +
+      (e.rechazados ? " (" + e.rechazados + " rechazado(s) por seguridad)" : ""));
+  }
+  const totalCambios = (Array.isArray(entradas) ? entradas : [])
+    .reduce((a, e) => a + (e && e.cambios > 0 ? e.cambios : 0), 0);
+  lineas.push("Revisión automática terminada" + (op.cancelada ? " (cancelada: lo hecho queda guardado)" : "") +
+    ": " + totalCambios + " cambio(s) aplicado(s) en " + porCap.size + " capítulo(s)" +
+    (op.duracionMs ? " en " + formatearDuracion(op.duracionMs) : "") + ".");
+  for (const cap of [...porCap.keys()].sort((a, b) => a - b)) {
+    lineas.push("Cap. " + cap + " — " + porCap.get(cap).join(" · "));
+  }
+  const dud = Array.isArray(dudosos) ? dudosos : [];
+  if (dud.length) {
+    lineas.push(dud.length + " fallo(s) dudoso(s) SIN aplicar (revísalos tú si quieres):");
+    dud.slice(0, 12).forEach((f) => lineas.push(
+      "· Cap. " + Math.max(1, +f.capitulo || 1) + ": " + String(f.problema || "").slice(0, 160) +
+      (f.motivoDuda ? " [" + f.motivoDuda + "]" : "")));
+    if (dud.length > 12) lineas.push("· …y " + (dud.length - 12) + " más.");
+  }
+  if (op.respaldo) lineas.push("Copia previa guardada («" + op.respaldo + "»): puedes deshacer la revisión restaurándola desde Copias de seguridad.");
+  return lineas.join("\n");
+}
+
+// ===== Presupuesto de contexto (V511, error real de David) =====
+// «el texto enviado es demasiado largo para el contexto del modelo
+// (25370 tokens)»: ningún prompt debe superar el contexto del modelo
+// configurado. Se calcula el tamaño antes de enviar, dejando margen
+// para la respuesta; si no cabe, se recorta el sistema y luego el
+// centro del prompt (principio y final se conservan), y el trabajo
+// por capítulos se trocea por párrafos en vez de mandar el libro
+// entero. Coherencia entre capítulos = fichas/resúmenes compactos.
+const CTX_DEFECTO_TOKENS = 16384;
+// Estimación conservadora para español (~3,4 caracteres por token).
+function estimarTokens(s) {
+  return Math.ceil(String(s || "").length / 3.4);
+}
+function presupuestoEntrada(contextoTokens, maxTokensRespuesta) {
+  const ctx = Number(contextoTokens) > 0 ? Number(contextoTokens) : CTX_DEFECTO_TOKENS;
+  const resp = Number(maxTokensRespuesta) > 0 ? Number(maxTokensRespuesta) : 2500;
+  return Math.max(2000, ctx - resp - 512);
+}
+function recorteCabezaCola(t, maxChars) {
+  const s = String(t || "");
+  if (s.length <= maxChars) return s;
+  const marca = "\n[…recortado para caber en el contexto del modelo…]\n";
+  if (maxChars <= marca.length + 40) return s.slice(0, Math.max(0, maxChars));
+  const util = maxChars - marca.length;
+  const cabeza = Math.ceil(util * 0.65);
+  return s.slice(0, cabeza) + marca + s.slice(-(util - cabeza));
+}
+// Ajusta sistema+prompt al presupuesto. Devuelve también si recortó,
+// para poder registrarlo sin enseñar un error a David.
+function ajustarPromptAContexto(system, prompt, opts) {
+  const op = opts || {};
+  const presupuesto = presupuestoEntrada(op.contextoTokens, op.maxTokensRespuesta);
+  let sys = String(system || ""), pro = String(prompt || "");
+  const antes = estimarTokens(sys) + estimarTokens(pro);
+  if (antes <= presupuesto) {
+    return { system: sys, prompt: pro, recortado: false, tokensAntes: antes, tokensDespues: antes, presupuesto };
+  }
+  // Primero el sistema (guías/referencias/canon): máximo 25 % del
+  // presupuesto; el prompt conserva el resto.
+  const maxSysChars = Math.floor(presupuesto * 0.25 * 3.4);
+  sys = recorteCabezaCola(sys, maxSysChars);
+  const queda = Math.max(1000, presupuesto - estimarTokens(sys));
+  pro = recorteCabezaCola(pro, Math.floor(queda * 3.4));
+  return {
+    system: sys, prompt: pro, recortado: true,
+    tokensAntes: antes,
+    tokensDespues: estimarTokens(sys) + estimarTokens(pro),
+    presupuesto,
+  };
+}
+function esErrorContexto(msg) {
+  return /demasiado largo para el contexto|exceeds|context length|too many tokens|maximum context/i
+    .test(String(msg || ""));
+}
+// Trocea un capítulo en bloques por párrafos de como mucho maxChars,
+// sin partir párrafos salvo que uno solo ya supere el límite.
+function trocearPorParrafos(texto, maxChars) {
+  const limite = Math.max(500, Number(maxChars) || 9000);
+  const t = String(texto || "");
+  if (t.length <= limite) return t ? [t] : [];
+  const bloques = [];
+  let actual = "";
+  const empujar = () => { if (actual.trim()) bloques.push(actual); actual = ""; };
+  for (const parrafo of t.split(/\n{2,}/)) {
+    if (parrafo.length > limite) {
+      empujar();
+      let resto = parrafo;
+      while (resto.length > limite) {
+        let corte = resto.lastIndexOf(". ", limite);
+        if (corte < limite * 0.4) corte = limite;
+        bloques.push(resto.slice(0, corte + 1));
+        resto = resto.slice(corte + 1).trimStart();
+      }
+      if (resto.trim()) actual = resto;
+      continue;
+    }
+    if (actual && actual.length + parrafo.length + 2 > limite) empujar();
+    actual = actual ? actual + "\n\n" + parrafo : parrafo;
+  }
+  empujar();
+  return bloques;
+}
+
+// src/glue.js — V511 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -7971,7 +8249,7 @@ async function pasadaEstilo() {
       logs.push("Cap. " + (idx + 1) + ": " + aplicados + " cambio(s) de " + (modo === "dialogos" ? "diálogo" : "prosa") + " (ronda " + ronda + (rechazados ? ", " + rechazados + " descartado(s) por seguridad" : "") + ").");
     }
   }
-  if (res) res.textContent = "Se ejecuta sola al terminar el último capítulo: continuidad, RAE y lector 0, repetido hasta que no quede ningún fallo.";
+  if (res) res.textContent = "Se ejecuta sola al terminar el último capítulo: cuatro auditores, incremental y con parada temprana.";
   rep.style.color = "var(--ok)";
   rep.innerHTML = `<div style="font-weight:700;margin-bottom:6px">✓ Pasada de estilo terminada${CANCEL_REQUESTED ? " (cancelada)" : ""}: ${total} cambio(s).</div>` +
     (logs.length ? logs.map(x => `<div style="margin-top:3px">• ${esc(x)}</div>`).join("") : `<div style="margin-top:3px">• No había nada que cambiar con seguridad.</div>`);
@@ -9132,18 +9410,28 @@ $("#btnFixAllAuditErrors").onclick = async () => {
   }
 };
 
-async function executeSingleAuditPass(targetBook) {
+async function executeSingleAuditPass(targetBook, opts) {
+  // V511: auditor de continuidad/coherencia ENTRE capítulos. Cada
+  // capítulo ya tuvo su auditoría al escribirse: aquí no se rehace lo
+  // interno, se busca lo que solo se ve con el libro entero. Bloques
+  // con caché por hash (si las fichas no cambiaron, no se llama a la
+  // IA) y fallos clasificados: nuevos verificados / repetidos /
+  // dudosos sin aplicar (src/revision.js).
+  opts = opts || {};
   const b = targetBook || CUR_BOOK;
-  if (!b) return { ok: false, pendingCount: 0 };
+  if (!b) return { ok: false, pendingCount: 0, dudosos: 0, repetidos: 0 };
   const isViewing = !!(CUR_BOOK && CUR_BOOK.id === b.id);
   const written = (b.capitulos || []).map((c, i) => ({ c, i })).filter(x => x.c && x.c.texto && x.c.texto.trim());
   if (!written.length) {
     if (isViewing) setMsAuditStatus("No hay ningún capítulo con texto escrito todavía para auditar.", true);
-    return { ok: false, pendingCount: 0 };
+    return { ok: false, pendingCount: 0, dudosos: 0, repetidos: 0 };
   }
+  const gate = async () => { if (opts.gate) await opts.gate(); };
   const fichas = [];
   for (let k = 0; k < written.length; k++) {
+    await gate();
     const item = written[k];
+    if (opts.onProgreso) opts.onProgreso(k, written.length, "fichas de capítulos (caché)");
     if (isViewing) setMsAuditStatus("Ficha " + (k + 1) + "/" + written.length + " (Cap. " + (item.i + 1) + ")...", false);
     const cap = b.capitulos[item.i];
     let fTxt = "";
@@ -9151,7 +9439,7 @@ async function executeSingleAuditPass(targetBook) {
       CACHE_CNT++;
       fTxt = cap.resumen;
     } else {
-      const r = await runPrompt("Ficha breve (máx 70 pal.) del Cap. " + (item.i + 1) + ": nombres, rasgos, heridas, objetos, tiempo/lugar, hechos y cierre:\n\"\"\"" + cap.texto.slice(0, 6000) + "\"\"\"", "strict").catch(() => "");
+      const r = await runPrompt("Ficha breve (máx 70 pal.) del Cap. " + (item.i + 1) + ": nombres, rasgos, heridas, objetos, tiempo/lugar, hechos y cierre:\n\"\"\"" + cap.texto.slice(0, 4000) + "\"\"\"", "strict", "Resumes capítulos en fichas breves en español.", { maxTokens: 300 }).catch(() => "");
       if (r) { cap.resumen = r; cap.resumenLen = cap.texto.length; saveSpecificBook(b, true); }
       fTxt = cap.resumen || cap.texto.slice(0, 350);
     }
@@ -9165,59 +9453,78 @@ async function executeSingleAuditPass(targetBook) {
   const resolvedBlock = alreadyResolved.length
     ? "\nFALLOS YA REPARADOS PREVIAMENTE (NO los vuelvas a reportar si ya están corregidos en el texto):\n" + [...new Set(alreadyResolved)].slice(-40).map(r => "- " + String(r).slice(0, 160)).join("\n") + "\n"
     : "";
-  // Auditoría por bloques de capítulos: cada llamada revisa 8 capítulos a fondo y ve un resumen corto del resto
   const TAM_BLOQUE = 8;
   const SISTEMA_AUDIT = "Eres un auditor de continuidad de novelas. Lees fichas de capítulos y devuelves solo JSON válido en español. No reescribas la novela.";
   const formato = '{"resumen":"...","fallos":[{"capitulo":1,"tipo":"Continuidad|Personaje|Objeto|Tiempo|Enlace","problema":"...","gravedad":"Crítico|Menor|Duda","evidencia":"cita literal del texto","correccion":"...","hecho_o_hipotesis":"HECHO|HIPÓTESIS"}],"verificado":["..."],"no_verificable":["..."],"estado":{"hechos":["..."],"pendientes":["..."],"criterios_autor":["..."]}}';
   const bloques = [];
   for (let k = 0; k < fichas.length; k += TAM_BLOQUE) bloques.push(fichas.slice(k, k + TAM_BLOQUE));
-  // V362: progreso guardado tras cada bloque; si se corta, al volver a pulsar sigue desde el mismo bloque
-  const prog = b.auditProgreso;
-  let desde = 0;
-  let fallos = [], resumenes = [], verificados = [];
-  if (prog && prog.totalBloques === bloques.length && prog.hecho > 0 && prog.hecho < bloques.length) {
-    desde = prog.hecho; fallos = prog.fallos || []; resumenes = prog.resumenes || []; verificados = prog.verificados || [];
-    if (isViewing) setMsAuditStatus("Continúo la auditoría desde el bloque " + (desde + 1) + "/" + bloques.length + " (lo anterior ya está guardado).", false);
-  }
-  let ultimoEstado = null;
-  for (let bi = desde; bi < bloques.length; bi++) {
+  if (!b.revisionCacheBloques || typeof b.revisionCacheBloques !== "object") b.revisionCacheBloques = {};
+  let fallos = [], resumenes = [], verificados = [], bloquesCache = 0;
+  for (let bi = 0; bi < bloques.length; bi++) {
+    await gate();
+    const hashBloque = hashTexto(bloques[bi].join("\n") + "|" + String(b.canon || "").slice(0, 1500));
+    const enCache = b.revisionCacheBloques[bi];
+    if (enCache && enCache.hash === hashBloque && Array.isArray(enCache.fallos)) {
+      bloquesCache++;
+      fallos.push(...enCache.fallos);
+      if (enCache.resumen) resumenes.push(enCache.resumen);
+      verificados.push(...(enCache.verificado || []));
+      if (opts.onProgreso) opts.onProgreso(bi + 1, bloques.length, "bloque " + (bi + 1) + " sin cambios (caché, sin llamar a la IA)");
+      continue;
+    }
+    if (opts.onProgreso) opts.onProgreso(bi, bloques.length, "auditando bloque " + (bi + 1) + " de " + bloques.length);
     if (isViewing) setMsAuditStatus("Auditando bloque " + (bi + 1) + "/" + bloques.length + " (" + bloques[bi].length + " capítulos)...", false);
     const restoAll = fichas.filter(f => !bloques[bi].includes(f));
     const paso = Math.max(1, Math.ceil(restoAll.length / 60));
     const resto = restoAll.filter((f, k) => k % paso === 0).map(f => f.slice(0, 120)).join("\n");
-    const promptAudit = editorialPreamble(1) + "\n\nAudita la coherencia de estos capítulos (bloque " + (bi + 1) + " de " + bloques.length + "): nombres, heridas, objetos, saltos temporales y enlaces entre capítulos. Revisa solo inconsistencias reales; no inventes fallos ni repitas fallos ya corregidos. Devuelve SOLO JSON válido " + formato + ":\nCanon: " + String(b.canon || "").slice(0, 3000) + "\n" + (notesTxt ? "Notas:\n" + notesTxt.slice(0, 2000) + "\n" : "") + resolvedBlock + "\nFICHAS A AUDITAR:\n" + bloques[bi].join("\n") + (resto ? "\n\nRESUMEN CORTO DEL RESTO DE LA OBRA (solo para contrastar, no auditar):\n" + resto : "");
+    const promptAudit = "Eres el auditor de continuidad/coherencia de la revisión final. Cada capítulo YA fue auditado al escribirse: no repitas fallos internos de un capítulo. Busca SOLO contradicciones ENTRE capítulos: personajes y nombres, cronología, lugares, hilos de la trama, objetos y datos que se contradicen de un capítulo a otro (bloque " + (bi + 1) + " de " + bloques.length + "). Lista de comprobación: ¿cada personaje es el mismo en todo el libro? ¿la cronología cuadra? ¿los lugares y objetos no cambian sin explicación? ¿los hilos abiertos se cierran o se retoman? Revisa solo inconsistencias reales; no inventes fallos ni repitas fallos ya corregidos. Si no hay ninguno, devuelve fallos vacío. Devuelve SOLO JSON válido " + formato + ":\nCanon: " + String(b.canon || "").slice(0, 1500) + "\n" + (notesTxt ? "Notas:\n" + notesTxt.slice(0, 1000) + "\n" : "") + resolvedBlock + "\nFICHAS A AUDITAR:\n" + bloques[bi].join("\n") + (resto ? "\n\nRESUMEN CORTO DEL RESTO DE LA OBRA (solo para contrastar, no auditar):\n" + resto : "");
     let raw = "", obj = null, ultimoErr = null;
-    for (let intento = 1; intento <= 3; intento++) {
-      raw = await runPrompt(promptAudit, "strict", SISTEMA_AUDIT, { maxTokens: 3000 });
+    for (let intento = 1; intento <= 2; intento++) {
+      raw = await runPrompt(promptAudit, "strict", SISTEMA_AUDIT, { maxTokens: 1800 });
       try { obj = parseLooseJsonObject(raw); ultimoErr = null; break; }
       catch (err) { ultimoErr = err; obj = null; }
     }
     if (ultimoErr) throw new Error("Bloque " + (bi + 1) + ": " + ultimoErr.message + " · respuesta de la IA: " + String(raw || "(vacía)").replace(/\s+/g, " ").slice(0, 220));
+    const fallosBloque = [];
     if (obj) {
       saveEditorialMemory(obj);
       if (obj.resumen) resumenes.push(obj.resumen);
-      (Array.isArray(obj.fallos) ? obj.fallos : []).forEach(x => fallos.push({ capitulo: +x.capitulo || 1, tipo: x.tipo || "Continuidad", problema: x.problema || "", evidencia: x.evidencia || "", resuelto: false }));
+      (Array.isArray(obj.fallos) ? obj.fallos : []).forEach(x => fallosBloque.push({ capitulo: +x.capitulo || 1, tipo: x.tipo || "Continuidad", problema: x.problema || "", evidencia: x.evidencia || "", gravedad: x.gravedad || "", hecho_o_hipotesis: x.hecho_o_hipotesis || "", resuelto: false }));
       if (Array.isArray(obj.verificado)) verificados.push(...obj.verificado);
-      if (obj.estado) ultimoEstado = obj.estado;
     }
-    b.auditProgreso = { totalBloques: bloques.length, hecho: bi + 1, fallos, resumenes, verificados };
+    fallos.push(...fallosBloque);
+    b.revisionCacheBloques[bi] = { hash: hashBloque, fallos: fallosBloque, resumen: (obj && obj.resumen) || "", verificado: (obj && obj.verificado) || [] };
+    b.auditProgreso = { totalBloques: bloques.length, hecho: bi + 1 };
     saveSpecificBook(b, true);
   }
   delete b.auditProgreso;
-  const nextAudit = { resumen: resumenes.join(" ") || "Auditoría de continuidad completada.", fallos, verificado: verificados };
-
+  // Clasificación V511: solo los fallos nuevos y verificados se
+  // corrigen; repetidos se ignoran y dudosos se enseñan sin aplicar.
+  const textoPorCap = {};
+  (b.capitulos || []).forEach((c, i) => { textoPorCap[i + 1] = (c && c.texto) || ""; });
+  const cls = clasificarFallos(fallos, opts.vistos || b.revisionVistos || [], textoPorCap);
+  b.revisionVistos = cls.vistos.slice(-400);
+  const dudPrev = Array.isArray(b.revisionDudosos) ? b.revisionDudosos : [];
+  const clavesDud = new Set(dudPrev.map(claveFallo));
+  b.revisionDudosos = dudPrev.concat(cls.dudosos.filter(f => !clavesDud.has(claveFallo(f)))).slice(-60);
+  const nextAudit = { resumen: resumenes.join(" ") || "Auditoría de continuidad completada.", fallos: cls.nuevos, verificado: verificados };
   b.auditData = nextAudit;
   if (isViewing) MS_AUDIT_DATA = nextAudit;
   saveSpecificBook(b, true);
   if (isViewing) renderMsAuditFindings();
-  return { ok: true, pendingCount: (nextAudit.fallos || []).filter(f => !f.resuelto).length };
+  return { ok: true, pendingCount: cls.nuevos.length, dudosos: cls.dudosos.length, repetidos: cls.repetidos.length, bloquesCache };
 }
 
-async function executeFixAllPendingOnce(targetBook) {
-  // V361: un solo aviso por capítulo: todos sus fallos se corrigen en una sola llamada y con un mensaje corto
+async function executeFixAllPendingOnce(targetBook, opts) {
+  // V511: corrección por fragmentos verificados, no reescritura del
+  // capítulo entero. Cada cambio se comprueba antes de aplicarse
+  // (aplicarCambiosVerificados); un fallo solo se marca resuelto si
+  // su cambio se aplicó de verdad. Lo no resuelto pasa a dudosos y
+  // no se reintenta en bucle.
+  opts = opts || {};
   const b = targetBook || CUR_BOOK;
   const aud = (b && b.auditData) || ((CUR_BOOK && CUR_BOOK.id === (b && b.id)) ? MS_AUDIT_DATA : null);
-  if (!b || !aud || !Array.isArray(aud.fallos)) return { fixed: 0, errors: 0 };
+  if (!b || !aud || !Array.isArray(aud.fallos)) return { fixed: 0, errors: 0, sinResolver: [], informe: [] };
   const isViewing = !!(CUR_BOOK && CUR_BOOK.id === b.id);
   const grupos = new Map();
   aud.fallos.forEach(f => {
@@ -9226,44 +9533,102 @@ async function executeFixAllPendingOnce(targetBook) {
     if (!grupos.has(n)) grupos.set(n, []);
     grupos.get(n).push(f);
   });
-  const total = [...grupos.values()].reduce((a, g) => a + g.length, 0);
-  let fixed = 0;
-  let errors = 0;
-  const SISTEMA_FIX = "Eres un corrector de novelas en español. Devuelves solo el capítulo completo corregido, sin comentarios ni explicaciones, manteniendo la trama, el tono y los personajes.";
+  const totalCaps = grupos.size;
+  let fixed = 0, errors = 0, capHecho = 0;
+  const sinResolver = [], informe = [];
+  const SISTEMA_FIX = "Eres un corrector de novelas en español. Devuelves solo JSON válido con correcciones por fragmentos exactos, sin reescribir el capítulo.";
   for (const [capNum, fallos] of grupos) {
+    if (opts.gate) await opts.gate();
     while (b.capitulos.length < capNum) b.capitulos.push({ titulo: "", texto: "", resumen: "", resumenLen: -1 });
     const idx = capNum - 1;
     const cap = b.capitulos[idx];
     const isEmpty = !cap.texto || !cap.texto.trim();
-    if (isViewing) setMsFixAllStatus("Corrigiendo Cap. " + capNum + " (" + fallos.length + " fallo(s)) · " + (fixed + errors) + "/" + total + " hechos", false);
-    // Progreso visible aunque no estés en la pestaña de capítulos: el modelo tarda minutos por capítulo
-    if (typeof window.PIPE_MSG === "function") window.PIPE_MSG("[" + b.titulo + " · 1/3 Continuidad] Corrigiendo Cap. " + capNum + " (" + fallos.length + " fallo(s)) · capítulo " + (fixed + errors + 1) + " de " + total + " · la IA tarda varios minutos por capítulo", false);
-    const prevTxt = idx > 0 && b.capitulos[idx - 1] && b.capitulos[idx - 1].texto ? b.capitulos[idx - 1].texto.slice(-900) : "";
+    if (opts.onProgreso) opts.onProgreso(capHecho, totalCaps, "corrigiendo cap. " + capNum + " (" + fallos.length + " fallo(s))");
+    if (isViewing) setMsFixAllStatus("Corrigiendo Cap. " + capNum + " (" + fallos.length + " fallo(s)) · " + capHecho + "/" + totalCaps + " capítulos", false);
+    const prevTxt = idx > 0 && b.capitulos[idx - 1] && b.capitulos[idx - 1].texto ? b.capitulos[idx - 1].texto.slice(-700) : "";
     const sc = (b.escenas || []).find(e => +(e.capitulo) === capNum);
-    const lista = fallos.map((f, k) => (k + 1) + ". " + (f.problema || "")).join("\n");
-    const promptFix = isEmpty
-      ? "Escribe el Capítulo " + capNum + " en español con continuidad total con la historia." + (sc ? " Escena prevista: " + (sc.titulo || "") + " - " + (sc.que || "") + "." : "") + "\nCanon:\n" + (b.canon || "") + (prevTxt ? "\nFinal anterior:\n" + prevTxt : "") + "\nProblemas a evitar:\n" + lista
-      : "Corrige estos fallos de continuidad del Capítulo " + capNum + " manteniendo el resto de la escena:\n" + lista + "\nCanon:\n" + (b.canon || "") + (prevTxt ? "\nFinal anterior:\n" + prevTxt : "") + "\nCAPÍTULO ACTUAL:\n" + cap.texto;
-    const out = await runPrompt(promptFix, "strict", SISTEMA_FIX).catch(() => "");
-    if (out && out.trim()) {
-      cap.texto = ordenarParrafos(out.trim());
-      if (!cap.titulo) cap.titulo = (sc && sc.titulo) || ("Capítulo " + capNum);
-      cap.resumenLen = -1;
-      fallos.forEach(f => {
-        f.resuelto = true;
-        if (!Array.isArray(b.resolvedAuditIssues)) b.resolvedAuditIssues = [];
-        b.resolvedAuditIssues.push("Cap. " + capNum + ": " + (f.problema || ""));
-        fixed++;
-      });
-      b.auditData = aud;
-      if (isViewing) MS_AUDIT_DATA = aud;
-      saveSpecificBook(b, true);
-      if (isViewing) renderMsAuditFindings();
+    const lista = fallos.map((f, k) => (k + 1) + ". " + (f.problema || "") + (f.evidencia ? " [evidencia: " + f.evidencia + "]" : "")).join("\n");
+    if (isEmpty) {
+      const promptFix = "Escribe el Capítulo " + capNum + " en español con continuidad total con la historia." + (sc ? " Escena prevista: " + (sc.titulo || "") + " - " + (sc.que || "") + "." : "") + "\nCanon:\n" + String(b.canon || "").slice(0, 2000) + (prevTxt ? "\nFinal anterior:\n" + prevTxt : "") + "\nProblemas a evitar:\n" + lista;
+      const out = await runPrompt(promptFix, "strict").catch(() => "");
+      if (out && out.trim().length > 500) {
+        cap.texto = ordenarParrafos(out.trim());
+        if (!cap.titulo) cap.titulo = (sc && sc.titulo) || ("Capítulo " + capNum);
+        cap.resumenLen = -1;
+        fallos.forEach(f => { f.resuelto = true; fixed++; });
+        informe.push({ fase: "Continuidad", capitulo: capNum, cambios: fallos.length, rechazados: 0 });
+      } else { errors += fallos.length; sinResolver.push(...fallos); }
     } else {
-      errors += fallos.length;
+      // V511: si el capítulo es grande se trocea por párrafos y cada
+      // bloque lleva solo los fallos cuya evidencia está en él.
+      const bloquesFix = trocearPorParrafos(cap.texto, 9000);
+      const res = { aplicados: 0, rechazados: [], fallosResueltos: [] };
+      let huboRespuesta = false;
+      for (const bloque of bloquesFix) {
+        if (opts.gate) await opts.gate();
+        const fallosBloque = fallos.map((f, k) => ({ f, k })).filter(({ f }) =>
+          bloquesFix.length === 1 || evidenciaEnTexto(f.evidencia, bloque));
+        if (!fallosBloque.length) continue;
+        const listaBloque = fallosBloque.map(({ f, k }) => (k + 1) + ". " + (f.problema || "") + (f.evidencia ? " [evidencia: " + f.evidencia + "]" : "")).join("\n");
+        const promptFix = "Corrige SOLO estos fallos de continuidad del Capítulo " + capNum + " con cambios mínimos por fragmentos. No reescribas el capítulo ni toques lo que está bien. Devuelve SOLO JSON válido {\"cambios\":[{\"fallo\":1,\"antes\":\"fragmento exacto del capítulo\",\"despues\":\"fragmento corregido\",\"motivo\":\"qué contradicción arregla\"}]}. «antes» debe copiarse tal cual del capítulo y «fallo» es el número de la lista. Si un fallo no se puede arreglar con un fragmento, no lo incluyas.\nCanon:\n" + String(b.canon || "").slice(0, 1500) + (prevTxt ? "\nFinal anterior:\n" + prevTxt : "") + "\nFallos:\n" + listaBloque + "\nCAPÍTULO ACTUAL:\n" + bloque;
+        let raw = "";
+        try {
+          raw = await runPrompt(promptFix, "strict", SISTEMA_FIX, { maxTokens: 2000 });
+        } catch (e) {
+          if (!esErrorContexto(e && e.message)) raw = "";
+          else {
+            // Divide y reintenta una vez con bloques mitad de tamaño.
+            for (const mitad of trocearPorParrafos(bloque, Math.ceil(bloque.length / 2))) {
+              const rMitad = await runPrompt(promptFix.replace(bloque, mitad), "strict", SISTEMA_FIX, { maxTokens: 2000 }).catch(() => "");
+              let oMitad = null;
+              try { oMitad = parseLooseJsonObject(rMitad); } catch (e2) { oMitad = null; }
+              if (oMitad) {
+                huboRespuesta = true;
+                const r2 = aplicarCambiosVerificados(cap.texto, Array.isArray(oMitad.cambios) ? oMitad.cambios : []);
+                if (r2.aplicados > 0) cap.texto = r2.texto;
+                res.aplicados += r2.aplicados;
+                res.rechazados.push(...r2.rechazados);
+                r2.fallosResueltos.forEach(n => { if (!res.fallosResueltos.includes(n)) res.fallosResueltos.push(n); });
+              }
+            }
+            continue;
+          }
+        }
+        let obj = null;
+        try { obj = parseLooseJsonObject(raw); } catch (e) { obj = null; }
+        if (!obj) continue;
+        huboRespuesta = true;
+        const rBloque = aplicarCambiosVerificados(cap.texto, Array.isArray(obj.cambios) ? obj.cambios : []);
+        if (rBloque.aplicados > 0) cap.texto = rBloque.texto;
+        res.aplicados += rBloque.aplicados;
+        res.rechazados.push(...rBloque.rechazados);
+        rBloque.fallosResueltos.forEach(n => { if (!res.fallosResueltos.includes(n)) res.fallosResueltos.push(n); });
+      }
+      if (!huboRespuesta) {
+        errors += fallos.length;
+        sinResolver.push(...fallos);
+      } else {
+        if (res.aplicados > 0) cap.resumenLen = -1;
+        fallos.forEach((f, k) => {
+          if (res.fallosResueltos.includes(k + 1)) {
+            f.resuelto = true;
+            if (!Array.isArray(b.resolvedAuditIssues)) b.resolvedAuditIssues = [];
+            b.resolvedAuditIssues.push("Cap. " + capNum + ": " + (f.problema || ""));
+            fixed++;
+          } else {
+            sinResolver.push(Object.assign({}, f, { motivoDuda: "no se pudo corregir con un fragmento verificado" }));
+          }
+        });
+        informe.push({ fase: "Continuidad", capitulo: capNum, cambios: res.aplicados, rechazados: res.rechazados.length });
+      }
     }
+    capHecho++;
+    b.auditData = aud;
+    if (isViewing) MS_AUDIT_DATA = aud;
+    saveSpecificBook(b, true);
+    if (isViewing) renderMsAuditFindings();
   }
-  return { fixed, errors };
+  return { fixed, errors, sinResolver, informe };
 }
 
 // ===== Bucles «total»: siguen hasta dejarlo a 0, con pausa y parada =====
@@ -9422,6 +9787,19 @@ function getBookPipelineJob(book) {
   return b.pipelineJob;
 }
 
+// V511: control de la revisión en marcha (pausar/cancelar sin perder
+// lo hecho) por libro. Cancelar no corta la llamada a la IA en curso:
+// para en el siguiente capítulo/bloque y el progreso queda guardado.
+const PIPE_CONTROL = {};
+function pipeControl(bookId) {
+  if (!PIPE_CONTROL[bookId]) PIPE_CONTROL[bookId] = { pausado: false, cancelado: false };
+  return PIPE_CONTROL[bookId];
+}
+async function pipeGate(book) {
+  const ctl = pipeControl(book.id);
+  while (ctl.pausado && !ctl.cancelado) await new Promise(r => setTimeout(r, 300));
+  if (ctl.cancelado) throw new Error("Cancelado por el usuario: lo ya revisado queda guardado y puedes continuar cuando quieras.");
+}
 function renderMasterPipelineUI() {
   const b = CUR_BOOK;
   const job = getBookPipelineJob(b);
@@ -9432,6 +9810,16 @@ function renderMasterPipelineUI() {
   if (!stBox || !resumeBtn || !mainBtn) return;
 
   const activeRun = RUNNING_JOBS_BY_BOOK[b.id];
+  const btnPausar = $("#btnPipePausar"), btnCancelar = $("#btnPipeCancelar"), btnDeshacer = $("#btnPipeDeshacer");
+  const ctl = pipeControl(b.id);
+  if (btnPausar) { btnPausar.style.display = activeRun ? "" : "none"; btnPausar.textContent = ctl.pausado ? "▶ Reanudar revisión" : "⏸ Pausar revisión"; }
+  if (btnCancelar) { btnCancelar.style.display = activeRun ? "" : "none"; btnCancelar.disabled = !!ctl.cancelado; btnCancelar.textContent = ctl.cancelado ? "⏹ Cancelando…" : "⏹ Cancelar revisión"; }
+  if (btnDeshacer) btnDeshacer.style.display = (!activeRun && job.respaldoId) ? "" : "none";
+  const infBox = $("#msMasterPipelineInforme");
+  if (infBox) {
+    if (job.informeTexto) { infBox.style.display = ""; infBox.textContent = job.informeTexto; }
+    else infBox.style.display = "none";
+  }
   const runningCount = Object.keys(RUNNING_JOBS_BY_BOOK).length;
 
   if (activeRun) {
@@ -9470,7 +9858,7 @@ function renderMasterPipelineUI() {
     stBox.style.borderColor = "var(--line)";
     stBox.style.background = "var(--surface-2)";
     stBox.style.color = "var(--ok)";
-    stBox.textContent = "✓ Ciclo completo finalizado en «" + (b.titulo || "este libro") + "»: Continuidad (0 fallos), RAE y Lector 0 revisados y guardados.";
+    stBox.textContent = "✓ Revisión automática finalizada en «" + (b.titulo || "este libro") + "»: continuidad entre capítulos, RAE, lector 0 y voz humana. Informe de cambios debajo; puedes deshacerla con la copia previa.";
     resumeBtn.textContent = "💾 Guardar estado";
     resumeBtn.classList.remove("primary");
   } else {
@@ -9503,12 +9891,59 @@ $("#btnSaveResumePipeline").onclick = () => {
   stBox.textContent = "💾 Estado y progreso guardados en «" + (b.titulo || "libro actual") + "».";
 };
 
+$("#btnPipePausar").onclick = () => {
+  if (!CUR_BOOK) return;
+  const ctl = pipeControl(CUR_BOOK.id);
+  ctl.pausado = !ctl.pausado;
+  renderMasterPipelineUI();
+};
+$("#btnPipeCancelar").onclick = () => {
+  if (!CUR_BOOK) return;
+  const ctl = pipeControl(CUR_BOOK.id);
+  ctl.cancelado = true;
+  ctl.pausado = false;
+  renderMasterPipelineUI();
+};
+let pipeDeshacerArmado = 0;
+$("#btnPipeDeshacer").onclick = () => {
+  const b = CUR_BOOK;
+  const job = b && getBookPipelineJob(b);
+  if (!b || !job || !job.respaldoId || typeof niaRestaurarCopia !== "function") return;
+  if (Date.now() - pipeDeshacerArmado > 6000) {
+    pipeDeshacerArmado = Date.now();
+    $("#btnPipeDeshacer").textContent = "¿Seguro? Pulsa otra vez para deshacer";
+    mostrarEnBarra("Deshacer la revisión restaura la copia previa («" + (job.respaldoMotivo || "antes de la revisión") + "»). Antes se guardará una copia del estado actual.");
+    setTimeout(() => { const x = $("#btnPipeDeshacer"); if (x) x.textContent = "↩ Deshacer revisión"; }, 6500);
+    return;
+  }
+  pipeDeshacerArmado = 0;
+  if (niaRestaurarCopia(job.respaldoId, { skipConfirm: true })) {
+    const j2 = getBookPipelineJob(CUR_BOOK);
+    if (j2) { j2.respaldoId = ""; j2.informeTexto = ""; }
+    renderMasterPipelineUI();
+  }
+};
+
 async function runUnifiedTotalPipeline(isResuming, targetBook) {
+  // V511: revisión automática con cuatro auditores y roles distintos.
+  // 1/4 Continuidad/coherencia ENTRE capítulos (cada capítulo ya tuvo
+  // su auditoría al escribirse), 2/4 estilo y RAE, 3/4 lector 0
+  // (primera lectura), 4/4 voz humana (Humanizador local, sin IA:
+  // que no parezca IA y parezca escrito por David). Incremental:
+  // caché por hash, solo se re-revisa lo que cambió; parada temprana
+  // en cuanto un auditor no encuentra nada real; correcciones por
+  // fragmentos verificados; copia previa para deshacer; informe final.
   const book = targetBook || CUR_BOOK;
   if (!book) return;
   if (RUNNING_JOBS_BY_BOOK[book.id]) return;
 
   const job = getBookPipelineJob(book);
+  if (!job.cache || typeof job.cache !== "object") job.cache = {};
+  ["rae", "lector0", "voz"].forEach(k => { if (!job.cache[k]) job.cache[k] = {}; });
+  if (!Array.isArray(job.informe)) job.informe = [];
+  const ctl = pipeControl(book.id);
+  ctl.pausado = false;
+  ctl.cancelado = false;
   if (!isResuming) {
     job.stage = "audit";
     job.auditRound = 1;
@@ -9516,177 +9951,238 @@ async function runUnifiedTotalPipeline(isResuming, targetBook) {
     job.r0Round = 1;
     job.capCursor = 0;
     job.lastError = "";
+    job.informe = [];
+    job.informeTexto = "";
+    book.revisionVistos = [];
+    book.revisionDudosos = [];
+    // Respaldo previo automático: deshacer = restaurar esta copia.
+    if (typeof niaCrearCopia === "function") {
+      const motivo = "Antes de la revisión automática de «" + (book.titulo || "libro") + "»";
+      const snap = niaCrearCopia(motivo);
+      if (snap) { job.respaldoId = snap.id; job.respaldoMotivo = motivo; }
+    }
   }
   job.status = "running";
   job.updatedAt = Date.now();
-  RUNNING_JOBS_BY_BOOK[book.id] = { msg: "Iniciando revisión total en «" + (book.titulo || "libro") + "»...", isErr: false };
+  const inicio = Date.now();
+  job.inicioMs = inicio;
+  RUNNING_JOBS_BY_BOOK[book.id] = { msg: "Iniciando revisión automática en «" + (book.titulo || "libro") + "»...", isErr: false };
   saveSpecificBook(book);
   if (CUR_BOOK && CUR_BOOK.id === book.id) renderMasterPipelineUI();
 
-  window.PIPE_MSG = (txt, isErr) => setPipeMsg(txt, isErr);
   const setPipeMsg = (txt, isErr) => {
     RUNNING_JOBS_BY_BOOK[book.id] = { msg: txt, isErr: !!isErr };
-    if (CUR_BOOK && CUR_BOOK.id === book.id) {
-      renderMasterPipelineUI();
-    }
+    if (CUR_BOOK && CUR_BOOK.id === book.id) renderMasterPipelineUI();
+  };
+  window.PIPE_MSG = (txt, isErr) => setPipeMsg(txt, isErr);
+  const progreso = (fase, ronda, maxRondas, hecho, total, detalle) =>
+    setPipeMsg(textoProgresoRev({ titulo: book.titulo, fase, ronda, maxRondas, hecho, total, detalle, inicio }), false);
+  const gate = () => pipeGate(book);
+  const anotar = (fase, capitulo, cambios, rechazados) => {
+    if (cambios > 0 || rechazados > 0) job.informe.push({ fase, capitulo, cambios, rechazados: rechazados || 0 });
+  };
+  const cerrarInforme = (cancelada) => {
+    job.informeTexto = informeRevision(job.informe, book.revisionDudosos || [], {
+      cancelada: !!cancelada,
+      duracionMs: Date.now() - inicio,
+      respaldo: job.respaldoMotivo || "",
+    });
   };
 
   const prevCur = CUR_BOOK;
   try {
-    const maxAuditRounds = 6;
+    // ---- 1/4 Continuidad entre capítulos ----
     while (job.stage === "audit" || job.stage === "fix") {
       if (job.stage === "audit") {
-        setPipeMsg("[" + book.titulo + " · 1/3 Continuidad · Ronda " + job.auditRound + "/" + maxAuditRounds + "] Auditando toda la obra...", false);
-        const rAud = await executeSingleAuditPass(book);
-        if (!rAud.ok) {
-          job.status = "completed"; job.intentos = 0;
-          job.stage = "rae";
-          saveSpecificBook(book);
-          break;
-        }
-        if (rAud.pendingCount === 0) {
-          setPipeMsg("[" + book.titulo + " · 1/3 Continuidad] ✓ 0 fallos. Pasando a Revisión RAE total...", false);
-          job.stage = "rae";
-          job.raeRound = 1;
-          job.capCursor = 0;
-          saveSpecificBook(book);
-          break;
+        progreso("1/4 Continuidad", job.auditRound, REV_MAX_RONDAS.auditoria, 0, 0, "auditando coherencia entre capítulos…");
+        const rAud = await executeSingleAuditPass(book, {
+          gate,
+          onProgreso: (h, t, d) => progreso("1/4 Continuidad", job.auditRound, REV_MAX_RONDAS.auditoria, h, t, d),
+        });
+        if (!rAud.ok) { job.stage = "rae"; job.raeRound = 1; job.capCursor = 0; saveSpecificBook(book); break; }
+        if (!debeSeguirRonda(rAud.pendingCount, job.auditRound, REV_MAX_RONDAS.auditoria + 1) || rAud.pendingCount === 0) {
+          progreso("1/4 Continuidad", job.auditRound, REV_MAX_RONDAS.auditoria, 1, 1,
+            "✓ sin fallos nuevos reales" + (rAud.dudosos ? " (" + rAud.dudosos + " dudoso(s) sin aplicar, en el informe)" : "") + ". Pasando a RAE…");
+          job.stage = "rae"; job.raeRound = 1; job.capCursor = 0; saveSpecificBook(book); break;
         }
         job.stage = "fix";
         saveSpecificBook(book);
       }
-
       if (job.stage === "fix") {
-        setPipeMsg("[" + book.titulo + " · 1/3 Continuidad · Ronda " + job.auditRound + "/" + maxAuditRounds + "] Corrigiendo fallos detectados...", false);
-        const rFix = await executeFixAllPendingOnce(book);
-        if (rFix.errors > 0 && rFix.fixed === 0) {
+        const rFix = await executeFixAllPendingOnce(book, {
+          gate,
+          onProgreso: (h, t, d) => progreso("1/4 Continuidad", job.auditRound, REV_MAX_RONDAS.auditoria, h, t, d),
+        });
+        (rFix.informe || []).forEach(e => anotar(e.fase, e.capitulo, e.cambios, e.rechazados));
+        if (rFix.sinResolver && rFix.sinResolver.length) {
+          const claves = new Set((book.revisionDudosos || []).map(claveFallo));
+          book.revisionDudosos = (book.revisionDudosos || [])
+            .concat(rFix.sinResolver.filter(f => !claves.has(claveFallo(f)))).slice(-60);
+        }
+        if (rFix.errors > 0 && rFix.fixed === 0 && !(rFix.sinResolver || []).length) {
           throw new Error("Sin respuesta de la IA al corregir continuidad (ronda " + job.auditRound + ").");
         }
-        job.auditRound = (job.auditRound || 1) + 1;
-        if (job.auditRound > maxAuditRounds) {
-          job.stage = "rae";
-          job.raeRound = 1;
-          job.capCursor = 0;
-          saveSpecificBook(book);
-          break;
+        // Sin nada corregido no hay ronda nueva que valga: parar.
+        if (rFix.fixed === 0 || job.auditRound >= REV_MAX_RONDAS.auditoria) {
+          job.stage = "rae"; job.raeRound = 1; job.capCursor = 0; saveSpecificBook(book); break;
         }
+        job.auditRound++;
         job.stage = "audit";
         saveSpecificBook(book);
       }
     }
 
-    const maxRaeRounds = 5;
-    while (job.stage === "rae") {
-      const caps = book.capitulos || [];
-      const writtenIdxs = caps.map((c, i) => i).filter(i => caps[i] && caps[i].texto && caps[i].texto.trim());
-      if (!writtenIdxs.length) {
-        job.stage = "reader0";
-        job.r0Round = 1;
-        job.capCursor = 0;
-        saveSpecificBook(book);
-        break;
-      }
-      let roundChanged = false;
-      for (let pos = job.capCursor || 0; pos < writtenIdxs.length; pos++) {
-        const idx = writtenIdxs[pos];
-        job.capCursor = pos;
-        saveSpecificBook(book);
-        setPipeMsg("[" + book.titulo + " · 2/3 RAE total · Ronda " + job.raeRound + "/" + maxRaeRounds + " · Cap. " + (idx + 1) + "] Corrigiendo ortotipo y estilo...", false);
-        const cap = book.capitulos[idx];
-        const beforeCap = cap.texto;
-        const promptRae = editorialPreamble(2) + "\n\nActúa como corrector editorial y de ortotipo RAE (tildes, puntuación, rayas de diálogo —, repeticiones léxicas y concordancia). Devuelve SOLO JSON válido {\"cambios\":[{\"antes\":\"fragmento exacto\",\"despues\":\"corregido\",\"motivo\":\"regla RAE concreta\"}],\"verificado\":[\"qué revisaste y confirmaste\"]}:\n" + JSON.stringify(cap.texto);
-        const raw = await runPrompt(promptRae, "strict");
-        if (!raw || !raw.trim()) {
-          throw new Error("Respuesta vacía en RAE (Cap. " + (idx + 1) + ").");
+    // ---- Fases por capítulo con correcciones por fragmentos ----
+    const fasePorCapitulos = async (cfg) => {
+      // cfg: {stage, cacheKey, fase, maxRondas, rondaJob, prompt(cap,idx), aplicar(cap,idx,raw)->{cambios,rechazados}}
+      while (job.stage === cfg.stage) {
+        const pendientes = capitulosPendientes(book.capitulos || [], job.cache[cfg.cacheKey]);
+        if (!pendientes.length) {
+          progreso(cfg.fase, job[cfg.rondaJob], cfg.maxRondas, 1, 1, "✓ nada que revisar (sin cambios desde la última pasada)");
+          job.stage = cfg.siguiente; job.capCursor = 0; saveSpecificBook(book); break;
         }
-        let applied = 0;
-        try {
-          const clean = raw.replace(/```json\s*/gi, "").replace(/```/g, "").trim();
-          const s = clean.indexOf("{"), e = clean.lastIndexOf("}");
-          if (s >= 0 && e > s) {
-            const obj = JSON.parse(clean.slice(s, e + 1));
-            const chgs = Array.isArray(obj.cambios) ? obj.cambios : [];
-            if (chgs.length) {
-              chgs.forEach(ch => {
-                if (ch && ch.antes && ch.despues && ch.antes !== ch.despues && cap.texto.includes(ch.antes)) {
-                  cap.texto = cap.texto.split(ch.antes).join(ch.despues);
-                  applied++;
+        let cambiosRonda = 0;
+        for (let pos = 0; pos < pendientes.length; pos++) {
+          await gate();
+          const idx = pendientes[pos];
+          job.capCursor = pos;
+          const cap = book.capitulos[idx];
+          progreso(cfg.fase, job[cfg.rondaJob], cfg.maxRondas, pos, pendientes.length,
+            cfg.detalle + " cap. " + (idx + 1));
+          // V511: capítulo troceado por párrafos (nunca el libro ni un
+          // capítulo gigante en un solo prompt) y, si aun así el motor
+          // devuelve error de contexto, se divide en partes más
+          // pequeñas y se reintenta en vez de fallar.
+          const procesarBloque = async (textoBloque, profundidad) => {
+            let raw;
+            try {
+              raw = await runPrompt(cfg.prompt(textoBloque, idx), "strict", cfg.sistema, { maxTokens: cfg.maxTokens || 2000 });
+            } catch (e) {
+              if (esErrorContexto(e && e.message) && profundidad < 3 && textoBloque.length > 1500) {
+                const mitades = trocearPorParrafos(textoBloque, Math.ceil(textoBloque.length / 2));
+                let tot = { aplicados: 0, rechazados: [] };
+                for (const mitad of mitades) {
+                  const r2 = await procesarBloque(mitad, profundidad + 1);
+                  tot.aplicados += r2.aplicados;
+                  tot.rechazados.push(...r2.rechazados);
                 }
-              });
+                return tot;
+              }
+              throw e;
             }
+            if (!raw || !raw.trim()) throw new Error("Respuesta vacía en " + cfg.fase + " (Cap. " + (idx + 1) + ").");
+            let obj = null;
+            try { obj = parseLooseJsonObject(raw); } catch (e) { obj = null; }
+            if (!obj) throw new Error("La IA no devolvió JSON válido en " + cfg.fase + " (Cap. " + (idx + 1) + ").");
+            const r = aplicarCambiosVerificados(cap.texto, Array.isArray(obj.cambios) ? obj.cambios : []);
+            if (r.aplicados > 0) cap.texto = r.texto;
+            return r;
+          };
+          const res = { aplicados: 0, rechazados: [] };
+          for (const bloque of trocearPorParrafos(cap.texto, 9000)) {
+            await gate();
+            const rBloque = await procesarBloque(bloque, 0);
+            res.aplicados += rBloque.aplicados;
+            res.rechazados.push(...rBloque.rechazados);
           }
-        } catch (errJson) {}
-        if (cap.texto !== beforeCap || applied > 0) {
-          roundChanged = true;
-          cap.resumenLen = -1;
-          saveSpecificBook(book);
+          if (res.aplicados > 0) {
+            cap.resumenLen = -1;
+            cambiosRonda += res.aplicados;
+          }
+          anotar(cfg.nombre, idx + 1, res.aplicados, res.rechazados.length);
+          // Caché: capítulo limpio (0 cambios) queda marcado; si cambió,
+          // solo se marca en la última ronda. Así la ronda siguiente
+          // re-revisa únicamente los capítulos que cambiaron.
+          if (res.aplicados === 0 || job[cfg.rondaJob] >= cfg.maxRondas) {
+            job.cache[cfg.cacheKey] = marcarRevisado(job.cache[cfg.cacheKey], idx, cap.texto);
+          }
+          saveSpecificBook(book, true);
         }
-      }
-      job.capCursor = 0;
-      if (!roundChanged || job.raeRound >= maxRaeRounds) {
-        job.stage = "reader0";
-        job.r0Round = 1;
+        job.capCursor = 0;
+        if (!debeSeguirRonda(cambiosRonda, job[cfg.rondaJob], cfg.maxRondas)) {
+          job.stage = cfg.siguiente; saveSpecificBook(book); break;
+        }
+        job[cfg.rondaJob]++;
         saveSpecificBook(book);
-        break;
       }
-      job.raeRound++;
-      saveSpecificBook(book);
-    }
+    };
 
-    const maxR0Rounds = 4;
-    while (job.stage === "reader0") {
-      const caps = book.capitulos || [];
-      const writtenIdxs = caps.map((c, i) => i).filter(i => caps[i] && caps[i].texto && caps[i].texto.trim());
-      if (!writtenIdxs.length) {
-        job.status = "completed";
-        saveSpecificBook(book);
-        break;
+    // ---- 2/4 Estilo y RAE ----
+    await fasePorCapitulos({
+      stage: "rae", siguiente: "reader0", cacheKey: "rae", rondaJob: "raeRound",
+      fase: "2/4 RAE", nombre: "RAE", maxRondas: REV_MAX_RONDAS.rae, maxTokens: 2000,
+      detalle: "corrigiendo ortotipo y estilo,",
+      sistema: "Eres un corrector editorial RAE. Devuelves solo JSON válido con correcciones por fragmentos exactos.",
+      prompt: (texto) => "Eres el auditor de estilo y RAE de la revisión final. Lista de comprobación: tildes, puntuación, rayas de diálogo —, concordancia, repeticiones léxicas y muletillas. Corrige solo errores reales, con cambios mínimos; no reescribas frases correctas ni cambies la voz del autor. Devuelve SOLO JSON válido {\"cambios\":[{\"antes\":\"fragmento exacto\",\"despues\":\"corregido\",\"motivo\":\"regla RAE concreta\"}]}. Si no hay errores, cambios vacío:\n" + JSON.stringify(texto),
+    });
+    if (job.stage === "reader0" && !job.r0Round) job.r0Round = 1;
+
+    // ---- 3/4 Lector 0 (primera lectura) ----
+    await fasePorCapitulos({
+      stage: "reader0", siguiente: "voz", cacheKey: "lector0", rondaJob: "r0Round",
+      fase: "3/4 Lector 0", nombre: "Lector 0", maxRondas: REV_MAX_RONDAS.lector0, maxTokens: 1800,
+      detalle: "primera lectura,",
+      sistema: "Eres un lector 0 profesional. Devuelves solo JSON válido con correcciones por fragmentos exactos.",
+      prompt: (texto, idx) => "Eres el lector 0 de la revisión final: primera lectura real. Lista de comprobación: ¿se entiende a la primera? ¿qué aburre o se hace largo? ¿qué chirría (frases rotas, repeticiones, diálogos que no suenan)? ¿el cierre del capítulo engancha? Corrige solo lo que de verdad estorba, con cambios mínimos por fragmentos; prohibido cambiar hechos, nombres, personajes o el final. Devuelve SOLO JSON válido {\"cambios\":[{\"antes\":\"fragmento exacto\",\"despues\":\"corregido\",\"motivo\":\"qué chirriaba\"}]}. Si el capítulo se lee bien, cambios vacío.\nCAPÍTULO " + (idx + 1) + ":\n" + JSON.stringify(texto),
+    });
+
+    // ---- 4/4 Voz humana (Humanizador local, sin llamar a la IA) ----
+    while (job.stage === "voz") {
+      const pendientes = capitulosPendientes(book.capitulos || [], job.cache.voz);
+      if (!pendientes.length) {
+        progreso("4/4 Voz humana", 1, 1, 1, 1, "✓ sin cambios desde la última pasada");
+        job.stage = "fin"; saveSpecificBook(book); break;
       }
-      let r0Changed = false;
-      const styleDir = typeof buildBookStyleDirective === "function" ? buildBookStyleDirective(book) : "";
-      for (let pos = job.capCursor || 0; pos < writtenIdxs.length; pos++) {
-        const idx = writtenIdxs[pos];
-        job.capCursor = pos;
-        saveSpecificBook(book);
-        setPipeMsg("[" + book.titulo + " · 3/3 Lector 0 total · Ronda " + job.r0Round + "/" + maxR0Rounds + " · Cap. " + (idx + 1) + "] Puliendo ritmo, claridad, repeticiones y gancho...", false);
+      const nombres = [];
+      try {
+        const bib = book.bible || {};
+        (bib.personajes || []).forEach(p => { if (p && p.nombre) nombres.push(String(p.nombre).split(" ")[0]); });
+      } catch (e) {}
+      for (let pos = 0; pos < pendientes.length; pos++) {
+        await gate();
+        const idx = pendientes[pos];
         const cap = book.capitulos[idx];
-        const promptR0 = editorialPreamble(3) + "\n\nActúa como Lector 0 profesional para publicación comercial. Evalúa y corrige automáticamente el ritmo, la claridad, las repeticiones y el gancho final/escenas manteniendo exactamente la trama, personajes y canon. " + styleDir + "\nCAPÍTULO " + (idx + 1) + ":\n" + JSON.stringify(cap.texto);
-        const raw = await runPrompt(promptR0, "default");
-        if (!raw || raw.trim().length < 80) {
-          throw new Error("Respuesta incompleta o sin IA en Lector 0 (Cap. " + (idx + 1) + ").");
-        }
-        const cleaned = raw.trim().replace(/^```[a-z]*\n?/i, "").replace(/```$/i, "").trim();
-        if (cleaned !== cap.texto) {
-          cap.texto = ordenarParrafos(cleaned);
+        progreso("4/4 Voz humana", 1, 1, pos, pendientes.length,
+          "que no parezca IA, cap. " + (idx + 1) + " (local, sin gastar IA)");
+        const antesIa = computeIaScore(cap.texto).ia;
+        const res = repeatUntilZero(cap.texto, {});
+        const despuesIa = computeIaScore(res.text).ia;
+        const ver = verificarReescritura(cap.texto, res.text);
+        let aplicados = 0;
+        if (res.changesTotal > 0 && ver.ok && despuesIa <= antesIa &&
+            nombresProtegidosOk(cap.texto, res.text, nombres)) {
+          cap.texto = res.text;
           cap.resumenLen = -1;
-          r0Changed = true;
-          saveSpecificBook(book);
+          aplicados = res.changesTotal;
         }
+        anotar("Voz humana (IA " + antesIa + "%→" + despuesIa + "%)", idx + 1, aplicados, 0);
+        job.cache.voz = marcarRevisado(job.cache.voz, idx, cap.texto);
+        saveSpecificBook(book, true);
+        // Cede el hilo: la escritura y la cola no se bloquean.
+        await new Promise(r => setTimeout(r, 0));
       }
-      job.capCursor = 0;
-      if (!r0Changed || job.r0Round >= maxR0Rounds) {
-        job.status = "completed"; job.intentos = 0;
-        saveSpecificBook(book);
-        break;
-      }
-      job.r0Round++;
+      job.stage = "fin";
       saveSpecificBook(book);
     }
 
-    if (job.status === "completed") {
-      delete RUNNING_JOBS_BY_BOOK[book.id];
-      saveSpecificBook(book);
-      if (CUR_BOOK && CUR_BOOK.id === book.id) {
-        MS_AUDIT_DATA = book.auditData || null;
-        renderMsPage();
-        renderMasterPipelineUI();
-      }
+    job.status = "completed";
+    job.intentos = 0;
+    cerrarInforme(false);
+    delete RUNNING_JOBS_BY_BOOK[book.id];
+    saveSpecificBook(book);
+    if (CUR_BOOK && CUR_BOOK.id === book.id) {
+      MS_AUDIT_DATA = book.auditData || null;
+      renderMsPage();
+      renderMasterPipelineUI();
     }
+    mostrarEnBarra("✓ Revisión automática terminada en «" + (book.titulo || "libro") + "» en " + formatearDuracion(Date.now() - inicio) + ". Informe de cambios en la tarjeta de revisión.");
   } catch (err) {
     delete RUNNING_JOBS_BY_BOOK[book.id];
+    const cancelada = /Cancelado por el usuario/i.test(String((err && err.message) || err));
     job.status = "paused";
-    job.intentos = (job.intentos || 0) + 1;
+    job.intentos = cancelada ? 0 : (job.intentos || 0) + 1;
     job.lastError = String((err && err.message) || err || "Error o sin IA disponible");
+    cerrarInforme(cancelada);
     registrarLlamada({ ok: false, prov: "Ciclo de revisión", modelo: "«" + book.titulo + "» · etapa " + job.stage + " · ronda " + (job.auditRound || 1) + " · cap. " + ((job.capCursor || 0) + 1) + " · intento " + job.intentos, ms: 0, msg: job.lastError.slice(0, 400) });
     job.updatedAt = Date.now();
     book.auditData = MS_AUDIT_DATA || book.auditData || null;
@@ -9697,6 +10193,7 @@ async function runUnifiedTotalPipeline(isResuming, targetBook) {
     }
   } finally {
     delete RUNNING_JOBS_BY_BOOK[book.id];
+    ctl.pausado = false;
     if (prevCur && DB_BOOKS.libros.some(x => x.id === prevCur.id)) {
       CUR_BOOK = DB_BOOKS.libros.find(x => x.id === prevCur.id) || CUR_BOOK;
       MS_AUDIT_DATA = CUR_BOOK.auditData || null;
@@ -9705,7 +10202,6 @@ async function runUnifiedTotalPipeline(isResuming, targetBook) {
     renderMasterPipelineUI();
   }
 }
-
 $("#btnRunAllThreeTotal").onclick = () => runUnifiedTotalPipeline(false, CUR_BOOK);
 
 

@@ -1,5 +1,79 @@
 # CHANGELOG
 
+## V511 — 2026-12-11
+
+### Revisión automática: cuatro auditores, fiable y rápido
+
+David: «PUEDES MEJORAR ESTO, VA MUY LENTO Y CREO QUE MAL» y «cada
+capítulo ya hacía una auditoría. Quiero que se audite todo bien, que
+los capítulos tengan coherencia y que no parezca IA, que parezca
+hecho por mí y auditado por varios auditores y lectores, pero tiene
+que ser fiable y rápido». Además, en uso real la V510 falló con
+«el texto enviado es demasiado largo para el contexto del modelo
+(25370 tokens)».
+
+**Por qué iba lento y mal.** RAE repetía TODOS los capítulos en cada
+ronda (hasta 5) si uno solo cambiaba; el lector 0 reescribía el
+capítulo entero (hasta 4 rondas) y, como el modelo nunca devuelve el
+texto idéntico, siempre hacía el máximo; la auditoría repetía hasta
+6 rondas y el modelo inventaba fallos nuevos en cada una, sin
+deduplicar ni verificar la evidencia; las correcciones reescribían
+el capítulo entero sin comprobar nada. Y los prompts sumaban el
+capítulo entero más el sistema completo del libro (guías,
+referencias, canon): 25.370 tokens, por encima del contexto cargado
+del Gemma 4 12B.
+
+- **Cuatro auditores con roles y lista de comprobación:** 1/4
+  continuidad/coherencia ENTRE capítulos (cada capítulo ya tuvo su
+  auditoría al escribirse; el pase final busca lo que solo se ve con
+  el libro entero: personajes, nombres, cronología, lugares, hilos,
+  objetos), 2/4 estilo y RAE, 3/4 lector 0 (primera lectura: qué se
+  entiende, qué aburre, qué chirría) y 4/4 voz humana con el
+  Humanizador en local, sin gastar IA (marcadores, ritmo, diálogos;
+  puntuación IA antes→después por capítulo, nombres protegidos).
+- **Incremental y parada temprana:** caché por hash por capítulo y
+  por bloque de auditoría; solo se re-revisa lo que cambió desde la
+  auditoría por capítulo o desde la ronda anterior; en cuanto un
+  auditor no encuentra nada real, para. Rondas máximas 4/3/2 sin
+  forzarlas.
+- **Fiable:** cada fallo se verifica antes de aplicarse (la evidencia
+  citada tiene que estar en el capítulo); deduplicación entre rondas
+  para que converja; lo dudoso (Duda/HIPÓTESIS o sin evidencia) se
+  enseña en el informe y NO se aplica. Correcciones por fragmentos
+  exactos verificados (ambiguos, ausentes o desproporcionados se
+  rechazan), nunca reescritura completa del capítulo.
+- **Contexto:** ningún prompt supera el contexto del modelo cargado
+  (se lee `loaded_context_length` de LM Studio; defecto 16.384): se
+  calcula el tamaño antes de enviar dejando margen para la
+  respuesta y, si no cabe, se recorta el sistema y el centro del
+  prompt sin enseñar error. Capítulos grandes troceados por párrafos
+  y, si el motor devuelve error de contexto, se divide en partes
+  más pequeñas y se reintenta. Coherencia con fichas compactas por
+  capítulo, no con el libro entero. La auditoría suelta usa la misma
+  auditoría por bloques con caché.
+- **Control e informe:** progreso por auditor, ronda, capítulo
+  hecho/total, % y tiempo transcurrido; pausar/reanudar y cancelar
+  sin perder lo hecho (caché, progreso e informe parcial quedan
+  guardados y se puede continuar); copia previa automática e
+  informe final de cambios capítulo a capítulo con botón
+  «↩ Deshacer revisión» (dos clics). No bloquea escritura ni cola.
+- Nuevo módulo puro `src/revision.js` (caché, deduplicación,
+  verificación, presupuesto de contexto, troceo, informe).
+
+**Tests y límites**
+- 12 tests nuevos (`tests/revision.test.mjs`): parada temprana,
+  deduplicación/convergencia, verificación y dudosos, incremental
+  solo-lo-cambiado, correcciones verificadas, cancelar sin perder
+  datos, presupuesto de contexto con el caso de 25.370 tokens y
+  troceo por párrafos. **83/83 en verde**; build idempotente y
+  sintaxis de los 12 scripts inline verificada.
+- Sin probar en real: el navegador y los datos de David (tenía una
+  revisión en marcha; no se tocaron) ni una revisión completa con su
+  LM Studio. Al actualizar, la revisión en curso de la V510 se
+  pierde como proceso, pero lo ya corregido y guardado en disco
+  (V510, cada minuto) no: conviene actualizar cuando termine o la
+  cancele, y relanzar la revisión ya con la V511.
+
 ## V510 — 2026-12-11
 
 ### Urgente: parar la pérdida de datos — disco + Drive cada minuto
