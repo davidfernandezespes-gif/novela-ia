@@ -1,5 +1,51 @@
 # CHANGELOG
 
+## V505 — 2026-12-11
+
+### Guardar guarda todo lo que hay en ese momento
+- Petición de David (2026-12-11 09:19, con captura): «que ese botón de
+  guardar, guarde todo lo que hay en ese momento de todos los libros en
+  los que se esté ejecutando algo». Ejemplo real de la captura: capítulo
+  15 de «El jardín de las sombras» en redacción, con trabajos de
+  «Libro 2» en cola.
+- Antes, Guardar solo guardaba el libro activo y dejaba la escritura en
+  la carpeta NOVELAIA programada con debounce; el texto en streaming de
+  un capítulo en redacción ni siquiera estaba en el objeto libro.
+- Ahora el botón de cabecera y los Guardar de cada pestaña usan una
+  función común (`guardarTodoAhora`) que, **sin pausar ni cancelar la
+  cola ni ningún trabajo**:
+  1. vuelca el texto en streaming en curso a su libro/capítulo, solo si
+     el capítulo está vacío o lo recibido ya es más largo que lo
+     guardado (una reescritura a medias no machaca un capítulo completo);
+  2. guarda **todos** los libros, la cola, la configuración y las ideas
+     en memoria;
+  3. con la carpeta conectada, cancela el debounce y escribe en disco
+     **ahora**, esperando a que termine; si falla, avisa y queda
+     pendiente como antes;
+  4. mientras guarda, los botones dicen «⏳ Guardando todo…» y no se
+     pueden pulsar dos veces;
+  5. al final, la barra dice la hora, cuántos libros se han guardado,
+     cuáles tenían trabajo en ejecución o en cola, si se incluyó el
+     capítulo en redacción y si se escribió en la carpeta. Sin caminos
+     silenciosos.
+- Helpers puros testeables en `src/storage.js`:
+  `debeVolcarStreaming` y `titulosLibrosConTrabajo`, con tests nuevos.
+
+### Botón Humanizar grande y visible al final de Escribir
+- A petición de David (2026-12-11 09:21): «pon el botón de humanizar al
+  máximo ahí, al lado del resto». La tarjeta del Humanizador queda en la
+  pila del final de Escribir, entre «Cambiar un dato en todo el libro» y
+  «Revisión automática del libro», con «✍ Humanizar en local (hasta
+  2%)» como botón primario ancho y grande, imposible de pasar por alto,
+  y «📊 Puntuar texto» visible junto a él, algo menor. La lógica no
+  cambia: sigue dejando IA 2% (3% como mucho).
+
+- Versión visible V505, caché `novela-ia-v505`, copias nuevas V505.
+  Tests 41/41 en verde (32 anteriores + 9 nuevos de Guardar todo y del botón Humanizar).
+  Pendiente: clic real de Guardar con un capítulo en streaming en la
+  app desplegada, sin interrumpir la redacción en curso de David.
+
+
 ## V504 — 2026-12-11
 
 ### El Humanizador ahora se ve (estaba en una pestaña oculta)

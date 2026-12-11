@@ -1,4 +1,4 @@
-// src/storage.js — V502
+// src/storage.js — V505
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -38,4 +38,39 @@ export function trySaveWithFallback(saveFn, saveLightFn) {
 // cambiarlo dejaría huérfanos los libros y las copias.
 export function nombrePerfilVisible(nombre) {
   return nombre === "Ares Iriarte" ? "Iris Alcázar" : nombre;
+}
+
+// V505: al pulsar Guardar, el texto que la IA está escribiendo en
+// streaming todavía no vive en el objeto libro. Solo se vuelca a su
+// capítulo si este está vacío o si lo recibido ya es más largo que lo
+// guardado; así una reescritura a medias no machaca un capítulo completo.
+export function debeVolcarStreaming(textoExistente, textoEnStreaming) {
+  const actual = typeof textoExistente === "string" ? textoExistente : "";
+  const enCurso = typeof textoEnStreaming === "string" ? textoEnStreaming : "";
+  if (!enCurso.trim()) return false;
+  return !actual.trim() || enCurso.length > actual.length;
+}
+
+// V505: títulos únicos de los libros con trabajo en ejecución o en cola.
+// Acepta la lista de trabajos ({ bookId }) y también el mapa
+// RUNNING_JOBS_BY_BOOK ({ [bookId]: ... }); ignora ids desconocidos.
+export function titulosLibrosConTrabajo(libros, jobs) {
+  const porId = new Map();
+  (Array.isArray(libros) ? libros : []).forEach(function (b) {
+    if (b && b.id != null) porId.set(b.id, b);
+  });
+  const ids = [];
+  if (Array.isArray(jobs)) {
+    jobs.forEach(function (j) { if (j && j.bookId != null) ids.push(j.bookId); });
+  } else if (jobs && typeof jobs === "object") {
+    Object.keys(jobs).forEach(function (id) { ids.push(id); });
+  }
+  const titulos = [];
+  ids.forEach(function (id) {
+    const libro = porId.get(id);
+    if (!libro) return;
+    const titulo = String(libro.titulo || "Sin título");
+    if (!titulos.includes(titulo)) titulos.push(titulo);
+  });
+  return titulos;
 }

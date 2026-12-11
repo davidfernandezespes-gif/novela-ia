@@ -1,4 +1,4 @@
-# Iris Alcázar — V504
+# Iris Alcázar — V505
 
 App de un solo archivo para escribir novelas con IA local: idea → Biblia y
 canon → escaleta → manuscrito → revisión editorial (continuidad, RAE,
@@ -20,11 +20,16 @@ servidor estático).
    **▶ Probar IA**. Si sale «✓ Funciona», ya puedes escribir.
 3. **+ Nuevo libro** → **Ideas** → **Biblia** → **Escribir** (escaleta y
    capítulos) → **Revisar** → **Publicar**.
-4. En **Revisar** tienes el **Humanizador**: «Puntuar texto» muestra la
-   puntuación estilo Turnitin (IA % / humano %, texto calificado) y
-   «Humanizar en local (hasta 2%)» limpia los marcadores en una sola
-   pasada del usuario, sin tocar hechos ni nombres.
-5. En **Manual → Copias de seguridad** están las copias versionadas
+4. Al final de **Escribir** tienes el **Humanizador**, con el botón
+   grande «✍ Humanizar en local (hasta 2%)» junto al resto de acciones:
+   limpia los marcadores en una sola pasada del usuario, sin tocar hechos
+   ni nombres. «📊 Puntuar texto» muestra la puntuación estilo Turnitin
+   (IA % / humano %, texto calificado).
+5. **💾 Guardar** guarda en ese instante **todos los libros** —incluido el
+   capítulo que se esté redactando en streaming—, la cola y la
+   configuración, sin parar los trabajos; con la carpeta NOVELAIA
+   conectada escribe en ella al momento, sin esperar.
+6. En **Manual → Copias de seguridad** están las copias versionadas
    (últimas 10), con Restaurar (confirmación en dos clics dentro de la app, sin diálogos del navegador), exportar e importar.
 
 ## Desarrollo
@@ -49,7 +54,8 @@ node --check src/humanizador.js src/backup.js src/storage.js src/glue.js
   Nemotron 253B Q3 queda como último recurso.
 - `src/backup.js` — snapshots versionados con crc32, rotación (10) y
   detección de arranque corrupto.
-- `src/storage.js` — debounce de guardado y mensajes de cuota.
+- `src/storage.js` — debounce de guardado, mensajes de cuota y
+  helpers puros de Guardar todo (volcado del streaming y títulos con trabajo).
 - `src/glue.js` — unión con la app (botones, paneles, copias, arranque).
 
 No hay push automático: los cambios se revisan en local y se suben a

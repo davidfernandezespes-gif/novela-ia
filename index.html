@@ -774,7 +774,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V504</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V505</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -796,7 +796,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
     <button type="button" class="btn" id="btnEjecutarPendientes" title="Pone todas las tareas pendientes a trabajar, de la más ligera a la más compleja">⚡ Ejecutar pendientes (ligeras primero)</button>
     <button type="button" class="btn" id="btnRegistroIA" title="Registro de cada llamada a la IA: duración, modelo, tokens y errores">📜 Registro IA</button>
     <button type="button" class="btn" id="btnRevisarLibros" title="Revisa todos los libros: te dice cuáles están completos y qué les falta">🔎 Revisar libros</button>
-    <button type="button" class="btn" id="btnGuardarManual" title="Guarda el libro, la cola y la configuración ahora mismo">💾 Guardar</button>
+    <button type="button" class="btn" id="btnGuardarManual" title="Guarda ahora todos los libros (incluido el capítulo en redacción), la cola y la configuración">💾 Guardar</button>
     <button type="button" class="btn" id="btnForzarIA" title="Desbloquea la cola si se ha quedado parada" style="border-color:#b45309;color:#b45309">⚡ Forzar trabajo en IA</button>
     <button type="button" class="btn sm" id="btnDiskFile" title="Guardado automático en un archivo de tu disco">💾 Archivo</button>
     <button type="button" class="btn primary" id="btnNewBookTop">+ Nuevo libro</button>
@@ -1216,17 +1216,15 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
           </div>
           <div id="susMsg" class="desc" style="margin-top:6px"></div>
         </div>
-        <!-- V504: el Humanizador vive en Escribir (visible). Antes estaba en tab-manuscrito, que el código V422 oculta con display:none, y no se veía. -->
-        <div class="card" id="niaScoreCard" style="margin-bottom:12px;padding:14px 18px">
-  <div class="row" style="justify-content:space-between;align-items:center;gap:10px">
-    <div>
-      <strong style="font-size:0.96rem">Humanizador · puntuación estilo Turnitin</strong>
-      <div style="font-size:0.78rem;color:var(--muted)">Estimación heurística, no un detector real: solo puntúan las frases en prosa de 10 o más palabras. La regularidad del ritmo se mide sobre todas las frases, también el diálogo corto.</div>
-    </div>
-    <div class="row" style="gap:8px">
-      <button type="button" class="btn sm" id="btnPuntuarIA">📊 Puntuar texto</button>
-      <button type="button" class="btn primary sm" id="btnHumanizarLocal" title="Repite en local hasta dejar los marcadores a 0 y la puntuación en el suelo del 2%. No toca hechos ni nombres.">✍ Humanizar en local (hasta 2%)</button>
-    </div>
+        <!-- V504: el Humanizador vive en Escribir (visible). Antes estaba en tab-manuscrito, que el código V422 oculta con display:none, y no se veía. V505: botón grande y protagonista al final de Escribir, entre «Cambiar un dato en todo el libro» y la revisión automática, junto al resto de acciones. -->
+        <div class="card" id="niaScoreCard" style="margin-bottom:12px;padding:18px;border:2px solid var(--primary);background:var(--primary-soft)">
+  <div>
+    <strong style="font-size:1.12rem">Humanizador · puntuación estilo Turnitin</strong>
+    <div style="font-size:0.82rem;color:var(--muted);margin-top:3px">Estimación heurística, no un detector real: solo puntúan las frases en prosa de 10 o más palabras. La regularidad del ritmo se mide sobre todas las frases, también el diálogo corto.</div>
+  </div>
+  <div class="row" style="gap:12px;align-items:stretch;margin-top:14px;flex-wrap:wrap">
+    <button type="button" class="btn primary" id="btnHumanizarLocal" title="Repite en local hasta dejar los marcadores a 0 y la puntuación en el suelo del 2%. No toca hechos ni nombres." style="flex:1 1 520px;min-height:68px;padding:18px 26px;font-size:1.28rem;font-weight:800;line-height:1.2;border:2px solid var(--primary);box-shadow:0 4px 14px rgba(29,94,255,0.28)">✍ Humanizar en local (hasta 2%)</button>
+    <button type="button" class="btn" id="btnPuntuarIA" style="flex:0 1 230px;min-height:60px;padding:14px 20px;font-size:1.02rem;font-weight:700;line-height:1.2">📊 Puntuar texto</button>
   </div>
   <div id="niaScorePanel" style="margin-top:10px;font-size:0.85rem">
     <div id="niaScoreEmpty" style="color:var(--muted)">Pulsa «Puntuar texto» para ver la puntuación del libro actual, o «Humanizar en local» para limpiarlo en una sola pasada.</div>
@@ -1483,7 +1481,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 
           <h3>10. Guardar y copias</h3>
           <ol>
-            <li>Pulsa <b>💾 Guardar</b> para guardar libro, cola y configuración. La barra superior confirma cuándo.</li>
+            <li>Pulsa <b>💾 Guardar</b> para guardar en ese instante todos los libros —incluido el capítulo que se esté redactando—, la cola y la configuración, sin parar los trabajos. Si la carpeta está conectada, escribe en ella al momento. La barra superior confirma la hora y qué libros tenían trabajo.</li>
             <li><b>Carpeta: NOVELAIA</b> guarda cada libro como archivo en tu ordenador (solo Chrome o Edge de escritorio).</li>
             <li>En la lista lateral: exportar o subir copias en formato .json.</li>
           </ol>
@@ -3168,6 +3166,9 @@ async function callOpenAICompatibleRetry(engine, prompt, temp, signal, system) {
 }
 // Si está puesto, la IA local devuelve el texto a trozos y esta función recibe lo escrito hasta ahora
 let STREAM_HOOK = null;
+// V505: estado del capítulo en streaming, para que Guardar pueda incluir
+// en la foto de ese instante el texto recibido aunque aún no esté en el libro.
+window.NIA_STREAM_ACTUAL = null;
 async function callOpenAICompatible(engine, prompt, temp, signal, system) {
   const base = normalizeLocalBase(engine.url, engine.fallbackBase);
   let models = [];
@@ -5479,7 +5480,9 @@ async function draftChapterByIndex(idx, keepFacts, bookOverride = null) {
     const palabrasObjetivo = minCap;
     const totalCaps = capitulosTotales(targetBook);
     let ultimoMsg = 0;
+    window.NIA_STREAM_ACTUAL = { bookId: targetBook.id, chapterIdx: idx, titulo: resolvedTitle, texto: "" };
     STREAM_HOOK = acum => {
+      window.NIA_STREAM_ACTUAL = { bookId: targetBook.id, chapterIdx: idx, titulo: resolvedTitle, texto: acum };
       // Contador en vivo: palabras escritas frente al mínimo del formato, capítulo a capítulo
       const n = cuenta(acum);
       const ahora = Date.now();
@@ -5496,7 +5499,10 @@ async function draftChapterByIndex(idx, keepFacts, bookOverride = null) {
     };
     let txt;
     try { txt = await runPrompt(basePrompt, "default", buildSystemPrompt(targetBook)); }
-    finally { STREAM_HOOK = null; }
+    finally {
+      STREAM_HOOK = null;
+      if (window.NIA_STREAM_ACTUAL && window.NIA_STREAM_ACTUAL.bookId === targetBook.id && window.NIA_STREAM_ACTUAL.chapterIdx === idx) window.NIA_STREAM_ACTUAL = null;
+    }
     // Si no llega al mínimo, una segunda pasada lo amplía (sin cambiar hechos)
     if (txt && txt.trim() && cuenta(txt) < minCap) {
       setMsDraftStatus("Capítulo " + (idx + 1) + " con " + cuenta(txt) + " palabras. Lo amplío hasta " + minCap + "...", false);
@@ -6457,12 +6463,12 @@ function nombresProtegidosOk(antes, despues, nombres) {
   });
 }
 
-// src/backup.js — V504
+// src/backup.js — V505
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // El almacenamiento real (IndexedDB con fallback a localStorage) vive en
 // el glue de index.html, que usa estas funciones puras.
-const BACKUP_VERSION = "V504";
+const BACKUP_VERSION = "V505";
 const BACKUP_MAX = 10; // se conservan al menos las últimas 10
 
 function snapshotId(fechaIso) {
@@ -6571,7 +6577,7 @@ function crearArmadorRestaurar(opts = {}) {
   };
 }
 
-// src/storage.js — V502
+// src/storage.js — V505
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -6611,6 +6617,41 @@ function trySaveWithFallback(saveFn, saveLightFn) {
 // cambiarlo dejaría huérfanos los libros y las copias.
 function nombrePerfilVisible(nombre) {
   return nombre === "Ares Iriarte" ? "Iris Alcázar" : nombre;
+}
+
+// V505: al pulsar Guardar, el texto que la IA está escribiendo en
+// streaming todavía no vive en el objeto libro. Solo se vuelca a su
+// capítulo si este está vacío o si lo recibido ya es más largo que lo
+// guardado; así una reescritura a medias no machaca un capítulo completo.
+function debeVolcarStreaming(textoExistente, textoEnStreaming) {
+  const actual = typeof textoExistente === "string" ? textoExistente : "";
+  const enCurso = typeof textoEnStreaming === "string" ? textoEnStreaming : "";
+  if (!enCurso.trim()) return false;
+  return !actual.trim() || enCurso.length > actual.length;
+}
+
+// V505: títulos únicos de los libros con trabajo en ejecución o en cola.
+// Acepta la lista de trabajos ({ bookId }) y también el mapa
+// RUNNING_JOBS_BY_BOOK ({ [bookId]: ... }); ignora ids desconocidos.
+function titulosLibrosConTrabajo(libros, jobs) {
+  const porId = new Map();
+  (Array.isArray(libros) ? libros : []).forEach(function (b) {
+    if (b && b.id != null) porId.set(b.id, b);
+  });
+  const ids = [];
+  if (Array.isArray(jobs)) {
+    jobs.forEach(function (j) { if (j && j.bookId != null) ids.push(j.bookId); });
+  } else if (jobs && typeof jobs === "object") {
+    Object.keys(jobs).forEach(function (id) { ids.push(id); });
+  }
+  const titulos = [];
+  ids.forEach(function (id) {
+    const libro = porId.get(id);
+    if (!libro) return;
+    const titulo = String(libro.titulo || "Sin título");
+    if (!titulos.includes(titulo)) titulos.push(titulo);
+  });
+  return titulos;
 }
 
 // src/glue.js — V503 (solo navegador, lo inyecta build.mjs en index.html)
@@ -9487,32 +9528,100 @@ function mostrarEnBarra(msg) {
   el.textContent = msg || "";
   el.title = msg || "";
 }
-$("#btnGuardarManual").onclick = () => {
+// ===== V505: Guardar guarda TODO lo que hay en ese momento =====
+// Petición de David (2026-12-11): que Guardar guarde todos los libros en
+// los que se esté ejecutando algo, sin parar la cola ni la redacción.
+let GUARDANDO_TODO = false;
+function botonesGuardarTodo() {
+  return [document.getElementById("btnGuardarManual"), ...document.querySelectorAll(".seccion-guardar button")].filter(Boolean);
+}
+function volcarStreamingEnCurso() {
+  const s = window.NIA_STREAM_ACTUAL;
+  if (!s || !s.bookId || !Number.isInteger(s.chapterIdx)) return null;
+  const libro = (DB_BOOKS.libros || []).find(b => b && b.id === s.bookId);
+  if (!libro) return null;
+  if (!Array.isArray(libro.capitulos)) libro.capitulos = [];
+  while (libro.capitulos.length <= s.chapterIdx) libro.capitulos.push({ titulo: "", texto: "", resumen: "", resumenLen: -1 });
+  const cap = libro.capitulos[s.chapterIdx];
+  if (!cap || !debeVolcarStreaming(cap.texto, s.texto)) return null;
+  cap.texto = s.texto;
+  if (!cap.titulo && s.titulo) cap.titulo = s.titulo;
+  cap.resumenLen = -1;
+  return { libro, chapterIdx: s.chapterIdx, palabras: cuenta(s.texto) };
+}
+async function guardarTodoAhora(origen) {
+  if (GUARDANDO_TODO) { mostrarEnBarra("Ya se está guardando todo…"); return false; }
+  GUARDANDO_TODO = true;
+  const botones = botonesGuardarTodo();
+  const textos = botones.map(b => b.textContent);
+  botones.forEach(b => { b.disabled = true; b.textContent = "⏳ Guardando todo…"; b.setAttribute("aria-busy", "true"); });
+  mostrarEnBarra("⏳ Guardando todo…");
+  let discoMsg = "guardado en este navegador";
+  let errorDisco = null;
   try {
-    if (CUR_BOOK) saveSpecificBook(CUR_BOOK);
+    // 1) Foto del capítulo en streaming, con la guardia anti-machaque.
+    const volcado = volcarStreamingEnCurso();
+    // 2) Ideas en memoria (sin borrar una lista guardada si aún no se cargó).
+    if (origen === "ideas" || IDEAS_GENERADAS.length || BASE_IDEAS_SNAP) guardarIdeas();
+    const libros = Array.isArray(DB_BOOKS.libros) ? DB_BOOKS.libros : [];
+    const trabajos = [
+      ...(JOB_RUNNING ? [JOB_RUNNING] : []),
+      ...JOB_QUEUE,
+      ...Object.keys(RUNNING_JOBS_BY_BOOK).map(bookId => ({ bookId })),
+      ...(window.NIA_STREAM_ACTUAL && window.NIA_STREAM_ACTUAL.bookId ? [{ bookId: window.NIA_STREAM_ACTUAL.bookId }] : [])
+    ];
+    const titulosConTrabajo = titulosLibrosConTrabajo(libros, trabajos);
+    // 3) Todos los libros (superconjunto de los que tienen trabajo), cola y configuración.
+    //    Sin pausar ni cancelar nada: solo se persiste el estado de este instante.
+    libros.forEach(b => saveSpecificBook(b, true));
     saveStore();
+    saveQueue();
     persistAiCfg();
-    saveQueue();
+    // 4) Carpeta NOVELAIA: escritura forzada ahora, sin esperar al debounce.
+    if (DIR_HANDLE && !FILE_PENDING) {
+      clearTimeout(DISK_TIMER);
+      libros.forEach(b => DIRTY_IDS.add(b.id));
+      try {
+        await writeToDisk();
+        marcarCarpetaOk();
+        discoMsg = "escrito ahora en la carpeta «" + DIR_HANDLE.name + "»";
+      } catch (e) {
+        errorDisco = e;
+        marcarCarpetaPendiente(e);
+        discoMsg = "guardado en este navegador; la carpeta quedó pendiente";
+      }
+    } else if (DIR_HANDLE && FILE_PENDING) {
+      libros.forEach(b => DIRTY_IDS.add(b.id));
+      DIRTY = true;
+      discoMsg = "guardado en este navegador; la carpeta está pendiente de reconectar";
+    }
     const h = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    mostrarEnBarra("✓ Guardado a las " + h);
+    const desde = origen && origen !== "cabecera" ? " desde " + origen : "";
+    const streamTxt = volcado
+      ? " Capítulo " + (volcado.chapterIdx + 1) + " de «" + (volcado.libro.titulo || "Sin título") + "» incluido con el texto recibido hasta ese momento (" + volcado.palabras + " palabras)."
+      : "";
+    const trabajoTxt = titulosConTrabajo.length
+      ? " Con trabajo en ejecución o en cola: " + titulosConTrabajo.map(t => "«" + t + "»").join(", ") + "."
+      : " Sin trabajos en ejecución o en cola.";
+    const msg = (errorDisco ? "⚠" : "✓") + " Guardado todo" + desde + " a las " + h + ": " + libros.length + " libro(s), cola y configuración; " + discoMsg + "." + streamTxt + trabajoTxt +
+      (errorDisco ? " Error de carpeta: " + String(errorDisco.message || errorDisco).slice(0, 160) : "");
+    mostrarEnBarra(msg);
+    try { logTrabajo(msg); } catch (e) {}
+    return !errorDisco;
   } catch (e) {
-    mostrarEnBarra("No se pudo guardar: " + String(e && e.message || e).slice(0, 120));
-  }
-};
-
-// ===== Botones de guardar dentro de cada pestaña (Ideas, Biblia, Capítulos, Manuscrito) =====
-function guardarSeccion(nombre) {
-  try {
-    if (nombre === "ideas") guardarIdeas();
-    if (CUR_BOOK) saveSpecificBook(CUR_BOOK);
-    saveStore();
-    saveQueue();
-    const h = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    mostrarEnBarra("✓ " + nombre.charAt(0).toUpperCase() + nombre.slice(1) + " guardado a las " + h);
-  } catch (e) {
-    mostrarEnBarra("No se pudo guardar " + nombre + ": " + String(e && e.message || e).slice(0, 120));
+    const msg = "No se pudo guardar todo: " + String(e && e.message || e).slice(0, 180);
+    mostrarEnBarra(msg);
+    showBannerError(msg);
+    return false;
+  } finally {
+    GUARDANDO_TODO = false;
+    botones.forEach((b, i) => { b.disabled = false; b.textContent = textos[i] || "💾 Guardar"; b.removeAttribute("aria-busy"); });
   }
 }
+$("#btnGuardarManual").onclick = () => { guardarTodoAhora("cabecera"); };
+
+// ===== Botones de guardar dentro de cada pestaña (Ideas, Biblia, Capítulos, Manuscrito) =====
+function guardarSeccion(nombre) { return guardarTodoAhora(nombre); }
 ["ideas", "biblia", "capitulos", "manuscrito"].forEach(nombre => {
   const sec = document.getElementById("tab-" + nombre);
   if (!sec || sec.querySelector(".seccion-guardar")) return;
@@ -9523,7 +9632,7 @@ function guardarSeccion(nombre) {
   btn.type = "button";
   btn.className = "btn sm";
   btn.id = "btnGuardar_" + nombre;
-  btn.title = "Guarda " + nombre + " de este libro ahora mismo";
+  btn.title = "Guarda ahora todos los libros (incluido el capítulo en redacción), la cola y la configuración";
   btn.textContent = "💾 Guardar";
   btn.onclick = () => guardarSeccion(nombre);
   bar.appendChild(btn);
