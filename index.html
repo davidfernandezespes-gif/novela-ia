@@ -774,7 +774,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V492</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span style="font-size:0.7em;opacity:0.7;font-weight:500">V493</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -825,6 +825,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
         <button type="button" class="side-link-btn" id="btnSideDuplicate">📄 Duplicar libro</button>
         <button type="button" class="side-link-btn" id="btnSideReset">↺ Reiniciar historia…</button>
         <button type="button" class="side-link-btn" id="btnSideExportOne">⬇ Exportar este libro (.json)</button>
+        <button type="button" class="side-link-btn" id="btnSidePasarPerfil">⇄ Pasar este libro a otro perfil</button>
         <button type="button" class="side-link-btn" id="btnSideExportAll">⬇ Copia de todos (.json)</button>
         <button type="button" class="side-link-btn" id="btnSideImport">⬆ Subir / fusionar (.json)</button>
         <input type="file" id="inpSideImportJson" accept=".json" style="display:none">
@@ -4476,6 +4477,32 @@ $("#btnYaEstaMotorModal").onclick = () => saveMotorModalAndClose(true);
 
 $("#btnSideTestIA").onclick = () => runPrompt("Di solo: OK", "strict").catch(() => {});
 
+// Pasar un libro a otro perfil: el libro se guarda en la carpeta compartida con el nuevo dueño,
+// y el perfil de destino lo verá al abrirlo (F5). Deja de verse en este perfil.
+$("#btnSidePasarPerfil").onclick = () => {
+  if (!CUR_BOOK) return;
+  let lista = [];
+  try { lista = (JSON.parse(localStorage.getItem("nIA_perfiles") || "[]") || []).map(x => typeof x === "string" ? x : x.id); } catch (e) {}
+  ["Principal", "Ares Iriarte"].forEach(x => { if (!lista.includes(x)) lista.push(x); });
+  const actual = duenoDe(CUR_BOOK);
+  const destinos = lista.filter(x => x && x !== actual);
+  if (!destinos.length) { mostrarEnBarra("No hay otro perfil al que pasar el libro. Crea uno primero desde el selector de perfiles."); return; }
+  const r = window.prompt("¿A qué perfil pasamos «" + CUR_BOOK.titulo + "»?\n" + destinos.map((x, i) => (i + 1) + " = " + x).join("\n") + "\n\nEscribe el número:", "1");
+  if (r === null) return;
+  const dest = destinos[(parseInt(r, 10) || 0) - 1];
+  if (!dest) { mostrarEnBarra("Número no válido. No he movido nada."); return; }
+  if (!window.confirm("Voy a pasar «" + CUR_BOOK.titulo + "» del perfil «" + actual + "» al perfil «" + dest + "». Dejará de verse en «" + actual + "». ¿Lo hago?")) return;
+  const movido = CUR_BOOK;
+  movido.perfil = dest;
+  saveStore();
+  scheduleDiskSave([movido.id]);
+  DB_BOOKS.libros = DB_BOOKS.libros.filter(b => b.id !== movido.id);
+  VIEW_BOOK = null;
+  if (DB_BOOKS.libros.length) switchToBook(DB_BOOKS.libros[0]);
+  else { DB_BOOKS.activo = null; saveStore(); }
+  renderSidebar && renderSidebar();
+  mostrarEnBarra("✓ «" + movido.titulo + "» pasado al perfil «" + dest + "». Ábrelo desde ese perfil (F5) para verlo.");
+};
 $("#btnSideDuplicate").onclick = () => {
   const copy = JSON.parse(JSON.stringify(CUR_BOOK));
   copy.id = nid();
