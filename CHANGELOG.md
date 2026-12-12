@@ -1,5 +1,48 @@
 # CHANGELOG
 
+## V537 — 2026-12-12
+
+### Editar a mano en el modo lectura
+
+David, ya en Tenerife: «Quiere en el modo lectura, poder editar la
+novela a mano, para cambiar pequeñas cosas».
+
+- **Botón «✏️ Editar a mano» en el lector**: abre un editor con el
+  texto completo del capítulo que se está leyendo y su título,
+  contador de palabras antes → después, y botones «💾 Guardar
+  cambios» y «Cancelar» bien visibles. Cancelar no toca nada.
+  Pensado para corregir una palabra, una frase o un nombre sin
+  salir de la lectura. El texto es plano (párrafos y «§§» para
+  subtítulos) y se edita tal cual, sin conversión que pierda
+  estructura; solo se normalizan saltos Windows y espacios finales.
+- **Copia previa automática**: antes de aplicar, el capítulo tal
+  como estaba se guarda en «Exportados» de cada carpeta de copia
+  (disco y nubes, con fecha, sin sobrescribir) y la versión
+  anterior queda en el historial del propio capítulo (máx. 5
+  versiones, con fecha y título), así viaja en todas las copias.
+- **Guardado verificado**: tras aplicar solo a ese capítulo, se
+  guarda en disco primero y demás carpetas/nubes conectadas con el
+  sistema existente y se pinta el informe por destino. Nunca se da
+  por guardado solo en el navegador: si ninguna carpeta confirma,
+  el editor se queda abierto con el texto y botón «Reintentar
+  guardar», sin perder la edición.
+- **Sin pisarse con la IA**: si ese libro está siendo generado o
+  reescrito (trabajo en marcha o en cola), la edición manual se
+  bloquea con aviso claro hasta que termine; editar otro libro no
+  se impide y el lote sigue con lo suyo. Si el capítulo cambió
+  desde que se abrió el editor, tampoco se pisa: la edición queda
+  en el cuadro para aplicarla sobre el texto actual.
+- Tests nuevos en `tests/edicion-lectura.test.mjs` (editar,
+  cancelar/sin cambios, historial máx. 5, formato, libro ocupado
+  por la IA, copia previa y fallo de guardado) con fixtures
+  limpios. Suite completa: 272/272.
+- Nota (sin cambio de código): el informe de las 20:00 del
+  2026-12-12 dice que en Drive no se ve avance del lote ni
+  `_lote_estado.json` (contenido congelado desde las 11:31, última
+  llamada IA 08:41, guardados hasta las 19:58). Sin ver el estado
+  real de su PC no hay causa segura que corregir a ciegas; queda
+  documentado para mirarlo con la pantalla de Iris delante.
+
 ## V536 — 2026-12-12
 
 ### Evolución visible del lote e informe diario de las 20:00

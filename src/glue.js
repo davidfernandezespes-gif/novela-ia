@@ -1,4 +1,4 @@
-// src/glue.js — V536 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V537 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -2745,4 +2745,185 @@ if (typeof document !== "undefined") {
   niaOneDrivePintar();
   setInterval(function () { niaOneDriveCopiar({}); }, ONEDRIVE_INTERVAL_MS);
   setTimeout(function () { if (niaOneDriveEstado().connected) niaOneDriveCopiar({}); }, 6000);
+}
+
+// ---------- V537: editar a mano en el modo lectura ----------
+// David (2026-12-12): «Quiere en el modo lectura, poder editar la
+// novela a mano, para cambiar pequeñas cosas». Botón «✏️ Editar a
+// mano» en el lector: editor con el texto completo del capítulo,
+// título editable, contador de palabras, Guardar/Cancelar. Antes de
+// aplicar: copia del capítulo tal como está en «Exportados» de cada
+// carpeta + versión anterior en el historial del capítulo (máx. 5).
+// Tras aplicar: guardado verificado en disco y demás carpetas/nubes
+// (niaGuardarDestinosCopia); si ningún destino confirma, el editor
+// se queda abierto con el texto para reintentar, sin darlo por
+// guardado. Si la IA está trabajando en ESE libro (en marcha o en
+// cola), no se edita a mano hasta que termine: el resto del lote
+// sigue. Cancelar no toca nada.
+let niaReaderEdit = null; // { bookId, capIdx, textoAntes, tituloAntes, aplicado }
+function niaReaderEditOcupado(libro) {
+  return libroOcupadoEdicion(libro && libro.id,
+    typeof JOB_QUEUE !== "undefined" ? JOB_QUEUE : [],
+    typeof JOB_RUNNING !== "undefined" ? JOB_RUNNING : null,
+    typeof RUNNING_JOBS_BY_BOOK !== "undefined" ? RUNNING_JOBS_BY_BOOK : null);
+}
+function niaReaderEditPintar(texto, esError) {
+  const el = document.getElementById("readerEditStatus");
+  if (el) {
+    el.textContent = texto;
+    el.style.color = esError ? "#b91c1c" : "";
+    el.style.fontWeight = esError ? "700" : "";
+  }
+  mostrarEnBarra(texto);
+}
+function niaReaderEditContador() {
+  const ta = document.getElementById("readerEditTexto");
+  const el = document.getElementById("readerEditCount");
+  if (!ta || !el || !niaReaderEdit) return;
+  const antes = contarPalabrasEdicion(niaReaderEdit.textoAntes);
+  const ahora = contarPalabrasEdicion(ta.value);
+  el.textContent = "Palabras: " + antes.toLocaleString("es-ES") + " → " +
+    ahora.toLocaleString("es-ES") +
+    (ahora !== antes ? " (" + (ahora > antes ? "+" : "") + (ahora - antes) + ")" : "");
+}
+function niaReaderEditarAbrir() {
+  if (!CUR_BOOK) { mostrarEnBarra("Abre primero un libro para editarlo a mano."); return; }
+  const caps = Array.isArray(CUR_BOOK.capitulos) ? CUR_BOOK.capitulos : [];
+  if (!caps.length) { mostrarEnBarra("Este libro aún no tiene capítulos que editar."); return; }
+  if (typeof READER_VIEW_MODE !== "undefined" && READER_VIEW_MODE === "toc") {
+    READER_VIEW_MODE = "chapter";
+    if (typeof renderReaderPage === "function") renderReaderPage();
+  }
+  const idx = Math.min(Math.max(0, READER_CAP_IDX || 0), caps.length - 1);
+  const ocupado = niaReaderEditOcupado(CUR_BOOK);
+  if (ocupado.ocupado) {
+    mostrarEnBarra("⏳ La IA está trabajando en «" + (CUR_BOOK.titulo || "este libro") +
+      "» («" + ocupado.etiqueta + "»). Para no pisaros el texto, espera a que termine ese trabajo y entonces editas a mano. El resto del lote sigue igual.");
+    return;
+  }
+  const cap = caps[idx] || { titulo: "", texto: "" };
+  niaReaderEdit = { bookId: CUR_BOOK.id, capIdx: idx,
+    textoAntes: String(cap.texto || ""), tituloAntes: String(cap.titulo || ""),
+    aplicado: false };
+  const panel = document.getElementById("readerEditPanel");
+  if (!panel) return;
+  panel.style.display = "";
+  const etiqueta = document.getElementById("readerEditCapLabel");
+  if (etiqueta) etiqueta.textContent = "— Capítulo " + (idx + 1) + " de " + caps.length +
+    " de «" + (CUR_BOOK.titulo || "Sin título") + "»";
+  document.getElementById("readerEditTitulo").value = cap.titulo || "";
+  const ta = document.getElementById("readerEditTexto");
+  ta.value = cap.texto || "";
+  niaReaderEditPintar("", false);
+  niaReaderEditContador();
+  panel.scrollIntoView({ behavior: "smooth", block: "start" });
+  ta.focus();
+}
+function niaReaderEditarCancelar() {
+  const panel = document.getElementById("readerEditPanel");
+  if (panel) panel.style.display = "none";
+  if (niaReaderEdit && niaReaderEdit.aplicado) {
+    mostrarEnBarra("Editor cerrado. Ojo: tu cambio ya estaba aplicado en el libro y el guardado de cada minuto seguirá intentando guardarlo en tus carpetas.");
+  } else {
+    mostrarEnBarra("Edición cancelada: no se ha tocado nada.");
+  }
+  niaReaderEdit = null;
+}
+async function niaReaderEditarGuardar() {
+  if (!niaReaderEdit || !CUR_BOOK || CUR_BOOK.id !== niaReaderEdit.bookId) {
+    niaReaderEditPintar("⚠ El libro abierto ha cambiado; cierra el editor y vuelve a abrirlo en el capítulo que quieras editar. Tu texto sigue en el cuadro, no se ha perdido.", true);
+    return;
+  }
+  const libro = CUR_BOOK;
+  const idx = niaReaderEdit.capIdx;
+  const cap = (libro.capitulos || [])[idx];
+  if (!cap) { niaReaderEditPintar("⚠ Ese capítulo ya no existe; no se ha tocado nada.", true); return; }
+  const btn = document.getElementById("btnReaderEditSave");
+  const ta = document.getElementById("readerEditTexto");
+  const nuevoTexto = ta ? ta.value : "";
+  const nuevoTitulo = (document.getElementById("readerEditTitulo") || {}).value || "";
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Guardando…"; }
+  try {
+    if (!niaReaderEdit.aplicado) {
+      const ocupado = niaReaderEditOcupado(libro);
+      if (ocupado.ocupado) {
+        niaReaderEditPintar("⏳ La IA ha empezado a trabajar en este libro («" + ocupado.etiqueta +
+          "») mientras editabas. No aplico tu cambio todavía para no pisaros: tu texto se queda en el cuadro y podrás guardar cuando ese trabajo termine.", true);
+        return;
+      }
+      if (String(cap.texto || "") !== niaReaderEdit.textoAntes) {
+        niaReaderEditPintar("⚠ El capítulo ha cambiado desde que abriste el editor (la IA u otra pantalla). No piso ese texto nuevo: tu edición sigue en el cuadro; cópiala, cierra y vuelve a abrir el editor para aplicarla sobre el texto actual.", true);
+        return;
+      }
+      // Copia previa en «Exportados» de cada carpeta (disco y nubes).
+      niaReaderEditPintar("⏳ Haciendo copia del capítulo tal como está, antes de aplicar tu cambio…", false);
+      const copia = await niaGuardarExportado(
+        nombreCopiaCapituloAntes(libro.titulo, idx),
+        contenidoCopiaCapituloAntes(libro.titulo, idx, cap, new Date().toISOString()),
+        { estadoId: "readerEditStatus" });
+      const copiaOk = (copia.resultados || []).some(function (r) { return r && r.ok; });
+      const res = aplicarEdicionManual(cap, nuevoTexto, {
+        fecha: new Date().toISOString(), nuevoTitulo: nuevoTitulo });
+      if (res.sinCambios) {
+        niaReaderEditPintar("No hay cambios que guardar: el texto y el título están como antes.", false);
+        return;
+      }
+      if (!res.ok) {
+        niaReaderEditPintar("⚠ No pude aplicar la edición; el capítulo queda como estaba y tu texto sigue en el cuadro.", true);
+        return;
+      }
+      niaReaderEdit.aplicado = true;
+      niaReaderEdit.copiaPreviaOk = copiaOk;
+      niaReaderEdit.palabrasAntes = res.palabrasAntes;
+      niaReaderEdit.palabrasDespues = res.palabrasDespues;
+      saveStore();
+    }
+    // Guardado verificado: disco primero y demás carpetas/nubes.
+    niaReaderEditPintar("⏳ Guardando tu cambio en tus carpetas (disco primero, verificado)…", false);
+    const resultados = await niaGuardarDestinosCopia(
+      planDestinosCopia(niaEstadoDestinosCopia()),
+      function (paso) { niaReaderEditPintar(paso, false); });
+    const confirmado = guardadoEdicionConfirmado(resultados);
+    const informe = informeDestinosCopia(resultados);
+    if (!confirmado.ok) {
+      niaReaderEditPintar("⚠ Tu cambio está aplicado en el libro, pero NINGUNA carpeta ha confirmado el guardado (" +
+        informe + "). No lo doy por guardado: el texto se queda en este cuadro, reconecta tu carpeta de disco y pulsa «Reintentar guardar». El guardado de cada minuto también lo seguirá intentando.", true);
+      if (btn) btn.textContent = "💾 Reintentar guardar";
+      return;
+    }
+    const panel = document.getElementById("readerEditPanel");
+    if (panel) panel.style.display = "none";
+    const palabras = (niaReaderEdit.palabrasAntes != null)
+      ? " Palabras: " + niaReaderEdit.palabrasAntes.toLocaleString("es-ES") + " → " +
+        niaReaderEdit.palabrasDespues.toLocaleString("es-ES") + "."
+      : "";
+    const copiaPreviaOk = !!niaReaderEdit.copiaPreviaOk;
+    niaReaderEdit = null;
+    if (typeof renderReaderPage === "function") renderReaderPage();
+    if (typeof renderMsPage === "function") renderMsPage();
+    mostrarEnBarra("✓ Capítulo " + (idx + 1) + " editado a mano y guardado verificado: " +
+      informe + "." + palabras +
+      " La versión anterior queda en el historial del capítulo" +
+      (copiaPreviaOk ? " y en «Exportados» de tus carpetas." : "."));
+  } catch (e) {
+    niaReaderEditPintar("⚠ Falló el guardado de tu edición: " +
+      String(e && e.message || e).slice(0, 160) +
+      ". Tu texto sigue en el cuadro para reintentar; no se ha perdido.", true);
+    if (btn) btn.textContent = "💾 Reintentar guardar";
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      if (btn.textContent.indexOf("Guardando") >= 0) btn.textContent = "💾 Guardar cambios";
+    }
+  }
+}
+function niaReaderEditInit() {
+  const bEdit = document.getElementById("btnReaderEdit");
+  if (bEdit) bEdit.onclick = function () { niaReaderEditarAbrir(); };
+  const bCancel = document.getElementById("btnReaderEditCancel");
+  if (bCancel) bCancel.onclick = function () { niaReaderEditarCancelar(); };
+  const bSave = document.getElementById("btnReaderEditSave");
+  if (bSave) bSave.onclick = function () { niaReaderEditarGuardar(); };
+  const ta = document.getElementById("readerEditTexto");
+  if (ta) ta.oninput = function () { niaReaderEditContador(); };
 }

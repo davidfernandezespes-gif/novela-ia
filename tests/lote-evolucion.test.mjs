@@ -57,8 +57,8 @@ function fixture() {
 }
 
 test("V536: versión y barra de progreso en la tarjeta del lote", () => {
-  assert.equal(LOTE_VERSION, "V536");
-  assert.match(html, /id="niaVersionBadge"[^>]*>V536<\/span>/);
+  assert.equal(LOTE_VERSION, "V537");
+  assert.match(html, /id="niaVersionBadge"[^>]*>V537<\/span>/);
   assert.match(html, /id="loteProgresoBarra"/);
   assert.match(html, /id="loteEvolucion"/);
   // Refresco en vivo sin recargar, ligero (V508: no si está oculta)
