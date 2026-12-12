@@ -1,4 +1,4 @@
-// src/glue.js — V522 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V523 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -1048,6 +1048,18 @@ if (typeof document !== "undefined") niaMontarRecuadroOrdenes();
 // están en otro perfil de la carpeta (o falta el permiso de la
 // carpeta), se dice en grande, con botones de un clic, y este perfil
 // vacío no escribe su índice/estado encima del de verdad.
+// V523: ir al perfil con los libros, con señal visible de que el
+// clic ha funcionado y con camino directo si el selector de perfiles
+// aún no se ha montado (antes el botón podía no hacer nada visible y
+// David veía el aviso «todo el rato»).
+function niaIrAlPerfilConLibros(boton, perfilDestino) {
+  const destino = perfilDestino === "Iris Alcázar" ? "Ares Iriarte" : perfilDestino;
+  if (boton) { boton.disabled = true; boton.textContent = "Abriendo tu perfil con tus libros…"; }
+  if (typeof window.nIAbrirPerfil === "function") { window.nIAbrirPerfil(destino); return; }
+  try { sessionStorage.setItem("nIA_perfil", destino); } catch (e) {}
+  try { localStorage.setItem("nIA_perfil_activo", destino); } catch (e) {}
+  location.reload();
+}
 function niaMostrarRescate(decision, contexto) {
   if (typeof document === "undefined" || !decision || !decision.mostrar) return;
   const ctx = contexto || {};
@@ -1101,9 +1113,7 @@ function niaMostrarRescate(decision, contexto) {
     "<button type=\"button\" class=\"btn\" id=\"niaRescateCerrar\">Ahora no</button></div>";
   banner.style.display = "";
   const bIr = document.getElementById("niaRescateIrPerfil");
-  if (bIr) bIr.onclick = function () {
-    if (typeof window.nIAbrirPerfil === "function") window.nIAbrirPerfil(decision.destino.perfil);
-  };
+  if (bIr) bIr.onclick = function () { niaIrAlPerfilConLibros(bIr, decision.destino.perfil); };
   const bRec = document.getElementById("niaRescateRecargar");
   if (bRec) bRec.onclick = function () {
     if (typeof recargarDesdeCarpeta === "function") recargarDesdeCarpeta();
@@ -1187,9 +1197,7 @@ function niaMostrarGuardadoArranque(decision, contexto) {
     "<button type=\"button\" class=\"btn\" id=\"niaGuardadoSeguir\">Seguir así (no avisar de esto)</button></div>";
   banner.style.display = "";
   const bIr = document.getElementById("niaGuardadoIrPerfil");
-  if (bIr) bIr.onclick = function () {
-    if (typeof window.nIAbrirPerfil === "function") window.nIAbrirPerfil(decision.destino.perfil);
-  };
+  if (bIr) bIr.onclick = function () { niaIrAlPerfilConLibros(bIr, decision.destino.perfil); };
   const bCon = document.getElementById("niaGuardadoConectar");
   if (bCon) bCon.onclick = function () {
     if (typeof recargarDesdeCarpeta === "function") recargarDesdeCarpeta();

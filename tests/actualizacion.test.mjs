@@ -19,7 +19,7 @@ const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
 
 test("V514 detección: solo una versión publicada mayor cuenta como nueva", () => {
-  assert.equal(ACTUALIZACION_VERSION, "V522");
+  assert.equal(ACTUALIZACION_VERSION, "V523");
   assert.equal(numeroVersion("V514"), 514);
   assert.equal(numeroVersion("sin versión"), 0);
   assert.equal(versionDesdeHtml('<div>Iris Alcázar <span>V515</span> <span id="brandBook"></span></div>'), "V515");
@@ -86,7 +86,7 @@ test("V514 reanudación: solo los trabajos de la marca se reanudan solos", () =>
 });
 
 test("V514 integración: comprueba al arrancar y periódicamente, guarda y recarga sola", () => {
-  assert.match(html, />V522<\/span> <span id="brandBook"/);
+  assert.match(html, />V523<\/span> <span id="brandBook"/);
   assert.match(html, /comprobarVersionNueva\(\)/);
   assert.match(html, /setTimeout\(comprobarVersionNueva, 8000\)/);
   assert.match(html, /setInterval\(\(\) => \{ if \(!document\.hidden\) comprobarVersionNueva\(\); \}, 5 \* 60 \* 1000\)/);

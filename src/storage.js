@@ -1,4 +1,4 @@
-// src/storage.js — V522
+// src/storage.js — V523
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -385,11 +385,21 @@ export function resumenRecargaCarpeta(antes, despues, idsDeDisco) {
 // anteriores a los perfiles) son del id «Ares Iriarte», que se conserva
 // a propósito desde V502 para no huérfanos libros ni copias.
 export const PERFIL_DUENO_LEGADO = "Ares Iriarte";
+// V523 (fallo real de David, 2026-12-12): el banner de rescate salía
+// «todo el rato» y pulsar «Ir a mi perfil con mis libros» no cargaba
+// los libros. El perfil histórico se renombró a «Iris Alcázar» en
+// V502 conservando el id «Ares Iriarte», pero algunos libros quedaron
+// con dueño «Iris Alcázar» (el nombre visible) y otros con el id: son
+// el mismo perfil y deben contar como uno solo, o el botón abre un
+// perfil y la carpeta filtra por el otro, en bucle.
+export function normalizarIdPerfil(id) {
+  return id === "Iris Alcázar" ? PERFIL_DUENO_LEGADO : (id || "Principal");
+}
 export function duenoLibro(libro) {
-  return (libro && libro.perfil) || PERFIL_DUENO_LEGADO;
+  return normalizarIdPerfil((libro && libro.perfil) || PERFIL_DUENO_LEGADO);
 }
 export function librosDelPerfil(libros, perfil) {
-  const yo = perfil || "Principal";
+  const yo = normalizarIdPerfil(perfil || "Principal");
   return (Array.isArray(libros) ? libros : []).filter(function (b) { return b && duenoLibro(b) === yo; });
 }
 // Perfiles creados con «Crear vacío» (id np_…): empiezan sin libros,
@@ -614,7 +624,7 @@ export function resumenLibrosPorPerfil(libros) {
 // "sin-carpeta"|"desconocido" }
 export function decisionRescateArranque(o) {
   const d = o || {};
-  const activo = d.perfilActivo || "Principal";
+  const activo = normalizarIdPerfil(d.perfilActivo || "Principal");
   const palabrasActivas = contenidoLibros(d.librosActivos || []).palabras;
   if (palabrasActivas > 0) return { mostrar: false, motivo: "perfil-con-texto" };
   const otros = resumenLibrosPorPerfil(d.librosCarpeta || [])
@@ -652,7 +662,7 @@ export function decisionRescateArranque(o) {
 // "granted"|"prompt"|"sin-carpeta", nubeConectada: bool }
 export function decisionGuardadoArranque(o) {
   const d = o || {};
-  const activo = d.perfilActivo || "Principal";
+  const activo = normalizarIdPerfil(d.perfilActivo || "Principal");
   const resumenActivo = contenidoLibros(d.librosActivos || []);
   const otros = resumenLibrosPorPerfil(d.librosCarpeta || [])
     .filter(function (r) { return r.perfil !== activo && r.palabras > 0; });

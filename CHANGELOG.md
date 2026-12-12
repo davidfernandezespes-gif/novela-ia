@@ -1,5 +1,31 @@
 # CHANGELOG
 
+## V523 — 2026-12-12
+
+### El botón «Ir a mi perfil con mis libros» ya carga los libros
+
+David, con capturas en «Principal» y en «np_mxhpb89w»: el aviso de
+rescate salía «todo el rato» y pulsar el botón no cargaba sus 31
+libros (1.441.297 palabras) del perfil «Iris Alcázar».
+
+- El perfil histórico se renombró a «Iris Alcázar» en V502
+  conservando el id «Ares Iriarte», pero nombre e id se trataban
+  como dos perfiles distintos según dónde se mirara (dueño de los
+  libros, destino del banner, arranque). Ahora
+  `normalizarIdPerfil` los unifica en todas partes.
+- La elección explícita de perfil de la pestaña (la que pone ese
+  botón) ya no la pisa el rescate de arranque: si ese perfil no
+  tiene palabras en el navegador porque los libros están en la
+  carpeta, antes se volvía al perfil vacío en bucle.
+- El botón da señal visible («Abriendo tu perfil con tus libros…»)
+  y tiene camino directo si el selector de perfiles aún no se ha
+  montado; `nIAbrirPerfil` resuelve el destino por id o por nombre.
+- `libro__undefined.json` (un libro guardado una vez sin id, que
+  avisaba de «archivo dañado» en cada arranque) se rescata con un
+  id estable y al guardar va a su archivo correcto; nunca se vuelve
+  a escribir un libro sin id.
+- Nuevo test `tests/rescate-perfil.test.mjs`.
+
 ## V522 — 2026-12-12
 
 ### Humanizador completo en Escribir y subir libros anteriores a la Biblioteca

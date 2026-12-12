@@ -29,12 +29,12 @@ test("V520 captura de David: 1 libro visible, 31 ocultos en otro perfil", () => 
   });
   assert.equal(d.mostrar, true);
   assert.equal(d.tipo, "perfil-con-libros-ocultos");
-  assert.equal(d.destino.perfil, "Iris Alcázar");
+  assert.equal(d.destino.perfil, "Ares Iriarte"); // V523: id normalizado, se ve «Iris Alcázar»
   assert.equal(d.destino.libros, 31);
   assert.equal(d.destino.palabras, 31000);
   assert.equal(d.activos.libros, 1);
   assert.equal(d.discoConectado, true);
-  assert.match(d.firma, /^perfil\|Principal\|Iris Alcázar\|31\|31000$/);
+  assert.match(d.firma, /^perfil\|Principal\|Ares Iriarte\|31\|31000$/);
 });
 
 test("V520 perfil correcto y guardado configurado: sin aviso", () => {
