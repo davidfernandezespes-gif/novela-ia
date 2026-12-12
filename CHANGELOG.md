@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## V526 — 2026-12-12
+
+### Tokens guardados para siempre, entre versiones
+
+David, con captura de «Tokens usados» (hoy 15.301 tokens en 2
+llamadas con Gemma): «esto estaría bien que se guardaran en versión
+para continuar, para ver cuánto gasto realmente con la app
+siempre». Antes el historial vivía solo en el navegador, por
+perfil y con tope de 3.000 llamadas que borraba las antiguas.
+
+- Cada llamada se registra con id único y versión de la app.
+- El historial se guarda también en la carpeta de libros
+  (`_tokens.json`, espejo en OneDrive y Drive) en el guardado de
+  cada minuto y a los 2 segundos de cada llamada; al abrir se
+  fusiona con el del navegador sin duplicar
+  (`fusionarTokens`/`resumenTokens` en `src/storage.js`).
+- Sin tope que borre llamadas antiguas.
+- El modal de Tokens abre en «Siempre (todo el historial)» y
+  enseña en grande el gasto total con la app, desde cuándo, por
+  modelo y por versión; el selector por día sigue estando.
+- Nuevo test `tests/tokens-siempre.test.mjs`.
+
 ## V525 — 2026-12-12
 
 ### OneDrive y Drive a la vez: segunda carpeta espejo

@@ -868,7 +868,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V525</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V526</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -908,7 +908,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
   <aside class="sidebar">
     <div class="sidebar-top">
       <div class="sidebar-section-hdr">
-        <span>Tus libros <span style="font-size:0.78em;font-weight:800;color:#1e3a8a">· V525</span></span>
+        <span>Tus libros <span style="font-size:0.78em;font-weight:800;color:#1e3a8a">· V526</span></span>
         <span id="sidebarBookTotal">0</span>
       </div>
       <div class="book-stack" id="sidebarBookStack"></div>
@@ -1337,7 +1337,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
             <button type="button" class="btn sm primary" id="btnHumAplicarLibro">📖 Aplicar resultado a todo el libro</button>
           </div>
           <div id="niaHumanizadorStatus" style="font-size:0.85rem;margin:8px 0;color:var(--muted)">Carga el capítulo o el libro completo, humaniza (o cambia los nombres de los protagonistas) en el panel de abajo y aplica el resultado. Antes de aplicar se hace copia de seguridad del libro.</div>
-          <iframe id="niaHumanizadorFrame" src="humanizador.html?v=V525" title="Humanizador" style="width:100%;height:1500px;border:0;border-radius:12px;background:#101613"></iframe>
+          <iframe id="niaHumanizadorFrame" src="humanizador.html?v=V526" title="Humanizador" style="width:100%;height:1500px;border:0;border-radius:12px;background:#101613"></iframe>
         </div>
         <div class="next-step-link">
           <button type="button" id="goToEscribirPublicarBtn">Continuar a Publicar →</button>
@@ -2988,15 +2988,65 @@ function limpiarTextoPublicable(texto, num, titulo) {
   t = t.replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n");
   return t.trim();
 }
-// ===== Tokens usados por día =====
+// ===== Tokens usados: historial para siempre, entre versiones =====
+// V526 (David, 2026-12-12): «esto estaría bien que se guardaran en
+// versión para continuar, para ver cuánto gasto realmente con la app
+// siempre». Cada llamada lleva id y versión; el historial vive en el
+// navegador Y en la carpeta (_tokens.json, espejo en OneDrive y
+// Drive), se fusiona sin duplicar al abrir y ya no se borran las
+// llamadas antiguas al pasar de un tope.
 const LS_TOK = "nIA_studio_v5:tokens";
+const TOKENS_FILE = "_tokens.json";
+let TOKENS_TIMER = null;
 function leerTokens() { try { return JSON.parse(localStorage.getItem(LS_TOK) || "[]"); } catch (e) { return []; } }
+function guardarTokensLocal(lista) {
+  try { localStorage.setItem(LS_TOK, JSON.stringify(lista)); } catch (e) {}
+}
+function versionAppActual() {
+  const el = document.getElementById("brandBook");
+  const badge = el && el.previousElementSibling;
+  return badge ? badge.textContent.trim() : "";
+}
+function payloadTokens(lista) {
+  return JSON.stringify({ version: 1, actualizado: new Date().toISOString(),
+    resumen: resumenTokens(lista), llamadas: lista }, null, 1);
+}
+async function guardarTokensEnCarpeta() {
+  if (typeof DIR_HANDLE === "undefined" || !DIR_HANDLE || FILE_PENDING) return;
+  if (typeof DISCO_CARGADO !== "undefined" && !DISCO_CARGADO) return;
+  await writeFileIn(TOKENS_FILE, payloadTokens(leerTokens()));
+}
+function programarGuardarTokens() {
+  clearTimeout(TOKENS_TIMER);
+  TOKENS_TIMER = setTimeout(function () { guardarTokensEnCarpeta().catch(function () {}); }, 2000);
+}
 function registrarTokens(reg) {
   const ahora = new Date();
   const lista = leerTokens();
-  lista.push({ f: ahora.toLocaleDateString("sv-SE"), h: ahora.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }), p: reg.prov || "", m: reg.modelo || "", e: Math.round(reg.entrada) || 0, s: Math.round(reg.salida) || 0, est: !!reg.estimado });
-  while (lista.length > 3000) lista.shift();
-  try { localStorage.setItem(LS_TOK, JSON.stringify(lista)); } catch (e) {}
+  lista.push({
+    id: ahora.getTime().toString(36) + Math.random().toString(36).slice(2, 8),
+    v: versionAppActual(),
+    f: ahora.toLocaleDateString("sv-SE"),
+    h: ahora.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }),
+    p: reg.prov || "", m: reg.modelo || "",
+    e: Math.round(reg.entrada) || 0, s: Math.round(reg.salida) || 0,
+    est: !!reg.estimado,
+  });
+  guardarTokensLocal(lista);
+  programarGuardarTokens();
+}
+// Al leer la carpeta: fusionar su historial con el del navegador
+// (sin duplicar) y devolver el total, para que el gasto continúe
+// entre versiones, perfiles y ordenadores.
+async function fusionarTokensDesdeCarpeta(doc) {
+  const deCarpeta = doc && Array.isArray(doc.llamadas) ? doc.llamadas : [];
+  const antes = leerTokens();
+  const fusion = fusionarTokens(antes, deCarpeta);
+  guardarTokensLocal(fusion);
+  if (fusion.length !== deCarpeta.length) {
+    try { await writeFileIn(TOKENS_FILE, payloadTokens(fusion)); } catch (e) {}
+  }
+  return fusion;
 }
 function abrirTokens() {
   let bg = document.getElementById("tokModalBg");
@@ -3012,7 +3062,9 @@ function abrirTokens() {
   const hoy = new Date().toLocaleDateString("sv-SE");
   const dias = [...new Set(leerTokens().map(x => x.f).concat([hoy]))].sort().reverse();
   const pintar = dia => {
-    const filas = leerTokens().filter(x => x.f === dia);
+    const todas = leerTokens();
+    const historico = resumenTokens(todas);
+    const filas = dia === "siempre" ? todas : todas.filter(x => x.f === dia);
     const sum = k => filas.reduce((a, x) => a + (x[k] || 0), 0);
     const ent = sum("e"), sal = sum("s");
     const est = filas.filter(x => x.est).length;
@@ -3026,7 +3078,7 @@ function abrirTokens() {
     document.getElementById("tokModal").innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
         <strong style="font-size:1.05rem">Tokens usados</strong>
-        <select id="tokDiaSel" style="font-size:0.85rem">${dias.map(d => `<option value="${d}" ${d === dia ? "selected" : ""}>${d}${d === hoy ? " (hoy)" : ""}</option>`).join("")}</select>
+        <select id="tokDiaSel" style="font-size:0.85rem"><option value="siempre" ${dia === "siempre" ? "selected" : ""}>Siempre (todo el historial)</option>${dias.map(d => `<option value="${d}" ${d === dia ? "selected" : ""}>${d}${d === hoy ? " (hoy)" : ""}</option>`).join("")}</select>
       </div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px">
         <div style="background:#f3f4f6;border-radius:8px;padding:8px"><div style="font-size:0.75rem;color:#555">Entrada</div><b>${f(ent)}</b></div>
@@ -3035,8 +3087,14 @@ function abrirTokens() {
         <div style="background:#f3f4f6;border-radius:8px;padding:8px"><div style="font-size:0.75rem;color:#555">Llamadas</div><b>${filas.length}</b></div>
       </div>
       <p style="font-size:0.78rem;color:#555;margin:0 0 10px">${est ? est + " llamada(s) sin dato exacto del motor: sus cifras son estimadas (≈)." : "Cifras exactas devueltas por el motor."}</p>
+      <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:10px;margin-bottom:12px">
+        <b>Gasto total con la app, siempre: ${f(historico.total)} tokens</b>
+        (${f(historico.entrada)} entrada + ${f(historico.salida)} salida · ${f(historico.llamadas)} llamadas${historico.desde ? " · desde el " + esc(historico.desde) : ""}).
+        <div style="font-size:0.8rem;color:#065f46;margin-top:4px">El historial se guarda en la carpeta de libros (_tokens.json, y en OneDrive y Drive con el espejo) y continúa entre versiones: actualizar la app no lo pone a cero.</div>
+        ${Object.keys(historico.porVersion).length ? `<div style="font-size:0.8rem;margin-top:6px">Por versión: ${Object.entries(historico.porVersion).sort((a, b) => b[1].total - a[1].total).map(([v, r]) => esc(v) + ": <b>" + f(r.total) + "</b> (" + f(r.llamadas) + " llamadas)").join(" · ")}</div>` : ""}
+      </div>
       ${filas.length ? `
-      <strong>Por modelo</strong>
+      <strong>Por modelo${dia === "siempre" ? " (siempre)" : ""}</strong>
       <table style="width:100%;border-collapse:collapse;margin:6px 0 14px;font-size:0.85rem">
         <tr style="text-align:left;border-bottom:1px solid #ddd"><th>Motor · modelo</th><th style="text-align:right">Llamadas</th><th style="text-align:right">Entrada</th><th style="text-align:right">Salida</th><th style="text-align:right">Total</th></tr>
         ${filasModelo}
@@ -3050,7 +3108,7 @@ function abrirTokens() {
     document.getElementById("tokDiaSel").onchange = e => pintar(e.target.value);
     document.getElementById("tokCerrar").onclick = () => { bg.style.display = "none"; };
   };
-  pintar(hoy);
+  pintar("siempre");
 }
 $("#btnTokens").onclick = abrirTokens;
 // ===== Qué le falta a cada libro para estar completo =====
@@ -6901,13 +6959,13 @@ function partirLibroHumanizado(texto, totalCapitulos) {
   return { ok: true, capitulos: capitulos };
 }
 
-// src/backup.js — V525
+// src/backup.js — V526
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-const BACKUP_VERSION = "V525";
+const BACKUP_VERSION = "V526";
 const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 function snapshotId(fechaIso) {
@@ -7016,7 +7074,7 @@ function crearArmadorRestaurar(opts = {}) {
   };
 }
 
-// src/drive.js — V525
+// src/drive.js — V526
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -7026,7 +7084,7 @@ const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 const DRIVE_APP_PROP_KEY = "irisAlcazar";
 const DRIVE_APP_PROP_VALUE = "copia-drive";
-const DRIVE_VERSION = "V525";
+const DRIVE_VERSION = "V526";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json
@@ -7177,7 +7235,7 @@ function clientIdValido(id) {
   return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(id || "").trim());
 }
 
-// src/storage.js — V525
+// src/storage.js — V526
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -7942,7 +8000,57 @@ function decisionGuardadoArranque(o) {
   });
 }
 
-// src/jsonia.js — V525
+// ===== V526: tokens guardados para siempre, entre versiones =====
+// David (2026-12-12, captura «Tokens usados» de hoy): «esto estaría
+// bien que se guardaran en versión para continuar, para ver cuánto
+// gasto realmente con la app siempre». El historial vivía solo en el
+// navegador, por perfil y con tope de 3.000 llamadas que borraba las
+// antiguas. Ahora cada llamada lleva id y versión de la app, el
+// historial se guarda también en la carpeta (_tokens.json, y por
+// tanto en OneDrive y Drive con el espejo) y se fusiona sin duplicar
+// al abrir: el gasto total continúa entre versiones y ordenadores.
+function claveLlamadaTokens(x) {
+  if (!x) return "";
+  if (x.id) return "id:" + x.id;
+  return ["legado", x.f || "", x.h || "", x.p || "", x.m || "",
+    x.e || 0, x.s || 0].join("|");
+}
+function fusionarTokens(a, b) {
+  const porClave = new Map();
+  (Array.isArray(a) ? a : []).concat(Array.isArray(b) ? b : []).forEach(function (x) {
+    if (!x) return;
+    const clave = claveLlamadaTokens(x);
+    if (!porClave.has(clave)) porClave.set(clave, x);
+  });
+  return Array.from(porClave.values()).sort(function (x, y) {
+    return String(x.f || "").localeCompare(String(y.f || "")) ||
+      String(x.h || "").localeCompare(String(y.h || ""));
+  });
+}
+function resumenTokens(lista) {
+  const filas = Array.isArray(lista) ? lista : [];
+  const total = { llamadas: filas.length, entrada: 0, salida: 0, total: 0,
+    desde: "", hasta: "", porModelo: {}, porVersion: {}, porDia: {} };
+  filas.forEach(function (x) {
+    const e = Number(x.e) || 0, s = Number(x.s) || 0;
+    total.entrada += e; total.salida += s; total.total += e + s;
+    if (x.f && (!total.desde || x.f < total.desde)) total.desde = x.f;
+    if (x.f && x.f > total.hasta) total.hasta = x.f;
+    const modelo = (x.p || "?") + " · " + (x.m || "?");
+    const pm = total.porModelo[modelo] || (total.porModelo[modelo] = { llamadas: 0, entrada: 0, salida: 0, total: 0 });
+    pm.llamadas++; pm.entrada += e; pm.salida += s; pm.total += e + s;
+    const version = x.v || "antes de V526";
+    const pv = total.porVersion[version] || (total.porVersion[version] = { llamadas: 0, entrada: 0, salida: 0, total: 0 });
+    pv.llamadas++; pv.entrada += e; pv.salida += s; pv.total += e + s;
+    if (x.f) {
+      const pd = total.porDia[x.f] || (total.porDia[x.f] = { llamadas: 0, entrada: 0, salida: 0, total: 0 });
+      pd.llamadas++; pd.entrada += e; pd.salida += s; pd.total += e + s;
+    }
+  });
+  return total;
+}
+
+// src/jsonia.js — V526
 // JSON de la IA sin atascos. Fallo real de David (2026-12-11 19:43):
 // en la revisión automática, etapa 2/4 RAE cap. 4, el modelo local
 // respondió pero no como JSON válido; el ciclo entero se paró y la
@@ -7951,7 +8059,7 @@ function decisionGuardadoArranque(o) {
 // devuelva el modelo, escalada al momento (reparar → reintento con
 // instrucción correctiva → trozos más pequeños, con tope de
 // intentos) y salto de lo que se resista para seguir con el resto.
-const JSONIA_VERSION = "V525";
+const JSONIA_VERSION = "V526";
 
 // Se añade al prompt cuando la respuesta anterior no era JSON válido.
 // Nunca se reintenta la petición idéntica.
@@ -8245,7 +8353,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
   return { hechos, saltados };
 }
 
-// src/revision.js — V525
+// src/revision.js — V526
 // Revisión automática del libro (continuidad + RAE + lector 0), lógica
 // pura sin DOM: caché por hash, deduplicación y verificación de fallos,
 // correcciones por fragmentos verificados, parada temprana e informe.
@@ -8261,7 +8369,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
 // comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
 // tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
 // no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
-const REVISION_VERSION = "V525";
+const REVISION_VERSION = "V526";
 const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
 
 // Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
@@ -8551,13 +8659,13 @@ function trocearPorParrafos(texto, maxChars) {
   return bloques;
 }
 
-// src/actualizacion.js — V525
+// src/actualizacion.js — V526
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-const ACTUALIZACION_VERSION = "V525";
+const ACTUALIZACION_VERSION = "V526";
 
 function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -8645,7 +8753,7 @@ function trabajosReanudablesTrasActualizacion(marca, trabajosGuardados) {
   return (Array.isArray(trabajosGuardados) ? trabajosGuardados : []).filter(t => permitidos.has(claveTrabajo(t)));
 }
 
-// src/ordenes.js — V525
+// src/ordenes.js — V526
 // Recuadro «💬 Dile a la IA qué hacer»: David escribe una orden con
 // sus palabras («revísame todos», «continúa con todos los capítulos
 // que faltan», «hazme la carátula de todos») y la app la convierte en
@@ -8656,7 +8764,7 @@ function trabajosReanudablesTrasActualizacion(marca, trabajosGuardados) {
 // navegador (recuadro, llamada al motor, confirmación y encolado)
 // vive en src/glue.js. Nada se encola sin que David pulse «Hacerlo»,
 // y ninguna orden puede borrar libros ni texto.
-const ORDENES_VERSION = "V525";
+const ORDENES_VERSION = "V526";
 
 // Acciones reales de la app a las que puede llevar una orden. btnId es
 // el trabajo de la cola existente que la ejecuta sobre cada libro
@@ -8957,7 +9065,7 @@ function textoPlan(plan, trabajos, libros, activoId) {
        : "Pero no hay ningún trabajo que encolar: eso ya está hecho o no falta en ningún libro.");
 }
 
-// src/onedrive.js — V525
+// src/onedrive.js — V526
 // Copia automática en OneDrive (pura, sin DOM): validación de Client
 // IDs, URL de autorización OAuth con PKCE, nombres, rotación segura y
 // mensajes de error. La conexión (ventana de Microsoft, intercambio
@@ -8971,7 +9079,7 @@ function textoPlan(plan, trabajos, libros, activoId) {
 // 10 + 1/hora 24 h + 1/día 14 días borrando solo copias de la app.
 // Ámbito mínimo: Files.ReadWrite.AppFolder (la app solo ve su
 // carpeta de aplicación en OneDrive, «Aplicaciones/Iris Alcázar»).
-const ONEDRIVE_VERSION = "V525";
+const ONEDRIVE_VERSION = "V526";
 const ONEDRIVE_SCOPE =
   "https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access";
 const ONEDRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
@@ -9119,7 +9227,7 @@ function mensajeErrorOneDrive(error) {
   return "No se pudo guardar la copia en OneDrive" + (status ? " (error " + status + ")" : "") + ". Se reintentará solo en el siguiente minuto.";
 }
 
-// src/progreso.js — V525
+// src/progreso.js — V526
 // Progreso visible de la escaleta (orden de David 2026-12-11 20:01:
 // «aqui tiene que poner por que capitulo va creando la escaleta»).
 // La escaleta se genera por bloques (una llamada al motor por bloque
@@ -9131,7 +9239,7 @@ function mensajeErrorOneDrive(error) {
 // guarda en el libro (sobrevive a pausa, guardado de cada minuto y
 // actualización automática con reanudación). La parte de navegador
 // (tarjeta, barra y pintado) vive en index.html.
-const PROGRESO_VERSION = "V525";
+const PROGRESO_VERSION = "V526";
 
 function enteroSeguro(v, defecto) {
   const n = Math.floor(+v);
@@ -9219,7 +9327,7 @@ function debeContinuarEscaleta(marca, total, escenasGuardadas) {
   return enteroSeguro(escenasGuardadas, 0) >= hechas;
 }
 
-// src/glue.js — V525 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V526 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -14123,6 +14231,7 @@ async function niaDiscoGuardar(opts) {
       cola: payload.cola, config: payload.config, configSinClaves: true,
       ideas: payload.ideas, perfil: payload.perfil,
     }, null, 1));
+    try { await writeFileIn(TOKENS_FILE, payloadTokens(leerTokens())); } catch (e) {}
     if (fallidos.length) throw new Error("no se escribió: " + fallidos.join("; "));
     DISCO_ULTIMO_HASH = hash;
     DISCO_ULTIMA_OK = Date.now();
@@ -14207,7 +14316,7 @@ async function conectarCarpetaInterna(legacyLibros = null, opciones = {}) {
   const antesDeRecargar = [...(DB_BOOKS.libros || [])];
   let fusionRecarga = null;
   let libros = [], nombres = {}, archivosDanados = [];
-  let indice = null, refsDoc = null;
+  let indice = null, refsDoc = null, tokensDoc = null;
   // Lista de perfiles compartida (si existe en la carpeta, se fusiona con la de este ordenador)
   try {
     const fhP = await DIR_HANDLE.getFileHandle("_perfiles.json");
@@ -14220,6 +14329,7 @@ async function conectarCarpetaInterna(legacyLibros = null, opciones = {}) {
     if (fh.kind !== "file" || !name.endsWith(".json")) continue;
     if (name === archivoIndicePerfil()) { try { indice = JSON.parse(await (await fh.getFile()).text()); } catch (e) {} continue; }
     if (name === "_perfiles.json") continue;   // lista de perfiles: ya se leyó arriba
+    if (name === "_tokens.json") { try { tokensDoc = JSON.parse(await (await fh.getFile()).text()); } catch (e) {} continue; }   // V526: historial de tokens, no es un libro
     if (name.indexOf("_indice") === 0 || name.indexOf("_estado") === 0) continue;   // índice/estado de este u otro perfil, no son libros
     if (name === refsFileName()) { try { refsDoc = JSON.parse(await (await fh.getFile()).text()); } catch (e) {} continue; }
     if (name.indexOf("_biblioteca_referencias") === 0) continue;   // las bibliotecas de otros perfiles no son libros
@@ -14338,6 +14448,9 @@ async function conectarCarpetaInterna(legacyLibros = null, opciones = {}) {
     showBannerError("⚠ En la carpeta hay " + archivosDanados.length + " archivo(s) de libro dañados o a medias (" + archivosDanados.join(", ") + "). No se han borrado: quedan en la carpeta para rescatarlos. Si ese libro está en las copias de seguridad (Manual) o en Drive, restáuralo desde ahí.");
   }
   niaDiscoPintar();
+  // V526: el historial de tokens de la carpeta se fusiona con el del
+  // navegador para que el gasto total continúe entre versiones.
+  try { await fusionarTokensDesdeCarpeta(tokensDoc); } catch (e) {}
   // Primer guardado completo en disco tras conectar (libros+cola+config).
   try { niaDiscoGuardar({}); } catch (e) {}
   return {

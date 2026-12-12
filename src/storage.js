@@ -1,4 +1,4 @@
-// src/storage.js — V525
+// src/storage.js — V526
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -761,4 +761,54 @@ export function decisionGuardadoArranque(o) {
     motivo: base.discoConectado || base.nubeConectada
       ? "guardado-configurado" : "sin-riesgo",
   });
+}
+
+// ===== V526: tokens guardados para siempre, entre versiones =====
+// David (2026-12-12, captura «Tokens usados» de hoy): «esto estaría
+// bien que se guardaran en versión para continuar, para ver cuánto
+// gasto realmente con la app siempre». El historial vivía solo en el
+// navegador, por perfil y con tope de 3.000 llamadas que borraba las
+// antiguas. Ahora cada llamada lleva id y versión de la app, el
+// historial se guarda también en la carpeta (_tokens.json, y por
+// tanto en OneDrive y Drive con el espejo) y se fusiona sin duplicar
+// al abrir: el gasto total continúa entre versiones y ordenadores.
+export function claveLlamadaTokens(x) {
+  if (!x) return "";
+  if (x.id) return "id:" + x.id;
+  return ["legado", x.f || "", x.h || "", x.p || "", x.m || "",
+    x.e || 0, x.s || 0].join("|");
+}
+export function fusionarTokens(a, b) {
+  const porClave = new Map();
+  (Array.isArray(a) ? a : []).concat(Array.isArray(b) ? b : []).forEach(function (x) {
+    if (!x) return;
+    const clave = claveLlamadaTokens(x);
+    if (!porClave.has(clave)) porClave.set(clave, x);
+  });
+  return Array.from(porClave.values()).sort(function (x, y) {
+    return String(x.f || "").localeCompare(String(y.f || "")) ||
+      String(x.h || "").localeCompare(String(y.h || ""));
+  });
+}
+export function resumenTokens(lista) {
+  const filas = Array.isArray(lista) ? lista : [];
+  const total = { llamadas: filas.length, entrada: 0, salida: 0, total: 0,
+    desde: "", hasta: "", porModelo: {}, porVersion: {}, porDia: {} };
+  filas.forEach(function (x) {
+    const e = Number(x.e) || 0, s = Number(x.s) || 0;
+    total.entrada += e; total.salida += s; total.total += e + s;
+    if (x.f && (!total.desde || x.f < total.desde)) total.desde = x.f;
+    if (x.f && x.f > total.hasta) total.hasta = x.f;
+    const modelo = (x.p || "?") + " · " + (x.m || "?");
+    const pm = total.porModelo[modelo] || (total.porModelo[modelo] = { llamadas: 0, entrada: 0, salida: 0, total: 0 });
+    pm.llamadas++; pm.entrada += e; pm.salida += s; pm.total += e + s;
+    const version = x.v || "antes de V526";
+    const pv = total.porVersion[version] || (total.porVersion[version] = { llamadas: 0, entrada: 0, salida: 0, total: 0 });
+    pv.llamadas++; pv.entrada += e; pv.salida += s; pv.total += e + s;
+    if (x.f) {
+      const pd = total.porDia[x.f] || (total.porDia[x.f] = { llamadas: 0, entrada: 0, salida: 0, total: 0 });
+      pd.llamadas++; pd.entrada += e; pd.salida += s; pd.total += e + s;
+    }
+  });
+  return total;
 }
