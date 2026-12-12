@@ -1,4 +1,4 @@
-// src/lote.js — V535
+// src/lote.js — V536
 // David (2026-12-12): lote de libros automatizado. Él elige el
 // número de libros («diez, veinte, cien, mil, diez mil, los que
 // sea»), el trabajo se titula «Lote de libros automatizado» (nunca
@@ -8,7 +8,7 @@
 // crea y encola vive en el script principal y guarda el estado del
 // lote en el libro de control, así sobrevive a recargas y a la
 // actualización automática sin duplicar libros ni capítulos.
-export const LOTE_VERSION = "V535";
+export const LOTE_VERSION = "V536";
 export const LOTE_TITULO = "Lote de libros automatizado";
 // A partir de aquí el lote es «grande»: confirmación extra con el
 // número exacto, para que un cero de más no lance miles sin querer.
@@ -161,6 +161,20 @@ export function estadoLote(entrada) {
     intentos: e.intentos && typeof e.intentos === "object" ? e.intentos : {},
     desatendido: e.desatendido !== false,
     reintentoFinal: !!e.reintentoFinal,
+    // V536 evolución visible: libros terminados con hora y palabras,
+    // y base de palabras al empezar el día (para «palabras hoy»).
+    terminados: (Array.isArray(e.terminados) ? e.terminados : [])
+      .filter(function (x) { return x && x.id; })
+      .map(function (x) {
+        return {
+          id: String(x.id), titulo: String(x.titulo || ""),
+          cuando: Number(x.cuando) || 0,
+          palabras: Math.max(0, Math.floor(Number(x.palabras) || 0)),
+        };
+      }),
+    baseDia: e.baseDia && e.baseDia.fecha
+      ? { fecha: String(e.baseDia.fecha), palabras: Math.max(0, Math.floor(Number(e.baseDia.palabras) || 0)), desde: Number(e.baseDia.desde) || 0 }
+      : null,
     fechaVuelta: Number(e.fechaVuelta) || 0,
     creadoEl: Number(e.creadoEl) || 0,
     actualizado: Number(e.actualizado) || 0,
@@ -306,5 +320,223 @@ export function ritmoLote(entrada, ahora, fechaVuelta) {
       ? "Ritmo real: " + (Math.round(porDia * 10) / 10) + " libro(s)/día" +
         (alVolver !== null ? " · a este ritmo, al volver llevará unos " + alVolver + " de " + s.total + "." : ".")
       : "Ritmo real: aún sin libros terminados para calcularlo.",
+  };
+}
+
+// ---------- Evolución visible e informe diario (V536) ----------
+// David (2026-12-12 11:22, lote de 10000 en marcha, vuelve el
+// 20/12/2026): «PERO QUIERO QUE SE VEA EVOLUCIÓN» y un informe
+// diario a las 20:00 de cómo va la cosa. La tarjeta enseña la
+// evolución en vivo y la app deja `_lote_estado.json` en todas las
+// carpetas de copia para que Cuqui lo lea en Drive y mande el
+// informe aunque David esté de viaje. Sin claves ni textos de
+// capítulos: solo números, títulos, fases y diario.
+export const LOTE_ESTADO_FILE = "_lote_estado.json";
+
+export function formatoNumeroLote(n) {
+  return Math.max(0, Math.floor(Number(n) || 0)).toLocaleString("es-ES");
+}
+
+export function formatoDuracionLote(ms) {
+  const min = Math.max(0, Math.floor((Number(ms) || 0) / 60000));
+  if (min < 60) return min + " min";
+  const h = Math.floor(min / 60), m = min % 60;
+  if (h < 48) return h + " h" + (m ? " " + m + " min" : "");
+  const d = Math.floor(h / 24), hr = h % 24;
+  return d + " día(s)" + (hr ? " y " + hr + " h" : "");
+}
+
+function fechaDiaLote(t) {
+  const f = new Date(Number(t) || Date.now());
+  return f.getFullYear() + "-" + String(f.getMonth() + 1).padStart(2, "0") + "-" +
+    String(f.getDate()).padStart(2, "0");
+}
+
+// Palabras de un libro (capítulos con texto), como contenidoLibro.
+export function palabrasLibroLote(libro) {
+  const caps = libro && Array.isArray(libro.capitulos) ? libro.capitulos : [];
+  let palabras = 0, conTexto = 0;
+  caps.forEach(function (c) {
+    const t = c && typeof c.texto === "string" ? c.texto.trim() : "";
+    if (t) { conTexto++; palabras += t.split(/\s+/).length; }
+  });
+  return { palabras: palabras, conTexto: conTexto, capitulos: caps.length };
+}
+
+// Base de palabras al empezar el día: si cambió el día, la base es
+// lo escrito hasta ahora y «palabras hoy» cuenta desde ahí. Al
+// arrancar un lote nuevo la base es 0 (todo lo de hoy es del lote).
+export function actualizarBaseDiaLote(entrada, palabrasLote, ahora) {
+  const s = estadoLote(entrada);
+  const t = Number(ahora) || Date.now();
+  const hoy = fechaDiaLote(t);
+  if (s.baseDia && s.baseDia.fecha === hoy) return s;
+  const recienCreado = s.creadoEl && fechaDiaLote(s.creadoEl) === hoy && !s.baseDia;
+  return Object.assign({}, s, {
+    baseDia: { fecha: hoy, palabras: recienCreado ? 0 : Math.max(0, Math.floor(Number(palabrasLote) || 0)), desde: t },
+  });
+}
+
+// Evolución completa del lote para la tarjeta y para el informe.
+// `libros` es la biblioteca entera; las palabras del lote salen de
+// los libros creados por el lote y el total excluye el control.
+export function evolucionLote(entrada, libros, ahora) {
+  const s = estadoLote(entrada);
+  const t = Number(ahora) || Date.now();
+  const lista = Array.isArray(libros) ? libros : [];
+  const porId = new Map(lista.filter(function (b) { return b && b.id; })
+    .map(function (b) { return [b.id, b]; }));
+  let palabrasLote = 0;
+  s.creados.forEach(function (c) {
+    const b = porId.get(c.id);
+    if (b) palabrasLote += palabrasLibroLote(b).palabras;
+  });
+  let palabrasTotales = 0, librosBiblioteca = 0;
+  lista.forEach(function (b) {
+    if (!b || b.loteAutomatizado) return;
+    librosBiblioteca++;
+    palabrasTotales += palabrasLibroLote(b).palabras;
+  });
+  // Terminados: los registrados desde V536; si el lote venía de
+  // V535 (sin registro), se deducen de los creados en orden.
+  let terminados = s.terminados.slice();
+  if (terminados.length < s.completados) {
+    const saltadosIds = new Set(s.saltados.map(function (x) { return x.id; }));
+    const yaIds = new Set(terminados.map(function (x) { return x.id; }));
+    const deducidos = s.creados
+      .filter(function (c) { return !saltadosIds.has(c.id) && !yaIds.has(c.id) &&
+        !(s.actual && s.actual.bookId === c.id); })
+      .slice(0, s.completados - terminados.length)
+      .map(function (c) {
+        const b = porId.get(c.id);
+        return { id: c.id, titulo: c.titulo, cuando: 0, palabras: b ? palabrasLibroLote(b).palabras : 0 };
+      });
+    terminados = deducidos.concat(terminados);
+  }
+  const libroActual = s.actual ? porId.get(s.actual.bookId) : null;
+  const capsActual = libroActual ? palabrasLibroLote(libroActual) : null;
+  const ritmo = ritmoLote(s, t, s.fechaVuelta);
+  const horas = Math.max(1 / 60, (t - (s.creadoEl || t)) / 3600000);
+  const hoy = fechaDiaLote(t);
+  const base = s.baseDia && s.baseDia.fecha === hoy ? s.baseDia : null;
+  return {
+    activo: s.total > 0 && !s.terminado && !s.cancelado,
+    pausado: s.pausado,
+    terminado: s.terminado,
+    cancelado: s.cancelado,
+    pedidos: s.total,
+    completados: s.completados,
+    porcentaje: s.total ? Math.round((s.completados / s.total) * 1000) / 10 : 0,
+    creados: s.creados.length,
+    fallos: s.fallos,
+    saltados: s.saltados,
+    actual: s.actual ? {
+      indice: s.actual.indice,
+      numero: s.actual.indice + 1,
+      titulo: s.actual.titulo,
+      fase: s.actual.fase,
+      capitulo: capsActual ? Math.min(capsActual.capitulos, capsActual.conTexto + 1) : 0,
+      capitulosConTexto: capsActual ? capsActual.conTexto : 0,
+      capitulosTotal: capsActual ? capsActual.capitulos : 0,
+      palabras: capsActual ? capsActual.palabras : 0,
+    } : null,
+    ultimosTerminados: terminados.slice(-8),
+    terminados: terminados,
+    palabrasLote: palabrasLote,
+    palabrasHoy: base ? Math.max(0, palabrasLote - base.palabras) : null,
+    palabrasHoyDesde: base ? base.desde : 0,
+    palabrasTotales: palabrasTotales,
+    librosBiblioteca: librosBiblioteca,
+    librosPorDia: ritmo.librosPorDia,
+    palabrasPorHora: Math.round(palabrasLote / horas),
+    estimacionVuelta: s.fechaVuelta
+      ? { fecha: s.fechaVuelta, libros: ritmo.alVolver }
+      : null,
+    tiempoTrabajandoMs: s.creadoEl ? Math.max(0, t - s.creadoEl) : 0,
+    creadoEl: s.creadoEl,
+    diarioUltimas: s.diario.slice(-8),
+  };
+}
+
+// Líneas de evolución para la tarjeta (y resumen del informe).
+export function lineasEvolucionLote(ev) {
+  if (!ev || !ev.pedidos) return [];
+  const lineas = [];
+  lineas.push("📈 Evolución: " + formatoNumeroLote(ev.completados) + " de " +
+    formatoNumeroLote(ev.pedidos) + " libros terminados (" +
+    String(ev.porcentaje).replace(".", ",") + " %)" +
+    (ev.pausado ? " · en pausa" : ev.terminado ? " · lote terminado ✓" : ev.cancelado ? " · cancelado" : " · trabajando"));
+  if (ev.actual) {
+    lineas.push("✍️ Ahora: libro " + formatoNumeroLote(ev.actual.numero) + " de " +
+      formatoNumeroLote(ev.pedidos) + " «" + ev.actual.titulo + "» — " + (ev.actual.fase || "en curso") +
+      (ev.actual.capitulosTotal
+        ? " · capítulos con texto " + ev.actual.capitulosConTexto + " de " + ev.actual.capitulosTotal
+        : ""));
+  }
+  lineas.push("📝 Palabras del lote: " + formatoNumeroLote(ev.palabrasLote) +
+    (ev.palabrasHoy !== null ? " · hoy: " + formatoNumeroLote(ev.palabrasHoy) : "") +
+    " · biblioteca entera: " + formatoNumeroLote(ev.palabrasTotales) +
+    " en " + formatoNumeroLote(ev.librosBiblioteca) + " libro(s)");
+  lineas.push("⏱️ Ritmo real: " + String(ev.librosPorDia).replace(".", ",") + " libro(s)/día · " +
+    formatoNumeroLote(ev.palabrasPorHora) + " palabras/hora · trabajando desde hace " +
+    formatoDuracionLote(ev.tiempoTrabajandoMs));
+  if (ev.estimacionVuelta) {
+    const f = new Date(ev.estimacionVuelta.fecha);
+    const fechaTxt = String(f.getDate()).padStart(2, "0") + "/" +
+      String(f.getMonth() + 1).padStart(2, "0") + "/" + f.getFullYear();
+    lineas.push("🧳 Al volver el " + fechaTxt + ": " + (ev.estimacionVuelta.libros === null
+      ? "aún sin libros terminados para estimar; el lote sigue trabajando."
+      : "a este ritmo llevará unos " + formatoNumeroLote(ev.estimacionVuelta.libros) +
+        " de " + formatoNumeroLote(ev.pedidos) + " libros."));
+  }
+  if (ev.ultimosTerminados.length) {
+    lineas.push("✅ Últimos terminados (" + formatoNumeroLote(ev.completados) + " en total): " +
+      ev.ultimosTerminados.map(function (x) { return "«" + x.titulo + "»"; }).join(", "));
+  }
+  if (ev.saltados.length) {
+    lineas.push("⏭️ Saltados por resistentes (" + ev.saltados.length + ", se reintentan al final): " +
+      ev.saltados.slice(-5).map(function (x) { return "«" + x.titulo + "» (" + x.motivo + ")"; }).join(", "));
+  }
+  return lineas;
+}
+
+// Contenido de `_lote_estado.json`: lo que Cuqui lee en Drive para
+// el informe diario de las 20:00. Solo estado, sin textos ni claves.
+export function estadoLoteParaInforme(entrada, libros, ahora, destinos, versionApp) {
+  const t = Number(ahora) || Date.now();
+  const ev = evolucionLote(entrada, libros, t);
+  return {
+    version: 1,
+    actualizado: new Date(t).toISOString(),
+    actualizadoMs: t,
+    versionApp: String(versionApp || LOTE_VERSION),
+    loteActivo: ev.activo,
+    pausado: ev.pausado,
+    terminado: ev.terminado,
+    cancelado: ev.cancelado,
+    pedidos: ev.pedidos,
+    completados: ev.completados,
+    porcentaje: ev.porcentaje,
+    creados: ev.creados,
+    fallos: ev.fallos,
+    saltados: ev.saltados,
+    libroActual: ev.actual,
+    titulosTerminados: ev.terminados.map(function (x) { return x.titulo; }),
+    ultimosTerminados: ev.ultimosTerminados,
+    palabrasLote: ev.palabrasLote,
+    palabrasHoy: ev.palabrasHoy,
+    palabrasTotales: ev.palabrasTotales,
+    librosBiblioteca: ev.librosBiblioteca,
+    ritmo: { librosPorDia: ev.librosPorDia, palabrasPorHora: ev.palabrasPorHora },
+    estimacionVuelta: ev.estimacionVuelta
+      ? { fecha: new Date(ev.estimacionVuelta.fecha).toISOString(), libros: ev.estimacionVuelta.libros }
+      : null,
+    tiempoTrabajando: formatoDuracionLote(ev.tiempoTrabajandoMs),
+    creadoEl: ev.creadoEl ? new Date(ev.creadoEl).toISOString() : null,
+    ultimosGuardados: Array.isArray(destinos) ? destinos : [],
+    diarioUltimas: ev.diarioUltimas.map(function (x) {
+      return { hora: x.hora ? new Date(x.hora).toISOString() : null, texto: x.texto };
+    }),
+    resumen: lineasEvolucionLote(ev),
   };
 }

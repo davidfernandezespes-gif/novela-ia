@@ -1,5 +1,46 @@
 # CHANGELOG
 
+## V536 — 2026-12-12
+
+### Evolución visible del lote e informe diario de las 20:00
+
+David confirmó en su PC la V535 con la suspensión de Windows
+desactivada y el lote en marcha: 10000 libros y «Vuelvo el
+20/12/2026». Su petición: «PERO QUIERO QUE SE VEA EVOLUCIÓN» y un
+informe todos los días a las 20:00 de cómo va la cosa.
+
+- **Evolución en vivo en la tarjeta del lote**: barra de progreso
+  grande (libro X de Y, terminados y %), libro actual con título y
+  fase (idea/Biblia y personajes/escaleta/escribiendo capítulos
+  N de M/revisión/carátula), últimos libros terminados con sus
+  títulos y contador, palabras escritas en el lote y hoy, palabras
+  de la biblioteca entera, ritmo real (libros/día y palabras/hora),
+  estimación de cuántos llevará al volver en la fecha puesta,
+  tiempo trabajando, saltados con motivo y diario de a bordo. Se
+  refresca sola cada 20 s si la pestaña se ve, con el cálculo de
+  palabras cacheado por firma para no robar CPU al motor (V508).
+- **Registro de terminados**: cada libro que el lote termina queda
+  apuntado con título, hora y palabras (sin duplicar si se reanuda
+  tras recarga/actualización). Un lote venido de V535 deduce los
+  terminados de los creados, sin inventar horas. «Palabras hoy»
+  usa una base fijada al empezar el día (0 si el lote arrancó hoy).
+- **`_lote_estado.json` para el informe de Cuqui**: la app lo
+  escribe en todas las carpetas de copia (disco/OneDrive/Drive,
+  cadena de reserva V535) en el guardado de cada minuto —también
+  cuando los libros no cambian— y tras cada fase o libro
+  terminado. Lleva fecha/hora, versión, lote activo sí/no,
+  pedidos/terminados/saltados, libro y fase actuales, títulos
+  terminados, palabras del lote/hoy/totales, ritmo, estimación a
+  la fecha de vuelta, último guardado correcto por destino y
+  últimas líneas del diario. Sin claves ni textos de capítulos.
+  Cuqui lo lee en Drive y manda el informe diario a las 20:00 en
+  el chat «novela ia» aunque David esté de viaje.
+- La actualización a V536 llega sola (cuenta atrás V528) y el lote
+  de 10000 continúa donde iba: mismo libro en curso, mismo
+  progreso, sin duplicar libros ni terminados (verificado en tests
+  con fixture sintético).
+- Tests 264/264 (7 nuevos en `tests/lote-evolucion.test.mjs`).
+
 ## V535 — 2026-12-12
 
 ### «Lote de libros automatizado» en modo desatendido

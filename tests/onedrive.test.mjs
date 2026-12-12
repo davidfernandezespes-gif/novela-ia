@@ -26,7 +26,7 @@ test("V517 validación Google: «My Project 53721» se explica en claro", () => 
 });
 
 test("V517 validación Microsoft: GUID sí, nombre y Client ID de Google no", () => {
-  assert.equal(ONEDRIVE_VERSION, "V535");
+  assert.equal(ONEDRIVE_VERSION, "V536");
   assert.equal(validarClientIdMicrosoft(GUID).ok, true);
   const nombre = validarClientIdMicrosoft("My Project 53721");
   assert.equal(nombre.ok, false);

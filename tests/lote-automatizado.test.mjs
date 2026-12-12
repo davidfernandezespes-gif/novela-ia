@@ -15,9 +15,9 @@ import {
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf-8");
 
 test("V535: versión y título del lote en la tarjeta", () => {
-  assert.equal(LOTE_VERSION, "V535");
+  assert.equal(LOTE_VERSION, "V536");
   assert.equal(LOTE_TITULO, "Lote de libros automatizado");
-  assert.match(html, /id="niaVersionBadge"[^>]*>V535<\/span>/);
+  assert.match(html, /id="niaVersionBadge"[^>]*>V536<\/span>/);
   assert.match(html, /<strong>Lote de libros automatizado<\/strong>/);
   // El trabajo en curso se nombra así en barra y cola, no «Libro 32»
   assert.match(html, /mostrarEnBarra\("📚 " \+ LOTE_TITULO/);

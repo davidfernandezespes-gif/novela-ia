@@ -1,4 +1,4 @@
-// src/partes.js — V535
+// src/partes.js — V536
 // David (2026-12-12): «que se guarde en el ordenador, no en la
 // memoria del explorador, que vaya haciendo de a poco todos los
 // trabajos o los divida por partes las que necesite».
@@ -15,7 +15,7 @@
 //    Drive/OneDrive, aviso ignorado, perfil) se guarda también en
 //    `_ajustes.json` dentro de las carpetas. Sin claves ni tokens:
 //    solo ajustes. El navegador queda como caché temporal.
-export const PARTES_VERSION = "V535";
+export const PARTES_VERSION = "V536";
 export const AJUSTES_FILE = "_ajustes.json";
 
 // ---------- Trabajos por partes ----------

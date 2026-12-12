@@ -868,7 +868,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V535</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V536</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1013,6 +1013,13 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
           </div>
           <div class="desc" style="margin-top:6px">🧳 <b>Modo desatendido:</b> si te vas de viaje, el lote trabaja solo y no te pedirá ayuda a mitad. Si un sitio de guardado falla, guarda en el siguiente (disco → demás carpetas → nubes → «Exportados» → correo automático → descarga), y si un libro se atasca lo salta, lo anota y sigue con el siguiente. Todo queda en el diario de a bordo de abajo. Antes de irte: desactiva la suspensión de Windows y deja LM Studio e Iris abiertos. Ojo: si se va la luz, se cierra el navegador o Windows reinicia, la app no puede resucitar sola; al reabrirla continúa el lote donde iba.</div>
           <div id="loteEstado" class="desc" style="margin-top:6px;font-weight:600"></div>
+          <div id="loteProgreso" style="display:none;margin-top:6px">
+            <div style="height:18px;border:1px solid var(--border,#cbd5e1);border-radius:999px;overflow:hidden;background:var(--surface2,#eef2ff)">
+              <div id="loteProgresoBarra" style="height:100%;width:0%;background:linear-gradient(90deg,#1e3a8a,#2563eb);transition:width .6s"></div>
+            </div>
+            <div id="loteProgresoTexto" class="desc" style="margin-top:3px;font-weight:700"></div>
+          </div>
+          <div id="loteEvolucion" class="desc" style="margin-top:4px;white-space:pre-line"></div>
           <div id="loteMsg" class="desc" style="margin-top:6px"></div>
           <div id="loteCreados" class="desc" style="margin-top:4px"></div>
           <div id="loteDiario" class="desc" style="margin-top:4px;white-space:pre-line"></div>
@@ -5266,18 +5273,57 @@ async function esperarGuardadoLote(control) {
   }
   return false;
 }
+// V536: evolución visible en vivo. El cálculo de palabras de toda
+// la biblioteca se cachea por firma (estado + capítulos con texto
+// del libro actual + minuto) para no robar CPU al motor (V508).
+let LOTE_EVOLUCION_CACHE = { firma: "", ev: null };
+function evolucionLoteEnVivo(control) {
+  const s = estadoLote(control.loteAutomatizado);
+  const actual = s.actual ? DB_BOOKS.libros.find(b => b.id === s.actual.bookId) : null;
+  const conTexto = actual ? (actual.capitulos || []).filter(c => c && c.texto && c.texto.trim()).length : 0;
+  const firma = [s.actualizado, s.completados, s.creados.length, s.saltados.length,
+    s.actual ? s.actual.bookId + "|" + s.actual.fase : "", conTexto,
+    Math.floor(Date.now() / 60000)].join(":");
+  if (LOTE_EVOLUCION_CACHE.firma === firma && LOTE_EVOLUCION_CACHE.ev) return LOTE_EVOLUCION_CACHE.ev;
+  let ev = evolucionLote(s, DB_BOOKS.libros, Date.now());
+  // Base de «palabras hoy»: al cambiar el día se fija aquí y se
+  // guarda en el ordenador con el resto del estado del lote.
+  const conBase = actualizarBaseDiaLote(s, ev.palabrasLote, Date.now());
+  if (JSON.stringify(conBase.baseDia) !== JSON.stringify(s.baseDia)) {
+    control.loteAutomatizado = conBase;
+    saveStore(); scheduleDiskSave([control.id]);
+    ev = evolucionLote(conBase, DB_BOOKS.libros, Date.now());
+  }
+  LOTE_EVOLUCION_CACHE = { firma, ev };
+  return ev;
+}
 function pintarEstadoLote() {
   const control = loteControlMasReciente();
   const caja = $("#loteEstado"), creados = $("#loteCreados");
   const btnPausa = $("#btnLotePausa"), btnCancelar = $("#btnLoteCancelar");
+  const progreso = $("#loteProgreso"), evolucion = $("#loteEvolucion");
   if (!control) {
     if (caja) caja.textContent = "";
+    if (progreso) progreso.style.display = "none";
+    if (evolucion) evolucion.textContent = "";
     if (btnPausa) btnPausa.style.display = "none";
     if (btnCancelar) btnCancelar.style.display = "none";
     return;
   }
   const s = estadoLote(control.loteAutomatizado);
   if (caja) caja.textContent = textoEstadoLote(s) + " " + ritmoLote(s, Date.now(), s.fechaVuelta).texto;
+  const ev = evolucionLoteEnVivo(control);
+  if (progreso) {
+    progreso.style.display = s.total ? "" : "none";
+    const barra = $("#loteProgresoBarra"), textoBarra = $("#loteProgresoTexto");
+    if (barra) barra.style.width = Math.min(100, ev.porcentaje) + "%";
+    if (textoBarra) textoBarra.textContent = "📚 Libro " +
+      formatoNumeroLote(Math.min(ev.pedidos, ev.completados + (ev.actual ? 1 : 0))) +
+      " de " + formatoNumeroLote(ev.pedidos) + " · " +
+      formatoNumeroLote(ev.completados) + " terminados (" +
+      String(ev.porcentaje).replace(".", ",") + " %)";
+  }
+  if (evolucion) evolucion.textContent = lineasEvolucionLote(ev).join("\n");
   const diario = $("#loteDiario");
   if (diario) {
     const texto = textoDiarioLote(s.diario, 12);
@@ -5292,6 +5338,37 @@ function pintarEstadoLote() {
   const vivo = !s.terminado && !s.cancelado;
   if (btnPausa) { btnPausa.style.display = vivo ? "" : "none"; btnPausa.textContent = s.pausado ? "▶ Reanudar lote" : "⏸ Pausar lote"; }
   if (btnCancelar) btnCancelar.style.display = vivo ? "" : "none";
+}
+// V536: la evolución se refresca sola cada 20 s si la pestaña se ve,
+// sin recargar y con el cálculo cacheado de arriba.
+setInterval(() => {
+  if (document.hidden) return;
+  if (loteActivo()) pintarEstadoLote();
+}, 20000);
+// V536: `_lote_estado.json` en todas las carpetas de copia (cadena
+// de reserva de writeFileIn) para que Cuqui lo lea en Drive y
+// mande el informe diario de las 20:00. Solo estado: sin claves
+// ni textos de capítulos. Se llama en el guardado de cada minuto
+// y tras cada fase/libro (guardarEstadoLote → scheduleDiskSave →
+// writeDirtyNow, y niaDiscoGuardar).
+async function niaEscribirEstadoLoteInforme() {
+  const control = loteControlMasReciente();
+  if (!control || typeof writeFileIn !== "function") return false;
+  const iso = ms => ms ? new Date(ms).toISOString() : null;
+  const destinos = [
+    { destino: "disco principal", carpeta: DIR_HANDLE ? DIR_HANDLE.name : "",
+      ultimoGuardadoOk: iso(DISCO_ULTIMA_OK), error: DISCO_ULTIMO_ERROR || "" },
+  ];
+  if (DIR_HANDLE_2) destinos.push({ destino: "segunda carpeta", carpeta: DIR_HANDLE_2.name,
+    ultimoGuardadoOk: iso(ESPEJO_ULTIMA_OK), error: ESPEJO_ERROR || "" });
+  CARPETAS_EXTRA.forEach(x => destinos.push({
+    destino: x.etiqueta || "carpeta extra", carpeta: x.nombre || "",
+    ultimoGuardadoOk: iso(x.ultimoOk), error: x.error || "",
+  }));
+  const datos = estadoLoteParaInforme(control.loteAutomatizado, DB_BOOKS.libros,
+    Date.now(), destinos, LOTE_VERSION);
+  await writeFileIn(LOTE_ESTADO_FILE, JSON.stringify(datos, null, 1));
+  return true;
 }
 function loteParado(control) {
   const s = estadoLote(control.loteAutomatizado);
@@ -5491,7 +5568,17 @@ async function ejecutarLoteAutomatizado(control) {
           : "«" + libro.titulo + "» falló (intento " + reg.intentos + " de " + LOTE_MAX_FALLOS_LIBRO + "): lo reintento sin parar el lote.");
         continue;
       }
-      control.loteAutomatizado = { ...s, completados: s.completados + 1, actual: null };
+      control.loteAutomatizado = {
+        ...s, completados: s.completados + 1, actual: null,
+        // V536: registro de terminados para la evolución y el
+        // informe diario (sin duplicar si se reanuda tras actualizar).
+        terminados: (s.terminados || []).some(x => x.id === libro.id)
+          ? s.terminados
+          : [...(s.terminados || []), {
+              id: libro.id, titulo: libro.titulo, cuando: Date.now(),
+              palabras: palabrasLibroLote(libro).palabras,
+            }],
+      };
       guardarEstadoLote(control);
       anotarDiarioLoteControl(control, "Libro terminado: «" + libro.titulo + "» (" +
         control.loteAutomatizado.completados + " de " + s.total + "). " +
@@ -5540,11 +5627,11 @@ async function prepararLote() {
   control.bible.braindump = "Libro de control del lote: aquí se guarda el estado del «" + LOTE_TITULO + "» (" + v.total + " libros pedidos). Los libros del lote son independientes, con su propio título.";
   const vueltaTxt = ($("#loteVueltaInp") && $("#loteVueltaInp").value) || "";
   const fechaVuelta = vueltaTxt ? new Date(vueltaTxt + "T12:00:00").getTime() : 0;
-  control.loteAutomatizado = estadoLote({
+  control.loteAutomatizado = actualizarBaseDiaLote(estadoLote({
     total: v.total, creadoEl: Date.now(), desatendido: true, fechaVuelta: fechaVuelta,
     diario: anotarDiarioLote([], "Lote arrancado en modo desatendido: " + v.total +
       " libro(s) pedidos. No pediré ayuda a mitad; si un destino de guardado falla usaré el siguiente de la cadena, y si un libro se atasca lo saltaré y seguiré."),
-  });
+  }), 0, Date.now());
   DB_BOOKS.libros.push(control);
   saveStore();
   scheduleDiskSave([control.id]);
@@ -7406,13 +7493,13 @@ function partirLibroHumanizado(texto, totalCapitulos) {
   return { ok: true, capitulos: capitulos };
 }
 
-// src/backup.js — V535
+// src/backup.js — V536
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-const BACKUP_VERSION = "V535";
+const BACKUP_VERSION = "V536";
 const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 function snapshotId(fechaIso) {
@@ -8216,7 +8303,7 @@ function informeExportadoEnCarpetas(resultados, nombre) {
   return partes.join(". ");
 }
 
-// src/drive.js — V535
+// src/drive.js — V536
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -8226,7 +8313,7 @@ const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 const DRIVE_APP_PROP_KEY = "irisAlcazar";
 const DRIVE_APP_PROP_VALUE = "copia-drive";
-const DRIVE_VERSION = "V535";
+const DRIVE_VERSION = "V536";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json
@@ -8377,7 +8464,7 @@ function clientIdValido(id) {
   return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(id || "").trim());
 }
 
-// src/storage.js — V535
+// src/storage.js — V536
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -9375,7 +9462,7 @@ function resumenTokens(lista) {
   return total;
 }
 
-// src/jsonia.js — V535
+// src/jsonia.js — V536
 // JSON de la IA sin atascos. Fallo real de David (2026-12-11 19:43):
 // en la revisión automática, etapa 2/4 RAE cap. 4, el modelo local
 // respondió pero no como JSON válido; el ciclo entero se paró y la
@@ -9384,7 +9471,7 @@ function resumenTokens(lista) {
 // devuelva el modelo, escalada al momento (reparar → reintento con
 // instrucción correctiva → trozos más pequeños, con tope de
 // intentos) y salto de lo que se resista para seguir con el resto.
-const JSONIA_VERSION = "V535";
+const JSONIA_VERSION = "V536";
 
 // Se añade al prompt cuando la respuesta anterior no era JSON válido.
 // Nunca se reintenta la petición idéntica.
@@ -9678,7 +9765,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
   return { hechos, saltados };
 }
 
-// src/revision.js — V535
+// src/revision.js — V536
 // Revisión automática del libro (continuidad + RAE + lector 0), lógica
 // pura sin DOM: caché por hash, deduplicación y verificación de fallos,
 // correcciones por fragmentos verificados, parada temprana e informe.
@@ -9694,7 +9781,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
 // comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
 // tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
 // no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
-const REVISION_VERSION = "V535";
+const REVISION_VERSION = "V536";
 const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
 
 // Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
@@ -9984,13 +10071,13 @@ function trocearPorParrafos(texto, maxChars) {
   return bloques;
 }
 
-// src/actualizacion.js — V535
+// src/actualizacion.js — V536
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-const ACTUALIZACION_VERSION = "V535";
+const ACTUALIZACION_VERSION = "V536";
 
 function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -10199,7 +10286,7 @@ function debeAvisarFalloActualizacion(ultimoAviso, version, motivo) {
     String(ultimoAviso.motivo || "") === String(motivo || ""));
 }
 
-// src/ordenes.js — V535
+// src/ordenes.js — V536
 // Recuadro «💬 Dile a la IA qué hacer»: David escribe una orden con
 // sus palabras («revísame todos», «continúa con todos los capítulos
 // que faltan», «hazme la carátula de todos») y la app la convierte en
@@ -10210,7 +10297,7 @@ function debeAvisarFalloActualizacion(ultimoAviso, version, motivo) {
 // navegador (recuadro, llamada al motor, confirmación y encolado)
 // vive en src/glue.js. Nada se encola sin que David pulse «Hacerlo»,
 // y ninguna orden puede borrar libros ni texto.
-const ORDENES_VERSION = "V535";
+const ORDENES_VERSION = "V536";
 
 // Acciones reales de la app a las que puede llevar una orden. btnId es
 // el trabajo de la cola existente que la ejecuta sobre cada libro
@@ -10701,7 +10788,7 @@ function parseEstadoMovil(contenido) {
   return [];
 }
 
-// src/onedrive.js — V535
+// src/onedrive.js — V536
 // Copia automática en OneDrive (pura, sin DOM): validación de Client
 // IDs, URL de autorización OAuth con PKCE, nombres, rotación segura y
 // mensajes de error. La conexión (ventana de Microsoft, intercambio
@@ -10715,7 +10802,7 @@ function parseEstadoMovil(contenido) {
 // 10 + 1/hora 24 h + 1/día 14 días borrando solo copias de la app.
 // Ámbito mínimo: Files.ReadWrite.AppFolder (la app solo ve su
 // carpeta de aplicación en OneDrive, «Aplicaciones/Iris Alcázar»).
-const ONEDRIVE_VERSION = "V535";
+const ONEDRIVE_VERSION = "V536";
 const ONEDRIVE_SCOPE =
   "https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access";
 const ONEDRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
@@ -10863,7 +10950,7 @@ function mensajeErrorOneDrive(error) {
   return "No se pudo guardar la copia en OneDrive" + (status ? " (error " + status + ")" : "") + ". Se reintentará solo en el siguiente minuto.";
 }
 
-// src/progreso.js — V535
+// src/progreso.js — V536
 // Progreso visible de la escaleta (orden de David 2026-12-11 20:01:
 // «aqui tiene que poner por que capitulo va creando la escaleta»).
 // La escaleta se genera por bloques (una llamada al motor por bloque
@@ -10875,7 +10962,7 @@ function mensajeErrorOneDrive(error) {
 // guarda en el libro (sobrevive a pausa, guardado de cada minuto y
 // actualización automática con reanudación). La parte de navegador
 // (tarjeta, barra y pintado) vive en index.html.
-const PROGRESO_VERSION = "V535";
+const PROGRESO_VERSION = "V536";
 
 function enteroSeguro(v, defecto) {
   const n = Math.floor(+v);
@@ -10963,7 +11050,7 @@ function debeContinuarEscaleta(marca, total, escenasGuardadas) {
   return enteroSeguro(escenasGuardadas, 0) >= hechas;
 }
 
-// src/partes.js — V535
+// src/partes.js — V536
 // David (2026-12-12): «que se guarde en el ordenador, no en la
 // memoria del explorador, que vaya haciendo de a poco todos los
 // trabajos o los divida por partes las que necesite».
@@ -10980,7 +11067,7 @@ function debeContinuarEscaleta(marca, total, escenasGuardadas) {
 //    Drive/OneDrive, aviso ignorado, perfil) se guarda también en
 //    `_ajustes.json` dentro de las carpetas. Sin claves ni tokens:
 //    solo ajustes. El navegador queda como caché temporal.
-const PARTES_VERSION = "V535";
+const PARTES_VERSION = "V536";
 const AJUSTES_FILE = "_ajustes.json";
 
 // ---------- Trabajos por partes ----------
@@ -11186,7 +11273,7 @@ function textoDondeSeGuarda(hayCarpeta) {
     : "Todavía no hay carpeta de tu ordenador conectada: de momento solo hay caché en este navegador. Conecta tu carpeta y todo pasará a guardarse en tu ordenador, poco a poco y por partes.";
 }
 
-// src/lote.js — V535
+// src/lote.js — V536
 // David (2026-12-12): lote de libros automatizado. Él elige el
 // número de libros («diez, veinte, cien, mil, diez mil, los que
 // sea»), el trabajo se titula «Lote de libros automatizado» (nunca
@@ -11196,7 +11283,7 @@ function textoDondeSeGuarda(hayCarpeta) {
 // crea y encola vive en el script principal y guarda el estado del
 // lote en el libro de control, así sobrevive a recargas y a la
 // actualización automática sin duplicar libros ni capítulos.
-const LOTE_VERSION = "V535";
+const LOTE_VERSION = "V536";
 const LOTE_TITULO = "Lote de libros automatizado";
 // A partir de aquí el lote es «grande»: confirmación extra con el
 // número exacto, para que un cero de más no lance miles sin querer.
@@ -11349,6 +11436,20 @@ function estadoLote(entrada) {
     intentos: e.intentos && typeof e.intentos === "object" ? e.intentos : {},
     desatendido: e.desatendido !== false,
     reintentoFinal: !!e.reintentoFinal,
+    // V536 evolución visible: libros terminados con hora y palabras,
+    // y base de palabras al empezar el día (para «palabras hoy»).
+    terminados: (Array.isArray(e.terminados) ? e.terminados : [])
+      .filter(function (x) { return x && x.id; })
+      .map(function (x) {
+        return {
+          id: String(x.id), titulo: String(x.titulo || ""),
+          cuando: Number(x.cuando) || 0,
+          palabras: Math.max(0, Math.floor(Number(x.palabras) || 0)),
+        };
+      }),
+    baseDia: e.baseDia && e.baseDia.fecha
+      ? { fecha: String(e.baseDia.fecha), palabras: Math.max(0, Math.floor(Number(e.baseDia.palabras) || 0)), desde: Number(e.baseDia.desde) || 0 }
+      : null,
     fechaVuelta: Number(e.fechaVuelta) || 0,
     creadoEl: Number(e.creadoEl) || 0,
     actualizado: Number(e.actualizado) || 0,
@@ -11497,7 +11598,225 @@ function ritmoLote(entrada, ahora, fechaVuelta) {
   };
 }
 
-// src/glue.js — V535 (solo navegador, lo inyecta build.mjs en index.html)
+// ---------- Evolución visible e informe diario (V536) ----------
+// David (2026-12-12 11:22, lote de 10000 en marcha, vuelve el
+// 20/12/2026): «PERO QUIERO QUE SE VEA EVOLUCIÓN» y un informe
+// diario a las 20:00 de cómo va la cosa. La tarjeta enseña la
+// evolución en vivo y la app deja `_lote_estado.json` en todas las
+// carpetas de copia para que Cuqui lo lea en Drive y mande el
+// informe aunque David esté de viaje. Sin claves ni textos de
+// capítulos: solo números, títulos, fases y diario.
+const LOTE_ESTADO_FILE = "_lote_estado.json";
+
+function formatoNumeroLote(n) {
+  return Math.max(0, Math.floor(Number(n) || 0)).toLocaleString("es-ES");
+}
+
+function formatoDuracionLote(ms) {
+  const min = Math.max(0, Math.floor((Number(ms) || 0) / 60000));
+  if (min < 60) return min + " min";
+  const h = Math.floor(min / 60), m = min % 60;
+  if (h < 48) return h + " h" + (m ? " " + m + " min" : "");
+  const d = Math.floor(h / 24), hr = h % 24;
+  return d + " día(s)" + (hr ? " y " + hr + " h" : "");
+}
+
+function fechaDiaLote(t) {
+  const f = new Date(Number(t) || Date.now());
+  return f.getFullYear() + "-" + String(f.getMonth() + 1).padStart(2, "0") + "-" +
+    String(f.getDate()).padStart(2, "0");
+}
+
+// Palabras de un libro (capítulos con texto), como contenidoLibro.
+function palabrasLibroLote(libro) {
+  const caps = libro && Array.isArray(libro.capitulos) ? libro.capitulos : [];
+  let palabras = 0, conTexto = 0;
+  caps.forEach(function (c) {
+    const t = c && typeof c.texto === "string" ? c.texto.trim() : "";
+    if (t) { conTexto++; palabras += t.split(/\s+/).length; }
+  });
+  return { palabras: palabras, conTexto: conTexto, capitulos: caps.length };
+}
+
+// Base de palabras al empezar el día: si cambió el día, la base es
+// lo escrito hasta ahora y «palabras hoy» cuenta desde ahí. Al
+// arrancar un lote nuevo la base es 0 (todo lo de hoy es del lote).
+function actualizarBaseDiaLote(entrada, palabrasLote, ahora) {
+  const s = estadoLote(entrada);
+  const t = Number(ahora) || Date.now();
+  const hoy = fechaDiaLote(t);
+  if (s.baseDia && s.baseDia.fecha === hoy) return s;
+  const recienCreado = s.creadoEl && fechaDiaLote(s.creadoEl) === hoy && !s.baseDia;
+  return Object.assign({}, s, {
+    baseDia: { fecha: hoy, palabras: recienCreado ? 0 : Math.max(0, Math.floor(Number(palabrasLote) || 0)), desde: t },
+  });
+}
+
+// Evolución completa del lote para la tarjeta y para el informe.
+// `libros` es la biblioteca entera; las palabras del lote salen de
+// los libros creados por el lote y el total excluye el control.
+function evolucionLote(entrada, libros, ahora) {
+  const s = estadoLote(entrada);
+  const t = Number(ahora) || Date.now();
+  const lista = Array.isArray(libros) ? libros : [];
+  const porId = new Map(lista.filter(function (b) { return b && b.id; })
+    .map(function (b) { return [b.id, b]; }));
+  let palabrasLote = 0;
+  s.creados.forEach(function (c) {
+    const b = porId.get(c.id);
+    if (b) palabrasLote += palabrasLibroLote(b).palabras;
+  });
+  let palabrasTotales = 0, librosBiblioteca = 0;
+  lista.forEach(function (b) {
+    if (!b || b.loteAutomatizado) return;
+    librosBiblioteca++;
+    palabrasTotales += palabrasLibroLote(b).palabras;
+  });
+  // Terminados: los registrados desde V536; si el lote venía de
+  // V535 (sin registro), se deducen de los creados en orden.
+  let terminados = s.terminados.slice();
+  if (terminados.length < s.completados) {
+    const saltadosIds = new Set(s.saltados.map(function (x) { return x.id; }));
+    const yaIds = new Set(terminados.map(function (x) { return x.id; }));
+    const deducidos = s.creados
+      .filter(function (c) { return !saltadosIds.has(c.id) && !yaIds.has(c.id) &&
+        !(s.actual && s.actual.bookId === c.id); })
+      .slice(0, s.completados - terminados.length)
+      .map(function (c) {
+        const b = porId.get(c.id);
+        return { id: c.id, titulo: c.titulo, cuando: 0, palabras: b ? palabrasLibroLote(b).palabras : 0 };
+      });
+    terminados = deducidos.concat(terminados);
+  }
+  const libroActual = s.actual ? porId.get(s.actual.bookId) : null;
+  const capsActual = libroActual ? palabrasLibroLote(libroActual) : null;
+  const ritmo = ritmoLote(s, t, s.fechaVuelta);
+  const horas = Math.max(1 / 60, (t - (s.creadoEl || t)) / 3600000);
+  const hoy = fechaDiaLote(t);
+  const base = s.baseDia && s.baseDia.fecha === hoy ? s.baseDia : null;
+  return {
+    activo: s.total > 0 && !s.terminado && !s.cancelado,
+    pausado: s.pausado,
+    terminado: s.terminado,
+    cancelado: s.cancelado,
+    pedidos: s.total,
+    completados: s.completados,
+    porcentaje: s.total ? Math.round((s.completados / s.total) * 1000) / 10 : 0,
+    creados: s.creados.length,
+    fallos: s.fallos,
+    saltados: s.saltados,
+    actual: s.actual ? {
+      indice: s.actual.indice,
+      numero: s.actual.indice + 1,
+      titulo: s.actual.titulo,
+      fase: s.actual.fase,
+      capitulo: capsActual ? Math.min(capsActual.capitulos, capsActual.conTexto + 1) : 0,
+      capitulosConTexto: capsActual ? capsActual.conTexto : 0,
+      capitulosTotal: capsActual ? capsActual.capitulos : 0,
+      palabras: capsActual ? capsActual.palabras : 0,
+    } : null,
+    ultimosTerminados: terminados.slice(-8),
+    terminados: terminados,
+    palabrasLote: palabrasLote,
+    palabrasHoy: base ? Math.max(0, palabrasLote - base.palabras) : null,
+    palabrasHoyDesde: base ? base.desde : 0,
+    palabrasTotales: palabrasTotales,
+    librosBiblioteca: librosBiblioteca,
+    librosPorDia: ritmo.librosPorDia,
+    palabrasPorHora: Math.round(palabrasLote / horas),
+    estimacionVuelta: s.fechaVuelta
+      ? { fecha: s.fechaVuelta, libros: ritmo.alVolver }
+      : null,
+    tiempoTrabajandoMs: s.creadoEl ? Math.max(0, t - s.creadoEl) : 0,
+    creadoEl: s.creadoEl,
+    diarioUltimas: s.diario.slice(-8),
+  };
+}
+
+// Líneas de evolución para la tarjeta (y resumen del informe).
+function lineasEvolucionLote(ev) {
+  if (!ev || !ev.pedidos) return [];
+  const lineas = [];
+  lineas.push("📈 Evolución: " + formatoNumeroLote(ev.completados) + " de " +
+    formatoNumeroLote(ev.pedidos) + " libros terminados (" +
+    String(ev.porcentaje).replace(".", ",") + " %)" +
+    (ev.pausado ? " · en pausa" : ev.terminado ? " · lote terminado ✓" : ev.cancelado ? " · cancelado" : " · trabajando"));
+  if (ev.actual) {
+    lineas.push("✍️ Ahora: libro " + formatoNumeroLote(ev.actual.numero) + " de " +
+      formatoNumeroLote(ev.pedidos) + " «" + ev.actual.titulo + "» — " + (ev.actual.fase || "en curso") +
+      (ev.actual.capitulosTotal
+        ? " · capítulos con texto " + ev.actual.capitulosConTexto + " de " + ev.actual.capitulosTotal
+        : ""));
+  }
+  lineas.push("📝 Palabras del lote: " + formatoNumeroLote(ev.palabrasLote) +
+    (ev.palabrasHoy !== null ? " · hoy: " + formatoNumeroLote(ev.palabrasHoy) : "") +
+    " · biblioteca entera: " + formatoNumeroLote(ev.palabrasTotales) +
+    " en " + formatoNumeroLote(ev.librosBiblioteca) + " libro(s)");
+  lineas.push("⏱️ Ritmo real: " + String(ev.librosPorDia).replace(".", ",") + " libro(s)/día · " +
+    formatoNumeroLote(ev.palabrasPorHora) + " palabras/hora · trabajando desde hace " +
+    formatoDuracionLote(ev.tiempoTrabajandoMs));
+  if (ev.estimacionVuelta) {
+    const f = new Date(ev.estimacionVuelta.fecha);
+    const fechaTxt = String(f.getDate()).padStart(2, "0") + "/" +
+      String(f.getMonth() + 1).padStart(2, "0") + "/" + f.getFullYear();
+    lineas.push("🧳 Al volver el " + fechaTxt + ": " + (ev.estimacionVuelta.libros === null
+      ? "aún sin libros terminados para estimar; el lote sigue trabajando."
+      : "a este ritmo llevará unos " + formatoNumeroLote(ev.estimacionVuelta.libros) +
+        " de " + formatoNumeroLote(ev.pedidos) + " libros."));
+  }
+  if (ev.ultimosTerminados.length) {
+    lineas.push("✅ Últimos terminados (" + formatoNumeroLote(ev.completados) + " en total): " +
+      ev.ultimosTerminados.map(function (x) { return "«" + x.titulo + "»"; }).join(", "));
+  }
+  if (ev.saltados.length) {
+    lineas.push("⏭️ Saltados por resistentes (" + ev.saltados.length + ", se reintentan al final): " +
+      ev.saltados.slice(-5).map(function (x) { return "«" + x.titulo + "» (" + x.motivo + ")"; }).join(", "));
+  }
+  return lineas;
+}
+
+// Contenido de `_lote_estado.json`: lo que Cuqui lee en Drive para
+// el informe diario de las 20:00. Solo estado, sin textos ni claves.
+function estadoLoteParaInforme(entrada, libros, ahora, destinos, versionApp) {
+  const t = Number(ahora) || Date.now();
+  const ev = evolucionLote(entrada, libros, t);
+  return {
+    version: 1,
+    actualizado: new Date(t).toISOString(),
+    actualizadoMs: t,
+    versionApp: String(versionApp || LOTE_VERSION),
+    loteActivo: ev.activo,
+    pausado: ev.pausado,
+    terminado: ev.terminado,
+    cancelado: ev.cancelado,
+    pedidos: ev.pedidos,
+    completados: ev.completados,
+    porcentaje: ev.porcentaje,
+    creados: ev.creados,
+    fallos: ev.fallos,
+    saltados: ev.saltados,
+    libroActual: ev.actual,
+    titulosTerminados: ev.terminados.map(function (x) { return x.titulo; }),
+    ultimosTerminados: ev.ultimosTerminados,
+    palabrasLote: ev.palabrasLote,
+    palabrasHoy: ev.palabrasHoy,
+    palabrasTotales: ev.palabrasTotales,
+    librosBiblioteca: ev.librosBiblioteca,
+    ritmo: { librosPorDia: ev.librosPorDia, palabrasPorHora: ev.palabrasPorHora },
+    estimacionVuelta: ev.estimacionVuelta
+      ? { fecha: new Date(ev.estimacionVuelta.fecha).toISOString(), libros: ev.estimacionVuelta.libros }
+      : null,
+    tiempoTrabajando: formatoDuracionLote(ev.tiempoTrabajandoMs),
+    creadoEl: ev.creadoEl ? new Date(ev.creadoEl).toISOString() : null,
+    ultimosGuardados: Array.isArray(destinos) ? destinos : [],
+    diarioUltimas: ev.diarioUltimas.map(function (x) {
+      return { hora: x.hora ? new Date(x.hora).toISOString() : null, texto: x.texto };
+    }),
+    resumen: lineasEvolucionLote(ev),
+  };
+}
+
+// src/glue.js — V536 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -17611,6 +17930,9 @@ async function writeDirtyNow() {
     catch (e) { DIRTY_IDS.add(id); fallidos.push(b.titulo); }
   }
   try { await writeFileIn(archivoIndicePerfil(), diskIndexPayload()); } catch (e) {}
+  // V536: estado del lote para el informe diario, tras cada fase o
+  // libro terminado (guardarEstadoLote pasa por aquí).
+  try { await niaEscribirEstadoLoteInforme(); } catch (e) {}
   BUSY_SAVING = false;
   if (fallidos.length) {
     BUSY_SAVE_MSG = "Guardado pendiente"; renderBusyBar();
@@ -17862,6 +18184,10 @@ async function niaDiscoGuardar(opts) {
     if (!debeGuardarEnDisco(hash, DISCO_ULTIMO_HASH, !!opts.forzar) && !secundariaPendiente) {
       DISCO_ULTIMO_ERROR = ""; DISCO_COLA_DESFASADA = false;
       DISCO_ULTIMO_RESUMEN = resumen; niaDiscoPintar();
+      // V536: aunque los libros no cambien, el estado del lote se
+      // refresca cada minuto (hora, ritmo, diario) para el informe
+      // de las 20:00 que Cuqui lee en Drive.
+      try { await niaEscribirEstadoLoteInforme(); } catch (e) {}
       return { ok: true, sinCambios: true, resumen: resumen, verificada: DISCO_VERIFICADO, ...estadoSecundarias() };
     }
     const forzarLibros = !!opts.forzar || secundariaPendiente;
@@ -17885,6 +18211,9 @@ async function niaDiscoGuardar(opts) {
     // V531: ajustes también en el ordenador (_ajustes.json en todas
     // las carpetas), no solo en la memoria del navegador.
     if (ajustesTexto) { try { await writeFileIn(AJUSTES_FILE, ajustesTexto); } catch (e) {} }
+    // V536: `_lote_estado.json` en todas las carpetas en el guardado
+    // de cada minuto, para el informe diario de las 20:00.
+    try { await niaEscribirEstadoLoteInforme(); } catch (e) {}
     if (fallidos.length) throw new Error("no se escribió en el disco: " + fallidos.join("; "));
     // V530: verificación releyendo el disco principal antes de darlo
     // por bueno (índice con todos los libros + estado con la cola).
