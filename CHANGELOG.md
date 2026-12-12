@@ -1,5 +1,36 @@
 # CHANGELOG
 
+## V521 — 2026-12-12
+
+### La forma fácil de guardar en la nube: carpeta dentro de OneDrive/Drive
+
+David: «me es muy difícil lograr conectar con OneDrive o Drive, si
+creo una carpeta en ellos y la selecciono desde la app ¿no sería más
+fácil?». Sí, y es mejor que la copia por correo que se estaba
+preparando (cada minuto y sin límite de tamaño, frente a adjuntos de
+~25 MB): OneDrive viene con Windows y Google Drive tiene programa
+para el ordenador; ambos sincronizan una carpeta normal del disco.
+
+- Nueva tarjeta en Manual → Copias de seguridad, antes que las de
+  Drive/OneDrive con Client ID: «☁ La forma fácil: carpeta dentro de
+  OneDrive o Google Drive (sin conectar nada)», con los pasos en
+  claro (crear la carpeta dentro de OneDrive, «Conservar siempre en
+  este dispositivo», elegirla desde la app, comprobar el tic de
+  sincronizado en el Explorador).
+- Botón «☁ Elegir carpeta dentro de OneDrive o Drive»: bloqueado si
+  hay rescate pendiente (nunca cambiar de carpeta desde un perfil
+  vacío/equivocado), confirma antes cuántos libros y palabras del
+  perfil activo se van a copiar, la carpeta anterior no se borra
+  (queda como copia congelada), fuerza el primer guardado completo
+  en la nueva y anuncia libros/palabras resultantes.
+- La app recuerda que esa carpeta es sincronizada (el navegador no
+  deja ver la ruta completa, solo el nombre): el estado de disco dice
+  «☁ nube sincronizada» y la comprobación de guardado al arrancar
+  (V520) la cuenta como nube conectada.
+- Nuevo test `tests/carpeta-nube.test.mjs`. La copia por correo queda
+  aparcada: solo haría falta si ni disco ni carpeta sincronizada
+  guardaran, y aun así solo puede salir con la app abierta.
+
 ## V520 — 2026-12-12
 
 ### Lo primero al arrancar: el guardado configurado y tus libros visibles

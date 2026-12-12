@@ -846,7 +846,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V520</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V521</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -886,7 +886,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
   <aside class="sidebar">
     <div class="sidebar-top">
       <div class="sidebar-section-hdr">
-        <span>Tus libros <span style="font-size:0.78em;font-weight:800;color:#1e3a8a">· V520</span></span>
+        <span>Tus libros <span style="font-size:0.78em;font-weight:800;color:#1e3a8a">· V521</span></span>
         <span id="sidebarBookTotal">0</span>
       </div>
       <div class="book-stack" id="sidebarBookStack"></div>
@@ -1506,6 +1506,23 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
   </div>
   <div id="niaBackupStatus" style="font-size:0.82rem;margin-top:6px;color:var(--muted)"></div>
   <div id="niaBackupList" style="font-size:0.82rem;margin-top:6px"></div>
+</div>
+
+<div class="card" id="niaCarpetaNubeCard" style="margin-bottom:12px;padding:14px 18px;border:2px solid #15803d">
+  <strong style="font-size:0.96rem">☁ La forma fácil: carpeta dentro de OneDrive o Google Drive (sin conectar nada)</strong>
+  <div style="font-size:0.82rem;color:var(--muted)">No hace falta Client ID ni registros raros. OneDrive ya viene con Windows y Google Drive tiene su programa para el ordenador: los dos crean una carpeta normal en tu disco y suben solos a la nube todo lo que haya dentro. Si la carpeta de libros de Iris Alcázar está dentro de OneDrive o de Drive, la app guarda en tu disco cada minuto <b>y la nube se actualiza sola</b>, sin que conectes ninguna cuenta aquí dentro. Es la misma idea que la copia por correo, pero cada minuto y sin límite de tamaño.</div>
+  <ol style="font-size:0.85rem;margin:8px 0 0 18px;padding:0;line-height:1.6">
+    <li>Antes de nada, entra en tu perfil con tus libros (botón 👤) y comprueba que ves todos tus libros. No cambies de carpeta desde un perfil vacío o equivocado.</li>
+    <li>Abre el <b>Explorador de archivos</b> de Windows y entra en <b>OneDrive</b> (en el menú de la izquierda). Si prefieres Google, entra en tu carpeta de <b>Google Drive</b> (necesita el programa «Google Drive para ordenador» instalado).</li>
+    <li>Dentro, crea una carpeta nueva llamada <b>Iris Alcázar</b>. En OneDrive, haz clic derecho sobre ella y marca <b>«Conservar siempre en este dispositivo»</b>, para que los archivos estén de verdad en tu disco y no solo como acceso directo a la nube.</li>
+    <li>Vuelve aquí y pulsa el botón de abajo. En la ventana que se abre, elige esa carpeta <b>OneDrive → Iris Alcázar</b> (o Drive → Iris Alcázar) y acepta el permiso.</li>
+    <li>La app copiará ahí todos los libros de tu perfil y a partir de ese momento guardará en esa carpeta cada minuto. Tu carpeta NOVELAIA de ahora <b>no se borra</b>: queda como copia congelada de hoy, por si acaso.</li>
+    <li>Comprueba en el Explorador que dentro de OneDrive → Iris Alcázar aparecen los archivos de tus libros con el icono de nube/tic verde de sincronizado. Eso significa que ya están también en la nube.</li>
+  </ol>
+  <div class="row" style="gap:8px;margin-top:10px">
+    <button type="button" class="btn sm primary" id="btnCarpetaNube">☁ Elegir carpeta dentro de OneDrive o Drive</button>
+  </div>
+  <div id="niaCarpetaNubeStatus" style="font-size:0.82rem;margin-top:6px;color:var(--muted)"></div>
 </div>
 
 <div class="card" id="niaDriveCard" style="margin-bottom:12px;padding:14px 18px">
@@ -6821,13 +6838,13 @@ function nombresProtegidosOk(antes, despues, nombres) {
   });
 }
 
-// src/backup.js — V520
+// src/backup.js — V521
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-const BACKUP_VERSION = "V520";
+const BACKUP_VERSION = "V521";
 const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 function snapshotId(fechaIso) {
@@ -6936,7 +6953,7 @@ function crearArmadorRestaurar(opts = {}) {
   };
 }
 
-// src/drive.js — V520
+// src/drive.js — V521
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -6946,7 +6963,7 @@ const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 const DRIVE_APP_PROP_KEY = "irisAlcazar";
 const DRIVE_APP_PROP_VALUE = "copia-drive";
-const DRIVE_VERSION = "V520";
+const DRIVE_VERSION = "V521";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json
@@ -7097,7 +7114,7 @@ function clientIdValido(id) {
   return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(id || "").trim());
 }
 
-// src/storage.js — V520
+// src/storage.js — V521
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -7788,7 +7805,7 @@ function decisionGuardadoArranque(o) {
   });
 }
 
-// src/jsonia.js — V520
+// src/jsonia.js — V521
 // JSON de la IA sin atascos. Fallo real de David (2026-12-11 19:43):
 // en la revisión automática, etapa 2/4 RAE cap. 4, el modelo local
 // respondió pero no como JSON válido; el ciclo entero se paró y la
@@ -7797,7 +7814,7 @@ function decisionGuardadoArranque(o) {
 // devuelva el modelo, escalada al momento (reparar → reintento con
 // instrucción correctiva → trozos más pequeños, con tope de
 // intentos) y salto de lo que se resista para seguir con el resto.
-const JSONIA_VERSION = "V520";
+const JSONIA_VERSION = "V521";
 
 // Se añade al prompt cuando la respuesta anterior no era JSON válido.
 // Nunca se reintenta la petición idéntica.
@@ -8091,7 +8108,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
   return { hechos, saltados };
 }
 
-// src/revision.js — V520
+// src/revision.js — V521
 // Revisión automática del libro (continuidad + RAE + lector 0), lógica
 // pura sin DOM: caché por hash, deduplicación y verificación de fallos,
 // correcciones por fragmentos verificados, parada temprana e informe.
@@ -8107,7 +8124,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
 // comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
 // tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
 // no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
-const REVISION_VERSION = "V520";
+const REVISION_VERSION = "V521";
 const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
 
 // Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
@@ -8397,13 +8414,13 @@ function trocearPorParrafos(texto, maxChars) {
   return bloques;
 }
 
-// src/actualizacion.js — V520
+// src/actualizacion.js — V521
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-const ACTUALIZACION_VERSION = "V520";
+const ACTUALIZACION_VERSION = "V521";
 
 function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -8491,7 +8508,7 @@ function trabajosReanudablesTrasActualizacion(marca, trabajosGuardados) {
   return (Array.isArray(trabajosGuardados) ? trabajosGuardados : []).filter(t => permitidos.has(claveTrabajo(t)));
 }
 
-// src/ordenes.js — V520
+// src/ordenes.js — V521
 // Recuadro «💬 Dile a la IA qué hacer»: David escribe una orden con
 // sus palabras («revísame todos», «continúa con todos los capítulos
 // que faltan», «hazme la carátula de todos») y la app la convierte en
@@ -8502,7 +8519,7 @@ function trabajosReanudablesTrasActualizacion(marca, trabajosGuardados) {
 // navegador (recuadro, llamada al motor, confirmación y encolado)
 // vive en src/glue.js. Nada se encola sin que David pulse «Hacerlo»,
 // y ninguna orden puede borrar libros ni texto.
-const ORDENES_VERSION = "V520";
+const ORDENES_VERSION = "V521";
 
 // Acciones reales de la app a las que puede llevar una orden. btnId es
 // el trabajo de la cola existente que la ejecuta sobre cada libro
@@ -8803,7 +8820,7 @@ function textoPlan(plan, trabajos, libros, activoId) {
        : "Pero no hay ningún trabajo que encolar: eso ya está hecho o no falta en ningún libro.");
 }
 
-// src/onedrive.js — V520
+// src/onedrive.js — V521
 // Copia automática en OneDrive (pura, sin DOM): validación de Client
 // IDs, URL de autorización OAuth con PKCE, nombres, rotación segura y
 // mensajes de error. La conexión (ventana de Microsoft, intercambio
@@ -8817,7 +8834,7 @@ function textoPlan(plan, trabajos, libros, activoId) {
 // 10 + 1/hora 24 h + 1/día 14 días borrando solo copias de la app.
 // Ámbito mínimo: Files.ReadWrite.AppFolder (la app solo ve su
 // carpeta de aplicación en OneDrive, «Aplicaciones/Iris Alcázar»).
-const ONEDRIVE_VERSION = "V520";
+const ONEDRIVE_VERSION = "V521";
 const ONEDRIVE_SCOPE =
   "https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access";
 const ONEDRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
@@ -8965,7 +8982,7 @@ function mensajeErrorOneDrive(error) {
   return "No se pudo guardar la copia en OneDrive" + (status ? " (error " + status + ")" : "") + ". Se reintentará solo en el siguiente minuto.";
 }
 
-// src/progreso.js — V520
+// src/progreso.js — V521
 // Progreso visible de la escaleta (orden de David 2026-12-11 20:01:
 // «aqui tiene que poner por que capitulo va creando la escaleta»).
 // La escaleta se genera por bloques (una llamada al motor por bloque
@@ -8977,7 +8994,7 @@ function mensajeErrorOneDrive(error) {
 // guarda en el libro (sobrevive a pausa, guardado de cada minuto y
 // actualización automática con reanudación). La parte de navegador
 // (tarjeta, barra y pintado) vive en index.html.
-const PROGRESO_VERSION = "V520";
+const PROGRESO_VERSION = "V521";
 
 function enteroSeguro(v, defecto) {
   const n = Math.floor(+v);
@@ -9065,7 +9082,7 @@ function debeContinuarEscaleta(marca, total, escenasGuardadas) {
   return enteroSeguro(escenasGuardadas, 0) >= hechas;
 }
 
-// src/glue.js — V520 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V521 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -13777,8 +13794,14 @@ function niaDiscoPintar() {
     msg = "💾 Disco: carpeta «" + DIR_HANDLE.name + "» conectada. Primer guardado automático en camino (cada minuto si algo cambió).";
     sideMsg = "💾 Disco: carpeta conectada";
   }
+  // V521: carpeta dentro de OneDrive/Drive = disco y nube a la vez.
+  if (typeof niaCarpetaEsNubeSincronizada === "function" && niaCarpetaEsNubeSincronizada()) {
+    msg += " ☁ Esa carpeta está dentro de OneDrive/Drive, así que la nube se actualiza sola.";
+    sideMsg += " ☁ nube sincronizada";
+  }
   if (el) el.textContent = msg;
   if (side) side.textContent = sideMsg;
+  if (typeof niaCarpetaNubePintar === "function") niaCarpetaNubePintar();
   const btnRecargar = document.getElementById("btnRecargarCarpeta");
   if (btnRecargar && !RECARGANDO_CARPETA) {
     btnRecargar.textContent = !FS_SUPPORTED ? "↻ Recargar desde la carpeta (no disponible)"
@@ -14126,6 +14149,85 @@ $("#btnDiskFile").onclick = async () => {
   }
 };
 
+// V521: la forma fácil de guardar en la nube (idea de David,
+// 2026-12-12): «me es muy difícil lograr conectar con OneDrive o
+// Drive, si creo una carpeta en ellos y la selecciono desde la app
+// ¿no sería más fácil?». Sí: OneDrive (viene con Windows) y Google
+// Drive para ordenador sincronizan una carpeta normal del disco, así
+// que basta elegir como carpeta de libros una que esté dentro de
+// OneDrive/Drive. Sin Client ID, sin Azure, sin Google Cloud. La app
+// no puede ver la ruta completa (el navegador solo da el nombre de la
+// carpeta), así que se recuerda la marca que pone este botón.
+const NIA_CARPETA_NUBE_KEY = "nIA_studio_v5:carpetaNubeSincronizada";
+function niaCarpetaNubeMarca() {
+  try { return JSON.parse(localStorage.getItem(NIA_CARPETA_NUBE_KEY) || "null"); }
+  catch (e) { return null; }
+}
+function niaCarpetaEsNubeSincronizada() {
+  const marca = niaCarpetaNubeMarca();
+  return !!(marca && DIR_HANDLE && marca.nombre === DIR_HANDLE.name && !FILE_PENDING);
+}
+function niaCarpetaNubePintar() {
+  const el = document.getElementById("niaCarpetaNubeStatus");
+  if (!el) return;
+  if (niaCarpetaEsNubeSincronizada()) {
+    el.textContent = "✓ Guardando en la carpeta «" + DIR_HANDLE.name +
+      "» dentro de OneDrive/Drive: disco y nube a la vez, cada minuto si algo cambió. " +
+      "Comprueba de vez en cuando en el Explorador que los archivos llevan el tic de sincronizado.";
+  } else if (DIR_HANDLE) {
+    el.textContent = "Ahora la carpeta de libros es «" + DIR_HANDLE.name +
+      "» (solo disco). Si la pasas a OneDrive o Drive con el botón de arriba, la nube se actualiza sola.";
+  } else {
+    el.textContent = "Aún no hay carpeta de libros elegida. Crea la carpeta dentro de OneDrive o Drive y elígela con el botón de arriba.";
+  }
+}
+const btnCarpetaNube = document.getElementById("btnCarpetaNube");
+if (btnCarpetaNube) btnCarpetaNube.onclick = async () => {
+  const st = document.getElementById("niaCarpetaNubeStatus");
+  try {
+    if (!FS_SUPPORTED) {
+      showBannerError("Este navegador no permite guardar en carpeta. Abre la app con Chrome o Edge directamente (no dentro de una vista previa).");
+      return;
+    }
+    if (window.NIA_RESCATE_PENDIENTE) {
+      showBannerError("⚠ Primero entra en tu perfil con tus libros (botón del aviso de rescate o 👤). No cambies de carpeta desde un perfil vacío o equivocado, para no copiar solo unos pocos libros.");
+      return;
+    }
+    const resumen = contenidoLibros(DB_BOOKS.libros || []);
+    const perfil = nombrePerfilVisible(window.NIA_PERFIL || "Principal");
+    const ok = confirm(
+      "Se van a copiar " + resumen.libros + " libro(s) (" +
+      resumen.palabras.toLocaleString("es-ES") + " palabras) del perfil «" + perfil +
+      "» a la carpeta que elijas ahora (la que creaste dentro de OneDrive o Drive).\n\n" +
+      "Tu carpeta actual" + (DIR_HANDLE ? " «" + DIR_HANDLE.name + "»" : "") +
+      " NO se borra: queda como copia congelada de hoy.\n\n" +
+      "Comprueba que esos " + resumen.libros + " libros son todos los tuyos. ¿Seguir?");
+    if (!ok) return;
+    const antes = DIR_HANDLE;
+    const resultado = await pickDir();
+    if (resultado && resultado.ok && DIR_HANDLE && DIR_HANDLE !== antes) {
+      try {
+        localStorage.setItem(NIA_CARPETA_NUBE_KEY,
+          JSON.stringify({ nombre: DIR_HANDLE.name, fecha: Date.now() }));
+      } catch (e) {}
+      await niaDiscoGuardar({ forzar: true });
+      const despues = contenidoLibros(DB_BOOKS.libros || []);
+      const msg = "✓ Carpeta cambiada a «" + DIR_HANDLE.name + "» dentro de OneDrive/Drive: " +
+        despues.libros + " libro(s), " + despues.palabras.toLocaleString("es-ES") +
+        " palabras. Desde ahora se guarda ahí cada minuto y la nube se actualiza sola. " +
+        "Comprueba en el Explorador que los archivos se están sincronizando (tic verde).";
+      if (st) st.textContent = msg;
+      mostrarEnBarra(msg);
+    }
+    niaCarpetaNubePintar(); niaDiscoPintar(); updateDiskButton();
+  } catch (e) {
+    if (e && e.name !== "AbortError") {
+      showBannerError("No se pudo cambiar a la carpeta de OneDrive/Drive: " + e.message +
+        ". Tu carpeta anterior sigue como estaba.");
+    }
+  }
+};
+
 // V520: comprobación de guardado al arrancar (David, 2026-12-12:
 // «lo primero que tiene que hacer es configurar para guardar los
 // datos»). Se llama tras leer la carpeta y en los caminos sin carpeta
@@ -14133,6 +14235,7 @@ $("#btnDiskFile").onclick = async () => {
 function niaComprobarGuardadoArranque(librosCarpeta, permiso, carpeta) {
   try {
     const nube = !!(
+      (typeof niaCarpetaEsNubeSincronizada === "function" && niaCarpetaEsNubeSincronizada()) ||
       (typeof niaDriveEstado === "function" && niaDriveEstado().connected) ||
       (typeof niaOneDriveEstado === "function" && niaOneDriveEstado().connected));
     const decision = decisionGuardadoArranque({

@@ -1,4 +1,4 @@
-// src/onedrive.js — V520
+// src/onedrive.js — V521
 // Copia automática en OneDrive (pura, sin DOM): validación de Client
 // IDs, URL de autorización OAuth con PKCE, nombres, rotación segura y
 // mensajes de error. La conexión (ventana de Microsoft, intercambio
@@ -12,7 +12,7 @@
 // 10 + 1/hora 24 h + 1/día 14 días borrando solo copias de la app.
 // Ámbito mínimo: Files.ReadWrite.AppFolder (la app solo ve su
 // carpeta de aplicación en OneDrive, «Aplicaciones/Iris Alcázar»).
-export const ONEDRIVE_VERSION = "V520";
+export const ONEDRIVE_VERSION = "V521";
 export const ONEDRIVE_SCOPE =
   "https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access";
 export const ONEDRIVE_INTERVAL_MS = 60000; // copia automática cada minuto

@@ -1,4 +1,4 @@
-# Iris Alcázar — V520
+# Iris Alcázar — V521
 
 App de un solo archivo para escribir novelas con IA local: idea → Biblia y
 canon → escaleta → manuscrito → revisión editorial (continuidad, RAE,
