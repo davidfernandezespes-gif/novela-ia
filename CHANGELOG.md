@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## V525 — 2026-12-12
+
+### OneDrive y Drive a la vez: segunda carpeta espejo
+
+David: «¿no puedo seleccionar una carpeta en onedrive y que cada
+minuto guarde en onedrive y en drive lo mismo?». Sí.
+
+- Segunda carpeta espejo (`DIR_HANDLE_2`, recordada en IndexedDB):
+  todo lo que la app escribe en la carpeta principal (libros,
+  índice, estado, biblioteca de referencias) se escribe igual en la
+  segunda, en el mismo guardado de cada minuto. Si la segunda
+  falla, se avisa en claro y se reintenta; no se da por bueno en
+  silencio.
+- En Manual → Copias, la tarjeta «La forma fácil» tiene ahora dos
+  botones: «☁ Elegir carpeta principal en OneDrive o Drive» y
+  «☁☁ Elegir segunda carpeta (la otra nube)». Al elegir la
+  segunda se copia todo ahí en el momento, confirmando libros y
+  palabras, sin borrar nada de ninguna carpeta.
+- El estado de disco dice «☁☁ dos nubes» cuando ambas guardan, y
+  avisa si la segunda queda pendiente de permiso al reiniciar.
+- Nuevo test `tests/dos-nubes.test.mjs`.
+
 ## V524 — 2026-12-12
 
 ### Un solo perfil, todos los libros guardados juntos, sin borrar nada
