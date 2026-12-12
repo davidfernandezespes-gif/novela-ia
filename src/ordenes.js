@@ -1,4 +1,4 @@
-// src/ordenes.js — V526
+// src/ordenes.js — V527
 // Recuadro «💬 Dile a la IA qué hacer»: David escribe una orden con
 // sus palabras («revísame todos», «continúa con todos los capítulos
 // que faltan», «hazme la carátula de todos») y la app la convierte en
@@ -9,7 +9,7 @@
 // navegador (recuadro, llamada al motor, confirmación y encolado)
 // vive en src/glue.js. Nada se encola sin que David pulse «Hacerlo»,
 // y ninguna orden puede borrar libros ni texto.
-export const ORDENES_VERSION = "V526";
+export const ORDENES_VERSION = "V527";
 
 // Acciones reales de la app a las que puede llevar una orden. btnId es
 // el trabajo de la cola existente que la ejecuta sobre cada libro
@@ -308,4 +308,194 @@ export function textoPlan(plan, trabajos, libros, activoId) {
   return "He entendido: " + partes.join(" y ") + ". " +
     (n ? "Son " + n + " trabajo(s) para la cola (📋 Pendientes), en orden y sin borrar nada."
        : "Pero no hay ningún trabajo que encolar: eso ya está hecho o no falta en ningún libro.");
+}
+
+// ---- V527: buzón de órdenes desde el móvil (Muse) -----------------
+// David quiere controlar Iris Alcázar con Muse desde el móvil para
+// crear algún libro y demás mientras viaja. Muse no puede entrar en
+// la pestaña de su PC: deja las órdenes en `_ordenes_movil.json`
+// dentro de la carpeta «Iris Alcázar» de Google Drive (la que la app
+// ya guarda cada minuto como principal o como segunda/espejo) y la
+// app las recoge cada minuto. Aquí vive la parte pura: parseo del
+// buzón, fusión sin duplicar entre las dos carpetas, «crear libro»
+// con título/idea/capítulos y el archivo de estado que la app
+// devuelve para que Cuqui pueda contarle qué pasó. La parte de
+// navegador (leer carpetas, encolar, pintar) vive en src/glue.js.
+// Solo acciones no destructivas del catálogo de arriba + crear un
+// libro nuevo; borrar/reescribir se rechaza siempre.
+export const ORDENES_MOVIL_FILE = "_ordenes_movil.json";
+export const ORDENES_MOVIL_ESTADO_FILE = "_ordenes_movil_estado.json";
+export const ORDENES_MOVIL_INTERVAL_MS = 60000; // revisión del buzón cada minuto
+export const ORDENES_MOVIL_MAX = 50;            // órdenes por archivo, como mucho
+export const ORDENES_MOVIL_MAX_TEXTO = 4000;    // caracteres por orden
+export const ORDENES_MOVIL_MAX_BYTES = 262144;  // 256 KB por archivo de buzón
+export const ORDENES_MOVIL_ESTADOS_MAX = 200;   // historial de estados que se conserva
+
+// Hash estable y corto (djb2) para dar id a órdenes que no lo traen
+// y para registrar una sola vez un buzón mal formado.
+export function hashTextoOrden(texto) {
+  const s = String(texto || "");
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
+function ordenMovilNormalizada(item) {
+  if (typeof item === "string") item = { texto: item };
+  if (!item || typeof item !== "object") return null;
+  const texto = String(item.texto || item.orden || item.text || "").trim();
+  if (!texto || texto.length > ORDENES_MOVIL_MAX_TEXTO) return null;
+  let id = String(item.id || "").trim().slice(0, 120);
+  if (!id) id = "movil-" + hashTextoOrden(texto + "|" + String(item.creada || item.fecha || ""));
+  return {
+    id: id,
+    creada: String(item.creada || item.fecha || "").slice(0, 40),
+    texto: texto,
+    origen: String(item.origen || "Muse móvil").slice(0, 60),
+  };
+}
+
+// Parsea el contenido de `_ordenes_movil.json`. Acepta el formato
+// canónico {"version":1,"ordenes":[...]} y variantes razonables
+// (array suelto, objeto único, {"orden":"..."}). Si está mal formado
+// devuelve { ok:false, error } y no se ejecuta nada: nunca se adivina.
+export function parseBuzonMovil(contenido) {
+  let obj = contenido;
+  if (typeof contenido === "string") {
+    if (!contenido.trim()) return { ok: true, ordenes: [], errores: [] };
+    try { obj = JSON.parse(contenido); }
+    catch (e) { return { ok: false, ordenes: [], errores: [], error: "el archivo de órdenes no es JSON válido" }; }
+  }
+  let lista = null;
+  if (Array.isArray(obj)) lista = obj;
+  else if (obj && Array.isArray(obj.ordenes)) lista = obj.ordenes;
+  else if (obj && typeof obj === "object" && (obj.texto || obj.orden)) lista = [obj];
+  if (!lista) return { ok: false, ordenes: [], errores: [], error: "el archivo de órdenes no tiene la forma esperada" };
+  const ordenes = [], errores = [], vistas = new Set();
+  lista.slice(0, ORDENES_MOVIL_MAX).forEach(function (item, i) {
+    const o = ordenMovilNormalizada(item);
+    if (!o) { errores.push("orden " + (i + 1) + " descartada (vacía o demasiado larga)"); return; }
+    if (vistas.has(o.id)) return;
+    vistas.add(o.id);
+    ordenes.push(o);
+  });
+  if (lista.length > ORDENES_MOVIL_MAX) {
+    errores.push("solo se leen las primeras " + ORDENES_MOVIL_MAX + " órdenes del archivo");
+  }
+  return { ok: true, ordenes: ordenes, errores: errores };
+}
+
+// Fusiona los buzones leídos de la carpeta principal y de la segunda
+// (la misma orden puede estar en las dos): por id, sin duplicar, en
+// orden de creación.
+export function fusionarBuzonesMovil(listas) {
+  const porId = new Map();
+  (Array.isArray(listas) ? listas : []).forEach(function (lista) {
+    (Array.isArray(lista) ? lista : []).forEach(function (o) {
+      if (o && o.id && !porId.has(o.id)) porId.set(o.id, o);
+    });
+  });
+  return Array.from(porId.values()).sort(function (a, b) {
+    return String(a.creada || "").localeCompare(String(b.creada || "")) ||
+      String(a.id).localeCompare(String(b.id));
+  });
+}
+
+// «Crear libro» desde el móvil: «crea un libro nuevo titulado «El
+// faro» sobre una farera que... de 24 capítulos y complétalo».
+// Devuelve { titulo, idea, numCaps } o null si la orden no pide
+// crear un libro. El título conserva mayúsculas y acentos de David.
+export function parseCrearLibroMovil(texto) {
+  const original = String(texto || "").trim();
+  const t = normalizarOrden(original);
+  const pideCrear =
+    /\b(crea|crear|creame|empieza|empezar|inicia|iniciar)\b[^.]{0,40}\b(libro|novela|historia)\b/.test(t) ||
+    /\b(libro|novela)\s+nuevo\b/.test(t) ||
+    /\bnuevo\s+(libro|novela)\b/.test(t);
+  if (!pideCrear) return null;
+  // «crea la carátula/portada...» no es crear un libro.
+  if (/\b(crea|crear|creame)\b\s+(la|una|el)?\s*(caratula|portada|escaleta|biblia)\b/.test(t) &&
+      !/\b(libro|novela)\s+nuevo\b/.test(t)) return null;
+
+  let titulo = "";
+  const entreComillas = original.match(/[«“"]([^»”"]{2,120})[»”"]/);
+  const trasTitulado = original.match(/\b(?:titulado|titulada|llamado|llamada|con el t[ií]tulo|de t[ií]tulo)\s+([^,.;]+?)(?=\s+(?:sobre|acerca de|que trata|trata de|de\s+\d+\s+cap[ií]tulos|y\s+(?:compl|escr|rev|haz|pon|d[eé]j))|[,.;]|$)/i);
+  if (entreComillas) titulo = entreComillas[1].trim();
+  else if (trasTitulado) titulo = trasTitulado[1].trim().replace(/^(?:el|la|un|una)\s+/i, function (m) { return m; });
+  titulo = titulo.replace(/\s+/g, " ").slice(0, 120);
+
+  let numCaps = 30;
+  const mCaps = t.match(/\b(\d{1,3})\s*capitulos\b/);
+  if (mCaps) numCaps = Math.max(1, Math.min(300, parseInt(mCaps[1], 10) || 30));
+
+  let idea = "";
+  const mIdea = original.match(/\b(?:sobre|acerca de|que trata de|trata de|con la idea de|idea:)\s+(.+)$/i);
+  if (mIdea) {
+    idea = mIdea[1].trim()
+      .replace(/[,;]?\s+de\s+\d{1,3}\s+cap[ií]tulos\b.*$/i, "")
+      .replace(/[,;]?\s+y\s+(?:compl[eé]talo|compl[eé]tala|escr[ií]belo|escr[ií]bela|rev[ií]salo|rev[ií]sala|hazle|ponle|d[eé]jalo listo|d[eé]jala lista|termina|acaba)\b.*$/i, "")
+      .replace(/[.]\s*$/, "")
+      .trim()
+      .slice(0, 2000);
+  }
+  return { titulo: titulo, idea: idea, numCaps: numCaps };
+}
+
+// Trabajos extra que la misma orden pide para el libro recién creado
+// («...y complétalo», «...y escríbelo», «...y hazle la carátula»).
+// Devuelve ids de acción del catálogo, en orden de ejecución.
+export function accionesTrasCrearMovil(texto) {
+  const t = normalizarOrden(texto);
+  const acciones = [];
+  if (/\b(completalo|completala|completarlo|completarla|dejalo listo|dejala lista|entero|entera|todo el libro|hazlo todo)\b/.test(t)) {
+    acciones.push("completar");
+  } else if (/\b(escribelo|escribela|escribirlo|escribirla|escribe los capitulos|redacta|redactalo|continua|continuarlo)\b/.test(t)) {
+    acciones.push("biblia", "escaleta", "continuar");
+  } else if (/\b(revisalo|revisala|revisarlo|revision)\b/.test(t)) {
+    acciones.push("revisar");
+  }
+  if (/\b(caratula|portada)\b/.test(t) && acciones.indexOf("completar") < 0) acciones.push("caratula");
+  if (/\b(humaniza|humanizalo|humanizarlo|marcadores)\b/.test(t)) acciones.push("humanizar");
+  return acciones;
+}
+
+// Estado que la app devuelve en `_ordenes_movil_estado.json` para
+// que Cuqui lo lea desde Drive: por orden, qué pasó, en claro.
+export function estadoMovilPayload(estados, versionApp, fechaISO) {
+  const lista = (Array.isArray(estados) ? estados : []).slice(-ORDENES_MOVIL_ESTADOS_MAX);
+  return JSON.stringify({
+    version: 1,
+    app: versionApp || ORDENES_VERSION,
+    actualizado: fechaISO || new Date().toISOString(),
+    ordenes: lista,
+  }, null, 1);
+}
+
+// Fusiona historiales de estado (navegador + principal + espejo):
+// por id gana el más reciente; se conservan los últimos 200.
+export function fusionarEstadosMovil(listas) {
+  const porId = new Map();
+  (Array.isArray(listas) ? listas : []).forEach(function (lista) {
+    (Array.isArray(lista) ? lista : []).forEach(function (e) {
+      if (!e || !e.id) return;
+      const previo = porId.get(e.id);
+      if (!previo || String(e.fecha || "") >= String(previo.fecha || "")) porId.set(e.id, e);
+    });
+  });
+  return Array.from(porId.values())
+    .sort(function (a, b) { return String(a.fecha || "").localeCompare(String(b.fecha || "")); })
+    .slice(-ORDENES_MOVIL_ESTADOS_MAX);
+}
+
+// Lee un `_ordenes_movil_estado.json` (texto u objeto) y devuelve su
+// lista de estados; si está mal, lista vacía (no se inventa nada).
+export function parseEstadoMovil(contenido) {
+  let obj = contenido;
+  if (typeof contenido === "string") {
+    if (!contenido.trim()) return [];
+    try { obj = JSON.parse(contenido); } catch (e) { return []; }
+  }
+  if (Array.isArray(obj)) return obj.filter(function (e) { return e && e.id; });
+  if (obj && Array.isArray(obj.ordenes)) return obj.ordenes.filter(function (e) { return e && e.id; });
+  return [];
 }

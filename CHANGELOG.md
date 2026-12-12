@@ -1,5 +1,94 @@
 # CHANGELOG
 
+## V527 — 2026-12-12
+
+### Control desde el móvil con Muse: buzón de órdenes en Drive
+
+David: «Querría poder controlar la web de Iris Alcázar con Muse
+desde el móvil, para poder crear algún libro y demás mientras estoy
+de viaje». Muse no puede entrar en la pestaña de su PC, así que
+las órdenes viajan por la carpeta sincronizada que la app ya guarda
+cada minuto.
+
+- Cuqui deja las órdenes en `_ordenes_movil.json` dentro de la
+  carpeta «Iris Alcázar» de Google Drive de David (formato
+  `{"version":1,"ordenes":[{"id","creada","texto","origen"}]}`; se
+  aceptan variantes razonables y un archivo mal formado no ejecuta
+  nada, queda registrado el error).
+- La app revisa el buzón cada minuto (y al cargar la carpeta) en la
+  carpeta principal y en la segunda/espejo —la de Drive puede ser
+  cualquiera de las dos—, fusiona por id sin duplicar y no ejecuta
+  nada si la carpeta aún no está cargada/fusionada o hay rescate de
+  perfil pendiente. Sin carpeta o sin permiso no pide permiso sola:
+  espera al minuto siguiente.
+- Ejecución sin confirmación en el PC (la confirmación es el
+  mensaje de David a Muse desde el móvil), solo con acciones no
+  destructivas: crear un libro nuevo (título, idea en la Biblia y
+  nº de capítulos parseados de la orden; si el título ya existe no
+  se duplica), revisar, continuar, carátula, humanizar, completar,
+  escaleta y Biblia. Borrar/reescribir se rechaza y se registra.
+  Interpretación primero por palabras y luego con el motor activo;
+  si no se entiende, no se encola nada inventado.
+- Idempotencia: ids procesados en el navegador y en
+  `_ordenes_movil_estado.json`, que la app escribe en principal y
+  espejo con el resultado de cada orden (encolada/hecha/rechazada/
+  no-entendida/error/ya-existía, trabajos y libro creado) para que
+  Cuqui lo lea desde Drive y se lo cuente a David. El archivo de
+  órdenes nunca se sobrescribe desde la app; límites de 50 órdenes,
+  4.000 caracteres por orden y 256 KB por archivo.
+- UI: línea «📱 Órdenes desde el móvil» en la tarjeta «💬 Dile a la
+  IA qué hacer» (activa/en espera/qué falta y última orden con su
+  resultado) y pasos de activación en Manual → Copias, tarjeta
+  «La forma fácil». La carga de carpeta ya no trata los archivos
+  del buzón como libros.
+- Pendiente de David una sola vez: conectar Google Drive a Muse,
+  crear la carpeta «Iris Alcázar» en Drive y elegirla en la app
+  como principal o segunda; dejar PC encendido con Iris abierta y
+  LM Studio si quiere ejecución durante el viaje (si el PC está
+  apagado, las órdenes esperan en Drive).
+- Nuevo test `tests/ordenes-movil.test.mjs`.
+
+### Copia en los tres sitios y copia por correo comprimida
+
+David, con captura de «Hacer copia ahora» y «Exportar todo
+(.json)»: «cuando le dé a estos botones, que haga copia en los tres
+sitios». Y su idea de la copia por correo a una dirección ya
+puesta, con compresor automático («¿no se podrían comprimir con
+WinRAR automáticamente o lo podrías hacer tú?»).
+
+- Ambos botones fuerzan guardado inmediato en todos los destinos
+  conectados: carpeta principal (disco o dentro de OneDrive/Drive),
+  segunda carpeta espejo (la otra nube) y las cuentas OAuth de
+  Drive (V509) y OneDrive (V517) si están conectadas.
+  «Exportar todo (.json)» sigue descargando su archivo, además.
+  Informe honesto por destino (✓/✗ con motivo en claro); si un
+  destino falla, los demás se guardan igual; lo no elegido/conectado
+  sale como pendiente, sin fingir éxito. Con rescate de perfil no
+  se toca ningún destino (`planDestinosCopia`/`informeDestinosCopia`
+  en `src/backup.js`).
+- Botón nuevo «✉ Enviarme la copia por correo» junto a los otros,
+  con destinatario ya puesto (davidfernandezespes@gmail.com,
+  editable y recordado en local, sin claves). Una web estática no
+  puede enviar correo con adjunto por sí sola sin un servicio
+  detrás, y la copia completa no debe pasar por un tercero
+  desconocido: el botón guarda en los tres sitios, comprime la
+  copia y abre su correo con destinatario y asunto puestos
+  (panel de compartir con el archivo si el navegador lo acepta; si
+  no, descarga + Gmail redactar, con enlace mailto equivalente).
+  Solo queda adjuntar y pulsar Enviar. Cancelar el panel se dice
+  sin tratarlo como error.
+- Compresor automático dentro de la app, sin WinRAR ni CDN:
+  `.json` → `.zip` en el navegador (CompressionStream deflate-raw +
+  escritor ZIP mínimo propio con CRC32, en la línea del MiniZip del
+  Humanizador v2.1). Formato .zip, no .rar (propietario): lo abre
+  Windows sin instalar nada y también WinRAR; dentro va el .json
+  con su nombre de siempre, intacto. Informe con tamaños reales
+  («Copia: X → comprimida Y (.zip)»); aviso de Gmail solo si el
+  .zip supera ~20 MB. Si el navegador no deja comprimir, se entrega
+  el .json tal cual y se dice. «Importar / restaurar» acepta ahora
+  también ese .zip directamente, sin descomprimir a mano.
+- Nuevo test `tests/copia-tres-sitios-correo.test.mjs`.
+
 ## V526 — 2026-12-12
 
 ### Tokens guardados para siempre, entre versiones

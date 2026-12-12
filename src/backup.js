@@ -1,10 +1,10 @@
-// src/backup.js — V526
+// src/backup.js — V527
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-export const BACKUP_VERSION = "V526";
+export const BACKUP_VERSION = "V527";
 export const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 export function snapshotId(fechaIso) {
@@ -111,4 +111,301 @@ export function crearArmadorRestaurar(opts = {}) {
     armado: estaArmado,
     idArmado: function () { return estaArmado(armadoId) ? armadoId : null; },
   };
+}
+
+// ---- V527: copia en los tres sitios + copia por correo -------------
+// David (2026-12-12, captura de «Hacer copia ahora» y «Exportar todo
+// (.json)»): «cuando le dé a estos botones, que haga copia en los
+// tres sitios». Y su idea de la copia por correo a una dirección ya
+// puesta, por si no guarda ni en disco ni en nube. Aquí la parte
+// pura: qué destinos hay, cómo se informa de cada uno y cómo se
+// construye el correo. La parte de navegador vive en src/glue.js.
+// Una web estática no puede enviar correo con adjunto por sí sola sin
+// un servicio detrás, y la copia completa de David no debe pasar por
+// un tercero desconocido solo para reenviarla: el botón prepara la
+// copia, guarda en los tres sitios y abre su correo con destinatario
+// y asunto puestos; adjuntar y Enviar es su único toque manual.
+export const CORREO_COPIA_DEFECTO = "davidfernandezespes@gmail.com";
+export const CORREO_COPIA_AVISO_BYTES = 20 * 1024 * 1024; // Gmail admite adjuntos hasta 25 MB
+
+// Destinos de la copia manual según el estado real de la app:
+// carpeta principal (disco o dentro de OneDrive/Drive), segunda
+// carpeta espejo (la otra nube) y las nubes OAuth si están
+// conectadas. Con rescate de perfil activo no se toca ningún destino.
+export function planDestinosCopia(estado) {
+  const e = estado || {};
+  const rescate = !!e.rescate;
+  const motivoRescate = "perfil en rescate: no piso copias buenas hasta que entres en tu perfil con tus libros";
+  const principal = e.principal || {};
+  const segunda = e.segunda || {};
+  const destinoCarpeta = function (id, etiqueta, datos, motivoSinElegir) {
+    if (rescate) return { id: id, etiqueta: etiqueta, disponible: false, motivo: motivoRescate };
+    if (!datos.nombre) return { id: id, etiqueta: etiqueta, disponible: false, motivo: motivoSinElegir };
+    if (datos.permiso && datos.permiso !== "granted") {
+      return { id: id, etiqueta: etiqueta, disponible: false, motivo: "carpeta «" + datos.nombre + "» pendiente de permiso" };
+    }
+    return { id: id, etiqueta: etiqueta, disponible: true, motivo: "" };
+  };
+  const etiquetaPrincipal = principal.nombre
+    ? (e.principalEsNube
+        ? "Carpeta principal «" + principal.nombre + "» (OneDrive/Drive)"
+        : "Disco (" + principal.nombre + ")")
+    : "Disco";
+  const etiquetaSegunda = segunda.nombre
+    ? "Segunda carpeta «" + segunda.nombre + "» (la otra nube)"
+    : "Segunda carpeta (la otra nube)";
+  const destinoOAuth = function (id, etiqueta, datos) {
+    if (rescate) return { id: id, etiqueta: etiqueta, disponible: false, motivo: motivoRescate };
+    if (!datos || !datos.conectado) {
+      return { id: id, etiqueta: etiqueta, disponible: false, motivo: "cuenta no conectada en la app" };
+    }
+    return { id: id, etiqueta: etiqueta, disponible: true, motivo: "" };
+  };
+  return [
+    destinoCarpeta("principal", etiquetaPrincipal, principal, "carpeta del disco no elegida todavía"),
+    destinoCarpeta("segunda", etiquetaSegunda, segunda, "segunda carpeta no elegida todavía"),
+    destinoOAuth("driveOAuth", "Google Drive (cuenta conectada)", e.driveOAuth),
+    destinoOAuth("oneDriveOAuth", "OneDrive (cuenta conectada)", e.oneDriveOAuth),
+  ];
+}
+
+// Informe honesto por destino: «✓ Disco (NOVELAIA) · ✓ Segunda
+// carpeta… · ✗ Google Drive…: cuenta no conectada». Un destino en
+// curso se dice como tal, nunca como éxito fingido.
+export function informeDestinosCopia(resultados) {
+  return (Array.isArray(resultados) ? resultados : []).map(function (r) {
+    if (r.ok === true) return "✓ " + r.etiqueta;
+    if (r.ok === "en-curso") return "⏳ " + r.etiqueta + ": ya hay una copia en curso en este destino";
+    return "✗ " + r.etiqueta + (r.motivo ? ": " + r.motivo : "");
+  }).join(" · ");
+}
+
+export function formatearTamanoCopia(bytes) {
+  const n = Math.max(0, Number(bytes) || 0);
+  if (n < 1024) return Math.round(n) + " B";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(0) + " KB";
+  return (n / (1024 * 1024)).toFixed(1).replace(".", ",") + " MB";
+}
+
+// Correo de copia: destinatario ya puesto (editable), asunto y
+// cuerpo con fecha, archivo exacto a adjuntar y qué contiene
+// (libros/palabras/tamaño). Nunca lleva el JSON ni texto de libros
+// en el cuerpo ni en la URL.
+export function construirCorreoCopia(opts) {
+  const o = opts || {};
+  const destinatario = String(o.destinatario || "").trim() || CORREO_COPIA_DEFECTO;
+  const fecha = String(o.fechaTexto || "");
+  const archivo = String(o.archivo || "iris-alcazar-copia.json");
+  const libros = Math.max(0, Number(o.libros) || 0);
+  const palabras = Math.max(0, Number(o.palabras) || 0);
+  const bytes = Math.max(0, Number(o.bytes) || 0);
+  const asunto = "Copia de seguridad Iris Alcázar" + (fecha ? " — " + fecha : "");
+  const cuerpo = [
+    "Copia de seguridad de Iris Alcázar" + (fecha ? " del " + fecha : "") + ".",
+    "",
+    "Adjunta el archivo descargado: " + archivo,
+    "Contiene " + libros + " libro(s), " + palabras.toLocaleString("es-ES") +
+      " palabras, y pesa " + formatearTamanoCopia(bytes) +
+      (Number(o.bytesOriginal) > bytes
+        ? " (comprimido desde " + formatearTamanoCopia(Number(o.bytesOriginal)) + "; dentro va el .json de siempre)"
+        : "") + ".",
+    "",
+    "Para restaurarla: Manual → Copias de seguridad → Importar / restaurar (.json).",
+  ].join("\n");
+  const avisoTamano = bytes > CORREO_COPIA_AVISO_BYTES
+    ? "Ojo: la copia pesa " + formatearTamanoCopia(bytes) +
+      " y Gmail admite adjuntos de hasta 25 MB; si el correo la rechaza, guarda la copia en Drive/OneDrive."
+    : "";
+  return {
+    destinatario: destinatario,
+    asunto: asunto,
+    cuerpo: cuerpo,
+    archivo: archivo,
+    bytes: bytes,
+    avisoTamano: avisoTamano,
+    gmailUrl: "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(destinatario) +
+      "&su=" + encodeURIComponent(asunto) + "&body=" + encodeURIComponent(cuerpo),
+    mailtoUrl: "mailto:" + encodeURIComponent(destinatario) +
+      "?subject=" + encodeURIComponent(asunto) + "&body=" + encodeURIComponent(cuerpo),
+  };
+}
+
+// Vía de envío según lo que el navegador permita de verdad: panel de
+// compartir con el archivo si canShare lo acepta; si no, Gmail
+// redactar + descarga para adjuntar a mano.
+export function decidirViaCorreo(capacidades) {
+  return capacidades && capacidades.canShareFiles ? "compartir" : "gmail";
+}
+
+// Compresor ZIP automático de la copia (sin WinRAR ni CDN): el .json
+// de la copia se comprime a .zip dentro del navegador con
+// CompressionStream('deflate-raw') y un escritor ZIP mínimo propio
+// (CRC32, cabecera local y central), en la línea del MiniZip del
+// Humanizador v2.1. Formato .zip, no .rar (RAR es propietario): lo
+// abre Windows sin instalar nada y también WinRAR. Dentro va el
+// .json con su nombre de siempre, intacto byte a byte.
+export function crc32Bytes(bytes) {
+  const table = crc32Bytes._t || (crc32Bytes._t = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })());
+  let crc = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) crc = table[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+async function transformarStreamZip(bytes, stream) {
+  const source = new ReadableStream({
+    start: function (controller) { controller.enqueue(bytes); controller.close(); },
+  });
+  const piped = source.pipeThrough(stream);
+  if (typeof Response !== "undefined") {
+    return new Uint8Array(await new Response(piped).arrayBuffer());
+  }
+  const reader = piped.getReader(), chunks = [];
+  let total = 0;
+  for (;;) {
+    const res = await reader.read();
+    if (res.done) break;
+    chunks.push(res.value); total += res.value.length;
+  }
+  const out = new Uint8Array(total);
+  let pos = 0;
+  chunks.forEach(function (c) { out.set(c, pos); pos += c.length; });
+  return out;
+}
+// Comprime el texto de la copia a un .zip de una sola entrada. Si el
+// navegador no trae CompressionStream devuelve ok:false con el
+// motivo en claro y quien llama entrega el .json tal cual.
+export async function comprimirCopiaZip(nombreInterno, contenido, opts) {
+  const o = opts || {};
+  const nombre = String(nombreInterno || "iris-alcazar-copia.json");
+  const bytes = new TextEncoder().encode(String(contenido || ""));
+  const nombreZip = nombre.replace(/\.json$/i, "") + ".zip";
+  const Ctor = o.compressionStreamCtor !== undefined
+    ? o.compressionStreamCtor
+    : (typeof CompressionStream !== "undefined" ? CompressionStream : null);
+  if (!Ctor) {
+    return { ok: false, comprimido: false, nombreZip: nombreZip, nombreInterno: nombre,
+      bytesOriginal: bytes.length, bytesZip: 0, datos: null,
+      motivo: "este navegador no me deja comprimir; te dejo el .json tal cual" };
+  }
+  let comprimidos;
+  try {
+    comprimidos = await transformarStreamZip(bytes, new Ctor("deflate-raw"));
+  } catch (e) {
+    return { ok: false, comprimido: false, nombreZip: nombreZip, nombreInterno: nombre,
+      bytesOriginal: bytes.length, bytesZip: 0, datos: null,
+      motivo: "este navegador no me deja comprimir; te dejo el .json tal cual" };
+  }
+  const useDeflate = comprimidos.length < bytes.length;
+  const stored = useDeflate ? comprimidos : bytes;
+  const method = useDeflate ? 8 : 0;
+  const nameBytes = new TextEncoder().encode(nombre);
+  const crc = crc32Bytes(bytes);
+  const now = o.fecha ? new Date(o.fecha) : new Date();
+  const dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) |
+    ((Math.floor(now.getSeconds() / 2)) & 31);
+  const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 127) << 9) |
+    (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+  const local = new DataView(new ArrayBuffer(30));
+  local.setUint32(0, 0x04034b50, true);
+  local.setUint16(4, 20, true);
+  local.setUint16(6, 0x0800, true); // nombre en UTF-8
+  local.setUint16(8, method, true);
+  local.setUint16(10, dosTime, true);
+  local.setUint16(12, dosDate, true);
+  local.setUint32(14, crc, true);
+  local.setUint32(18, stored.length, true);
+  local.setUint32(22, bytes.length, true);
+  local.setUint16(26, nameBytes.length, true);
+  local.setUint16(28, 0, true);
+  const central = new DataView(new ArrayBuffer(46));
+  central.setUint32(0, 0x02014b50, true);
+  central.setUint16(4, 20, true);
+  central.setUint16(6, 20, true);
+  central.setUint16(8, 0x0800, true);
+  central.setUint16(10, method, true);
+  central.setUint16(12, dosTime, true);
+  central.setUint16(14, dosDate, true);
+  central.setUint32(16, crc, true);
+  central.setUint32(20, stored.length, true);
+  central.setUint32(24, bytes.length, true);
+  central.setUint16(28, nameBytes.length, true);
+  central.setUint32(42, 0, true); // offset de la cabecera local
+  const centralSize = 46 + nameBytes.length;
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, 1, true);
+  end.setUint16(10, 1, true);
+  end.setUint32(12, centralSize, true);
+  end.setUint32(16, 30 + nameBytes.length + stored.length, true);
+  const partes = [new Uint8Array(local.buffer), nameBytes, stored,
+    new Uint8Array(central.buffer), nameBytes, new Uint8Array(end.buffer)];
+  const total = partes.reduce(function (s, p) { return s + p.length; }, 0);
+  const datos = new Uint8Array(total);
+  let pos = 0;
+  partes.forEach(function (p) { datos.set(p, pos); pos += p.length; });
+  return { ok: true, comprimido: useDeflate, nombreZip: nombreZip, nombreInterno: nombre,
+    bytesOriginal: bytes.length, bytesZip: datos.length, datos: datos, crc32: crc, motivo: "" };
+}
+// Lee el .json de dentro de un .zip de copia (para que Restaurar
+// acepte directamente el .zip que llega por correo, sin descomprimir
+// a mano). Devuelve { nombre, texto } o lanza con el motivo.
+export async function leerCopiaZip(buffer, opts) {
+  const o = opts || {};
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("ese archivo no es un .zip válido");
+  const count = view.getUint16(eocd + 10, true);
+  let pos = view.getUint32(eocd + 16, true);
+  for (let n = 0; n < count; n++) {
+    if (pos + 46 > bytes.length || view.getUint32(pos, true) !== 0x02014b50) break;
+    const method = view.getUint16(pos + 10, true);
+    const compSize = view.getUint32(pos + 20, true);
+    const crcEsperado = view.getUint32(pos + 16, true);
+    const nameLen = view.getUint16(pos + 28, true);
+    const extraLen = view.getUint16(pos + 30, true);
+    const commentLen = view.getUint16(pos + 32, true);
+    const localOffset = view.getUint32(pos + 42, true);
+    const nombre = new TextDecoder("utf-8")
+      .decode(bytes.subarray(pos + 46, pos + 46 + nameLen)).replace(/\\/g, "/");
+    pos += 46 + nameLen + extraLen + commentLen;
+    if (!/\.json$/i.test(nombre)) continue;
+    if (localOffset + 30 > bytes.length || view.getUint32(localOffset, true) !== 0x04034b50) {
+      throw new Error("el .zip está dañado: no se pudo leer «" + nombre + "»");
+    }
+    const lNameLen = view.getUint16(localOffset + 26, true);
+    const lExtraLen = view.getUint16(localOffset + 28, true);
+    const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+    const comp = bytes.subarray(dataStart, dataStart + compSize);
+    let datos;
+    if (method === 0) datos = new Uint8Array(comp);
+    else if (method === 8) {
+      const Ctor = o.decompressionStreamCtor !== undefined
+        ? o.decompressionStreamCtor
+        : (typeof DecompressionStream !== "undefined" ? DecompressionStream : null);
+      if (!Ctor) throw new Error("este navegador no puede abrir archivos comprimidos");
+      datos = await transformarStreamZip(comp, new Ctor("deflate-raw"));
+    } else {
+      throw new Error("el .zip usa una compresión no admitida en «" + nombre + "»");
+    }
+    if (crc32Bytes(datos) !== crcEsperado) {
+      throw new Error("el .zip está dañado: la copia de dentro no cuadra (CRC)");
+    }
+    return { nombre: nombre, texto: new TextDecoder("utf-8").decode(datos) };
+  }
+  throw new Error("dentro del .zip no hay ninguna copia .json");
+}
+export function informeCompresionCopia(bytesOriginal, bytesZip) {
+  return "Copia: " + formatearTamanoCopia(bytesOriginal) +
+    " → comprimida " + formatearTamanoCopia(bytesZip) + " (.zip)";
 }

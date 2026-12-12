@@ -1,4 +1,4 @@
-# Iris Alcázar — V526
+# Iris Alcázar — V527
 
 App de un solo archivo para escribir novelas con IA local: idea → Biblia y
 canon → escaleta → manuscrito → revisión editorial (continuidad, RAE,
@@ -54,6 +54,25 @@ servidor estático).
    mínimo drive.file: la app solo ve lo que ella crea). El estado
    (última copia, al día o error) se ve en la barra lateral y en la
    tarjeta de Drive, con botón «Guardar en Drive ahora».
+9. **📱 Órdenes desde el móvil con Muse (V527):** Muse deja las
+   órdenes en `_ordenes_movil.json` dentro de la carpeta «Iris
+   Alcázar» de Google Drive; la app lo revisa cada minuto en la
+   carpeta principal y en la segunda/espejo y ejecuta solo acciones
+   no destructivas (crear un libro nuevo, revisar, continuar,
+   carátula, humanizar, completar, escaleta, Biblia). El resultado
+   se devuelve en `_ordenes_movil_estado.json`. Requiere conectar
+   Google Drive a Muse una vez y elegir la carpeta de Drive en la
+   app como principal o segunda; para que trabaje durante un viaje,
+   el PC debe quedar encendido con Iris abierta y LM Studio en
+   marcha (si está apagado, las órdenes esperan en Drive).
+10. **Copia en los tres sitios y por correo (V527):** «Hacer copia
+    ahora» y «Exportar todo (.json)» guardan a la vez en la carpeta
+    principal, la segunda carpeta (la otra nube) y las cuentas
+    OAuth conectadas, con informe ✓/✗ por destino. «✉ Enviarme la
+    copia por correo» guarda en los tres sitios, comprime la copia
+    a .zip dentro de la app (sin WinRAR; lo abre Windows) y abre tu
+    correo con destinatario y asunto puestos para adjuntar y
+    enviar; «Importar / restaurar» acepta ese .zip directamente.
 
 ## Desarrollo
 
@@ -85,8 +104,10 @@ node --check src/humanizador.js src/backup.js src/drive.js src/storage.js src/re
 - `src/actualizacion.js` — actualización automática segura (detección
   de versión, decisión de esperar/guardar/recargar y marca de
   reanudación de la cola).
+- `src/ordenes.js` — órdenes en lenguaje natural y buzón del móvil
+  V527 (parseo, fusión sin duplicar, crear libro, estado) puros.
 - `src/glue.js` — unión con la app (botones, paneles, copias, Drive,
-  arranque).
+  buzón del móvil, arranque).
 
 Las versiones se suben a GitHub directamente, sin pedir permiso cada
 vez, por autorización permanente de David (2026-12-11). La app instalada

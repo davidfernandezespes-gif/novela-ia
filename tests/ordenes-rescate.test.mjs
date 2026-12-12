@@ -27,7 +27,7 @@ const LIBROS = [
 
 // ---------- Órdenes: interpretación por palabras (respaldo) ----------
 test("V516 respaldo: las cuatro órdenes de ejemplo de David", () => {
-  assert.equal(ORDENES_VERSION, "V526");
+  assert.equal(ORDENES_VERSION, "V527");
   assert.deepEqual(interpretarPorPalabras("Revísame todos los libros", LIBROS, "a").acciones,
     [{ accion: "revisar", alcance: "todos" }]);
   assert.deepEqual(interpretarPorPalabras("Continúa con todos los capítulos que faltan", LIBROS, "a").acciones,
@@ -129,9 +129,10 @@ test("V516 integración recuadro: visible, ejemplos, plan antes de encolar, hist
   assert.match(html, /No se ha encolado nada/);
   assert.match(html, /nIA_studio_v5:ordenes_ia/);
   assert.match(html, /JOB_HANDLERS\.niaHumanizarLocal/);
-  // Nada se encola al enviar: enqueueJob solo aparece en «Hacerlo».
+  // Nada se encola al enviar: enqueueJob solo aparece en el ayudante
+  // compartido que «Hacerlo» (y el buzón del móvil V527) invocan.
   const enviar = html.slice(html.indexOf("async function niaOrdenEnviar"),
-                            html.indexOf("function niaOrdenHacerlo"));
+                            html.indexOf("function niaEncolarTrabajosOrden"));
   assert.ok(!enviar.includes("enqueueJob("));
 });
 
@@ -218,8 +219,8 @@ test("V516 reinicio: el perfil recordado con libros gana al vacío; versión vis
   assert.match(html, /__PERFIL_RESCATADO/);
   assert.match(html, /nIA_perfil_activo/);
   // Versión a la vista en cabecera y barra lateral.
-  assert.match(html, /id="niaVersionBadge"[^>]*>V526<\/span> <span id="brandBook"/);
-  assert.match(html, /Tus libros <span[^>]*>· V526<\/span>/);
+  assert.match(html, /id="niaVersionBadge"[^>]*>V527<\/span> <span id="brandBook"/);
+  assert.match(html, /Tus libros <span[^>]*>· V527<\/span>/);
   const resumen = resumenLibrosPorPerfil([
     libroReal("a", "Uno", "Ares Iriarte", 10),
     libroVacio("s", "Nueva novela", "Principal"),

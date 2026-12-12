@@ -1,4 +1,4 @@
-// src/glue.js — V526 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V527 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -358,6 +358,225 @@ function niaCrearCopia(motivo, opts) {
     return null;
   }
 }
+// ---------- V527: copia en los tres sitios + por correo ----------
+// David (2026-12-12): «cuando le dé a estos botones [«Hacer copia
+// ahora» y «Exportar todo (.json)»], que haga copia en los tres
+// sitios», y la copia por correo a una dirección ya puesta. Ambos
+// botones fuerzan guardado inmediato en todos los destinos
+// conectados: carpeta principal (disco o dentro de OneDrive/Drive),
+// segunda carpeta espejo (la otra nube) y las nubes OAuth (Drive
+// V509 / OneDrive V517) si están conectadas. Informe honesto por
+// destino; si uno falla, los demás se guardan igual. Con rescate de
+// perfil no se toca ningún destino, para no pisar copias buenas.
+const NIA_CORREO_COPIA_KEY = "nIA_studio_v5:correoCopia";
+let niaCopiaTresEnCurso = false;
+function niaEstadoDestinosCopia() {
+  let principal = {}, segunda = {}, principalEsNube = false;
+  try {
+    if (typeof DIR_HANDLE !== "undefined" && DIR_HANDLE) {
+      principal = { nombre: DIR_HANDLE.name, permiso: FILE_PENDING ? "prompt" : "granted" };
+    }
+    if (typeof DIR_HANDLE_2 !== "undefined" && DIR_HANDLE_2) {
+      segunda = { nombre: DIR_HANDLE_2.name, permiso: ESPEJO_OK ? "granted" : "prompt" };
+    }
+    principalEsNube = typeof niaCarpetaEsNubeSincronizada === "function" && niaCarpetaEsNubeSincronizada();
+  } catch (e) { /* carpetas aún no declaradas en el arranque */ }
+  return {
+    rescate: !!(typeof window !== "undefined" && window.NIA_RESCATE_PENDIENTE),
+    principal: principal, segunda: segunda, principalEsNube: principalEsNube,
+    driveOAuth: { conectado: typeof niaDriveEstado === "function" && !!(niaDriveEstado().connected && niaDriveEstado().clientId) },
+    oneDriveOAuth: { conectado: typeof niaOneDriveEstado === "function" && !!(niaOneDriveEstado().connected && niaOneDriveEstado().clientId) },
+  };
+}
+function niaMotivoDiscoCopia(resultado) {
+  if (!resultado) return "no se pudo guardar en la carpeta";
+  if (resultado.motivo === "sin-carpeta") return "carpeta del disco no elegida todavía";
+  if (resultado.motivo === "pendiente-permiso") return "carpeta pendiente de permiso";
+  if (resultado.motivo === "cargando-carpeta") return "la carpeta aún se está cargando; inténtalo en un momento";
+  if (resultado.motivo === "rescate-perfil-vacio") return "perfil en rescate: no piso copias buenas";
+  if (resultado.error) return String(resultado.error.message || resultado.error).slice(0, 160);
+  return "no se pudo guardar en la carpeta";
+}
+async function niaGuardarDestinosCopia(plan) {
+  const porId = {};
+  plan.forEach(function (d) { porId[d.id] = d; });
+  const resultados = [];
+  // Carpeta principal + segunda espejo: un solo guardado forzado
+  // escribe lo mismo en las dos (writeFileIn). Si la segunda falla,
+  // la principal ya quedó guardada y se dice tal cual.
+  if (!porId.principal.disponible && !porId.segunda.disponible) {
+    resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: false, motivo: porId.principal.motivo });
+    resultados.push({ id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
+  } else if (!porId.principal.disponible) {
+    resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: false, motivo: porId.principal.motivo });
+    resultados.push({ id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false,
+      motivo: "sin carpeta principal con permiso no se puede escribir en la segunda" });
+  } else {
+    let disco = null;
+    try { disco = await niaDiscoGuardar({ forzar: true }); }
+    catch (e) { disco = { ok: false, error: e }; }
+    if (disco && disco.ok) {
+      resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: true });
+      resultados.push(porId.segunda.disponible
+        ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: true }
+        : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
+    } else if (disco && disco.motivo === "en-curso") {
+      resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: "en-curso" });
+      resultados.push(porId.segunda.disponible
+        ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: "en-curso" }
+        : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
+    } else {
+      const msg = disco && disco.error ? String(disco.error.message || disco.error) : "";
+      const falloEspejo = /pero NO en la segunda carpeta/.test(msg);
+      resultados.push(falloEspejo
+        ? { id: "principal", etiqueta: porId.principal.etiqueta, ok: true }
+        : { id: "principal", etiqueta: porId.principal.etiqueta, ok: false, motivo: niaMotivoDiscoCopia(disco) });
+      resultados.push(porId.segunda.disponible
+        ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false,
+            motivo: falloEspejo ? (typeof ESPEJO_ERROR !== "undefined" && ESPEJO_ERROR ? ESPEJO_ERROR : msg.slice(0, 160))
+                                 : "no se llegó a guardar porque falló la carpeta principal" }
+        : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
+    }
+  }
+  // Nubes OAuth: cada una por su lado; el fallo de una no impide la otra.
+  const nubes = [
+    { id: "driveOAuth", copiar: function () { return niaDriveCopiar({ forzar: true, interactivo: false }); },
+      error: function () { return typeof niaDriveUltimoError !== "undefined" ? niaDriveUltimoError : ""; } },
+    { id: "oneDriveOAuth", copiar: function () { return niaOneDriveCopiar({ forzar: true, interactivo: false }); },
+      error: function () { return typeof niaOneDriveUltimoError !== "undefined" ? niaOneDriveUltimoError : ""; } },
+  ];
+  for (const nube of nubes) {
+    const destino = porId[nube.id];
+    if (!destino.disponible) {
+      resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: false, motivo: destino.motivo });
+      continue;
+    }
+    try {
+      const r = await nube.copiar();
+      if (r && r.ok) resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: true });
+      else if (r && r.motivo === "en-curso") resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: "en-curso" });
+      else resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: false,
+        motivo: nube.error() || (r && r.motivo === "sin-conectar" ? "cuenta no conectada en la app" : "no se pudo subir la copia") });
+    } catch (e) {
+      resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: false,
+        motivo: nube.error() || String(e && e.message || e).slice(0, 160) });
+    }
+  }
+  return resultados;
+}
+function niaPintarInformeCopia(texto) {
+  const st = document.getElementById("niaBackupStatus");
+  if (st) st.textContent = texto;
+  mostrarEnBarra(texto);
+}
+// Copia manual completa: snapshot local (+ descarga si se pide) y
+// guardado forzado en los tres sitios, con informe por destino.
+async function niaCopiaEnTresSitios(opts) {
+  opts = opts || {};
+  if (niaCopiaTresEnCurso) {
+    mostrarEnBarra("⏳ Ya hay una copia manual en curso; espera a que termine.");
+    return null;
+  }
+  const plan = planDestinosCopia(niaEstadoDestinosCopia());
+  if (plan.every(function (d) { return !d.disponible; }) &&
+      typeof window !== "undefined" && window.NIA_RESCATE_PENDIENTE) {
+    const resultados = plan.map(function (d) {
+      return { id: d.id, etiqueta: d.etiqueta, ok: false, motivo: d.motivo };
+    });
+    const informe = "⚠ No he hecho la copia: " + informeDestinosCopia(resultados) + ".";
+    niaPintarInformeCopia(informe);
+    return { snap: null, resultados: resultados, informe: informe };
+  }
+  niaCopiaTresEnCurso = true;
+  const botones = ["btnNiaBackupNow", "btnNiaExportAll", "btnNiaCorreoCopia"]
+    .map(function (id) { return document.getElementById(id); }).filter(Boolean);
+  botones.forEach(function (b) { b.disabled = true; });
+  try {
+    const snap = niaCrearCopia(opts.motivo || "Copia manual", { descargar: !!opts.descargar });
+    const resultados = await niaGuardarDestinosCopia(plan);
+    const informe = (snap ? "✓ Copia hecha (" + fechaLegible(snap.fecha) + ")" : "⚠ La copia local falló") +
+      (opts.descargar && snap ? " y descargada como iris-alcazar-copia-" + snap.id + ".json" : "") +
+      ". Guardado en los tres sitios: " + informeDestinosCopia(resultados) + ".";
+    niaPintarInformeCopia(informe);
+    return { snap: snap, resultados: resultados, informe: informe };
+  } finally {
+    niaCopiaTresEnCurso = false;
+    botones.forEach(function (b) { b.disabled = false; });
+  }
+}
+function niaDescargarArchivoCopia(nombre, contenido, tipo) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([contenido], { type: tipo || "application/json" }));
+  a.download = nombre;
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+}
+// «✉ Enviarme la copia por correo»: guarda en los tres sitios y abre
+// el correo de David con destinatario y asunto puestos. La app no
+// puede enviarlo sola (web estática sin servicio detrás, y su copia
+// no debe pasar por un tercero desconocido): adjuntar y Enviar es su
+// único toque manual, o elegir su correo en el panel de compartir.
+async function niaEnviarCopiaPorCorreo() {
+  const inp = document.getElementById("inpNiaCorreoCopia");
+  const destinatario = String((inp && inp.value) || "").trim() || CORREO_COPIA_DEFECTO;
+  try { localStorage.setItem(NIA_CORREO_COPIA_KEY, destinatario); } catch (e) {}
+  const r = await niaCopiaEnTresSitios({ motivo: "Copia para enviar por correo", descargar: false });
+  if (!r || !r.snap) return; // rescate o copia en curso: ya se informó
+  const contenido = JSON.stringify(r.snap, null, 1);
+  const archivoJson = "iris-alcazar-copia-" + r.snap.id + ".json";
+  // Compresor automático dentro de la app: .json → .zip (lo abre
+  // Windows y WinRAR), sin programas externos. Si este navegador no
+  // deja comprimir, se entrega el .json tal cual y se dice.
+  const zip = await comprimirCopiaZip(archivoJson, contenido);
+  const archivo = zip.ok ? zip.nombreZip : archivoJson;
+  const datosArchivo = zip.ok ? zip.datos : contenido;
+  const tipoArchivo = zip.ok ? "application/zip" : "application/json";
+  const informeZip = zip.ok
+    ? " " + informeCompresionCopia(zip.bytesOriginal, zip.bytesZip) + "."
+    : " " + zip.motivo + ".";
+  const resumen = typeof contenidoLibros === "function"
+    ? contenidoLibros(r.snap.payload.libros || []) : { libros: (r.snap.payload.libros || []).length, palabras: 0 };
+  const correo = construirCorreoCopia({
+    destinatario: destinatario,
+    fechaTexto: fechaLegible(r.snap.fecha),
+    archivo: archivo,
+    libros: resumen.libros, palabras: resumen.palabras,
+    bytes: zip.ok ? zip.bytesZip : new Blob([contenido]).size,
+    bytesOriginal: zip.bytesOriginal,
+  });
+  const aviso = correo.avisoTamano ? " " + correo.avisoTamano : "";
+  let canShareFiles = false, file = null;
+  try {
+    file = new File([datosArchivo], archivo, { type: tipoArchivo });
+    canShareFiles = !!(navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share);
+  } catch (e) { canShareFiles = false; }
+  if (decidirViaCorreo({ canShareFiles: canShareFiles }) === "compartir") {
+    try {
+      await navigator.share({ files: [file], title: correo.asunto, text: correo.cuerpo });
+      niaPintarInformeCopia(r.informe + informeZip + " Se abrió el panel de compartir con la copia adjunta: " +
+        "elige tu correo, pon " + correo.destinatario + " y pulsa Enviar." + aviso);
+    } catch (e) {
+      if (e && e.name === "AbortError") {
+        niaPintarInformeCopia(r.informe + informeZip + " Panel de compartir cancelado: no se ha enviado nada. " +
+          "La copia sí quedó guardada en los destinos marcados ✓.");
+      } else {
+        niaDescargarArchivoCopia(archivo, datosArchivo, tipoArchivo);
+        window.open(correo.gmailUrl, "_blank");
+        niaPintarInformeCopia(r.informe + informeZip + " El panel de compartir falló, así que descargué «" + archivo +
+          "» y abrí Gmail con destinatario y asunto puestos: adjunta ese archivo y pulsa Enviar." + aviso);
+      }
+    }
+    return;
+  }
+  niaDescargarArchivoCopia(archivo, datosArchivo, tipoArchivo);
+  window.open(correo.gmailUrl, "_blank");
+  const lnk = document.getElementById("lnkNiaCorreoMailto");
+  if (lnk) lnk.href = correo.mailtoUrl;
+  niaPintarInformeCopia(r.informe + informeZip + " Descargué «" + archivo + "» y abrí Gmail con destinatario (" +
+    correo.destinatario + ") y asunto puestos: adjunta ese archivo y pulsa Enviar. " +
+    "Si no usas Gmail en este navegador, usa el enlace «abrir en mi programa de correo»." + aviso);
+}
+
 // V503: Restaurar se confirma en dos clics dentro de la app (ver
 // crearArmadorRestaurar en src/backup.js), sin window.confirm: en la
 // prueba de navegador del 2026-12-11 el diálogo nativo se descartaba
@@ -470,9 +689,19 @@ function niaVerificarArranque() {
 }
 if (typeof document !== "undefined") {
   const bNow = document.getElementById("btnNiaBackupNow");
-  if (bNow) bNow.onclick = function () { const s = niaCrearCopia("Copia manual"); if (s) mostrarEnBarra("✓ Copia guardada: " + fechaLegible(s.fecha) + "."); };
+  if (bNow) bNow.onclick = function () { niaCopiaEnTresSitios({ motivo: "Copia manual", descargar: false }); };
   const bExp = document.getElementById("btnNiaExportAll");
-  if (bExp) bExp.onclick = function () { niaCrearCopia("Exportar todo", { descargar: true }); };
+  if (bExp) bExp.onclick = function () { niaCopiaEnTresSitios({ motivo: "Exportar todo", descargar: true }); };
+  const bCorreo = document.getElementById("btnNiaCorreoCopia");
+  if (bCorreo) bCorreo.onclick = function () { niaEnviarCopiaPorCorreo(); };
+  const inpCorreo = document.getElementById("inpNiaCorreoCopia");
+  if (inpCorreo) {
+    try { inpCorreo.value = localStorage.getItem(NIA_CORREO_COPIA_KEY) || CORREO_COPIA_DEFECTO; }
+    catch (e) { inpCorreo.value = CORREO_COPIA_DEFECTO; }
+    inpCorreo.addEventListener("change", function () {
+      try { localStorage.setItem(NIA_CORREO_COPIA_KEY, String(inpCorreo.value || "").trim() || CORREO_COPIA_DEFECTO); } catch (e) {}
+    });
+  }
   const bImp = document.getElementById("btnNiaImportBackup");
   if (bImp) bImp.onclick = function () { const i = document.getElementById("inpNiaImportBackup"); if (i) i.click(); };
   const inp = document.getElementById("inpNiaImportBackup");
@@ -480,7 +709,14 @@ if (typeof document !== "undefined") {
     const f = e.target.files && e.target.files[0]; e.target.value = "";
     if (!f) return;
     try {
-      const snap = JSON.parse(await f.text());
+      let textoCopia;
+      if (/\.zip$/i.test(f.name)) {
+        const dentro = await leerCopiaZip(await f.arrayBuffer());
+        textoCopia = dentro.texto;
+      } else {
+        textoCopia = await f.text();
+      }
+      const snap = JSON.parse(textoCopia);
       const v = validateSnapshot(snap);
       if (!v.ok) { showBannerError("Ese archivo no es una copia válida (" + v.error + ")."); return; }
       let list = niaBackupsLoadSync(); list.push(snap);
@@ -971,13 +1207,13 @@ async function niaOrdenEnviar() {
     if (btn) { btn.disabled = false; btn.textContent = "Enviar"; }
   }
 }
-function niaOrdenHacerlo() {
-  const p = niaOrdenPendiente;
-  if (!p || !p.trabajos.length) return;
-  niaOrdenPendiente = null;
+// Encola trabajos de una orden omitiendo los que ya están en cola o
+// en ejecución. Lo usan el recuadro (tras pulsar «Hacerlo») y el
+// buzón del móvil V527 (la confirmación es el mensaje a Muse).
+function niaEncolarTrabajosOrden(trabajos) {
   niaRegistrarHumanizarEnCola();
   let encolados = 0, omitidos = 0;
-  p.trabajos.forEach(function (t) {
+  (trabajos || []).forEach(function (t) {
     const yaEsta = (typeof JOB_QUEUE !== "undefined" && JOB_QUEUE.some(function (j) {
         return j.btnId === t.btnId && j.bookId === t.libroId;
       })) || (typeof JOB_RUNNING !== "undefined" && JOB_RUNNING &&
@@ -991,6 +1227,14 @@ function niaOrdenHacerlo() {
     }, t.btnId, t.libroId);
     encolados++;
   });
+  return { encolados: encolados, omitidos: omitidos };
+}
+function niaOrdenHacerlo() {
+  const p = niaOrdenPendiente;
+  if (!p || !p.trabajos.length) return;
+  niaOrdenPendiente = null;
+  const r = niaEncolarTrabajosOrden(p.trabajos);
+  const encolados = r.encolados, omitidos = r.omitidos;
   const hora = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
   const resultado = encolados + " trabajo(s) encolado(s)" +
     (omitidos ? " · " + omitidos + " ya estaba(n) en cola" : "");
@@ -1024,6 +1268,7 @@ function niaMontarRecuadroOrdenes() {
     }).join("") +
     "</div>" +
     "<div id=\"niaOrdenResultado\" style=\"margin-top:10px;font-size:0.95rem;line-height:1.45\"></div>" +
+    "<div id=\"niaMovilEstado\" style=\"margin-top:10px;font-size:0.9rem;line-height:1.45;border-top:1px solid var(--border,#ccc);padding-top:8px\"></div>" +
     "<div id=\"niaOrdenHistorial\" style=\"margin-top:10px;font-size:0.85rem;color:var(--muted)\"></div>";
   destino.insertBefore(card, destino.firstChild);
   document.getElementById("niaOrdenEnviar").onclick = function () { niaOrdenEnviar(); };
@@ -1040,7 +1285,328 @@ function niaMontarRecuadroOrdenes() {
   });
   niaOrdenesPintarHistorial();
   niaRegistrarHumanizarEnCola();
+  if (typeof niaMovilPintar === "function") niaMovilPintar();
 }
+// ---------- V527: buzón de órdenes desde el móvil (Muse) ----------
+// David (2026-12-12): «Querría poder controlar la web de Iris
+// Alcázar con Muse desde el móvil, para poder crear algún libro y
+// demás mientras estoy de viaje». Muse no puede entrar en esta
+// pestaña: deja las órdenes en `_ordenes_movil.json` dentro de la
+// carpeta «Iris Alcázar» de Google Drive y esta app las recoge cada
+// minuto de la carpeta principal y de la segunda/espejo (la de
+// Drive puede ser cualquiera de las dos). Se ejecutan sin
+// confirmación en el PC —la confirmación es su mensaje a Muse—
+// pero solo acciones no destructivas + crear un libro nuevo. El
+// resultado se devuelve en `_ordenes_movil_estado.json` (principal
+// y espejo) para que Cuqui lo lea desde Drive y se lo cuente. El
+// archivo de órdenes nunca se sobrescribe desde aquí.
+const NIA_MOVIL_KEY = "nIA_studio_v5:ordenes_movil_estado";
+let niaMovilEnCurso = false;
+let niaMovilUltima = null;        // último estado procesado en esta sesión
+let niaMovilEstadoHashEscrito = "";
+let niaMovilUltimoError = "";
+function niaMovilEstadosLocales() {
+  try { return parseEstadoMovil(localStorage.getItem(NIA_MOVIL_KEY) || "[]"); }
+  catch (e) { return []; }
+}
+function niaMovilGuardarEstadosLocales(estados) {
+  try { localStorage.setItem(NIA_MOVIL_KEY, JSON.stringify((estados || []).slice(-ORDENES_MOVIL_ESTADOS_MAX))); }
+  catch (e) {}
+}
+function niaMovilCarpetas() {
+  const lista = [];
+  try {
+    if (typeof DIR_HANDLE !== "undefined" && DIR_HANDLE && !FILE_PENDING) {
+      lista.push({ handle: DIR_HANDLE, nombre: DIR_HANDLE.name, rol: "principal" });
+    }
+    if (typeof DIR_HANDLE_2 !== "undefined" && DIR_HANDLE_2 && ESPEJO_OK) {
+      lista.push({ handle: DIR_HANDLE_2, nombre: DIR_HANDLE_2.name, rol: "segunda" });
+    }
+  } catch (e) { /* DIR_HANDLE aún no declarado en el arranque */ }
+  return lista;
+}
+function niaMovilListoParaEjecutar() {
+  try {
+    return niaMovilCarpetas().length > 0 &&
+      typeof DISCO_CARGADO !== "undefined" && DISCO_CARGADO &&
+      !(typeof window !== "undefined" && window.NIA_RESCATE_PENDIENTE) &&
+      typeof DB_BOOKS !== "undefined" && DB_BOOKS && (DB_BOOKS.libros || []).length > 0;
+  } catch (e) { return false; }
+}
+function niaMovilPintar() {
+  const el = typeof document !== "undefined" && document.getElementById("niaMovilEstado");
+  if (!el) return;
+  try {
+    const carpetas = niaMovilCarpetas();
+    let html;
+    if (!carpetas.length) {
+      html = "<b>📱 Órdenes desde el móvil:</b> aún no están activas. Crea la carpeta " +
+        "«Iris Alcázar» en Google Drive y elígela en <b>Manual → Copias</b> como carpeta " +
+        "principal o como segunda; a partir de ahí reviso tu buzón de órdenes cada minuto.";
+    } else if (typeof window !== "undefined" && window.NIA_RESCATE_PENDIENTE) {
+      html = "<b>📱 Órdenes desde el móvil:</b> en espera hasta que entres en tu perfil " +
+        "con tus libros (aviso de rescate). No ejecuto nada desde un perfil vacío.";
+    } else if (typeof DISCO_CARGADO === "undefined" || !DISCO_CARGADO) {
+      html = "<b>📱 Órdenes desde el móvil:</b> cargando tu carpeta de libros; en cuanto " +
+        "esté fusionada reviso el buzón y luego cada minuto.";
+    } else {
+      html = "<b>📱 Órdenes desde el móvil: activas.</b> Reviso la carpeta «" +
+        esc(carpetas[0].nombre) + "»" +
+        (carpetas[1] ? " y la segunda «" + esc(carpetas[1].nombre) + "»" : "") +
+        " cada minuto: déjame la orden con Muse desde el móvil («crea un libro…», " +
+        "«revísame todos»…) y la hago aquí. Si el PC está apagado, la orden espera en " +
+        "Drive y se hace al abrir la app. Nunca borro libros ni texto.";
+    }
+    const estados = niaMovilEstadosLocales();
+    const ultima = niaMovilUltima || estados[estados.length - 1];
+    if (ultima) {
+      html += "<div style=\"margin-top:4px\">Última orden del móvil: «" +
+        esc(String(ultima.texto || "").slice(0, 160)) + "» → " + esc(ultima.detalle || ultima.estado || "") + "</div>";
+    }
+    if (niaMovilUltimoError) {
+      html += "<div style=\"margin-top:4px\">⚠ " + esc(niaMovilUltimoError) + " Se reintenta en un minuto.</div>";
+    }
+    el.innerHTML = html;
+  } catch (e) {
+    el.textContent = "📱 Órdenes desde el móvil: reviso la carpeta de libros cada minuto.";
+  }
+}
+async function niaMovilLeerArchivo(handle, nombre) {
+  try {
+    const fh = await handle.getFileHandle(nombre);
+    const file = await fh.getFile();
+    if (file.size > ORDENES_MOVIL_MAX_BYTES) return { error: "el archivo «" + nombre + "» es demasiado grande" };
+    return { texto: await file.text() };
+  } catch (e) {
+    if (e && (e.name === "NotFoundError" || /not found/i.test(String(e.message || "")))) return null;
+    return { error: "no pude leer «" + nombre + "» (" + String(e && e.message || e).slice(0, 120) + ")" };
+  }
+}
+async function niaMovilInterpretarConMotor(orden, libros, activoId) {
+  try {
+    const prompt = construirPromptOrden(orden, libros, activoId);
+    const r = await pedirJsonEscalado({
+      llamar: function (extra) {
+        return runPrompt(prompt + (extra || ""), "quick",
+          "Eres un intérprete de órdenes. Respondes SOLO con el JSON del plan, sin texto antes ni después.",
+          { maxTokens: 600 });
+      },
+    });
+    return validarPlanIA(r.obj, libros, activoId);
+  } catch (e) { return null; }
+}
+function niaMovilEstadoBase(orden, estado, detalle, extra) {
+  return Object.assign({
+    id: orden.id, fecha: new Date().toISOString(), estado: estado,
+    detalle: detalle, texto: String(orden.texto || "").slice(0, 500),
+    origen: orden.origen || "Muse móvil", app: ORDENES_VERSION,
+  }, extra || {});
+}
+async function niaMovilEjecutarOrden(orden) {
+  const texto = String(orden.texto || "");
+  if (esOrdenDestructiva(texto)) {
+    return niaMovilEstadoBase(orden, "rechazada", MENSAJE_DESTRUCTIVA);
+  }
+  // Crear un libro nuevo (el caso de viaje de David).
+  const crear = parseCrearLibroMovil(texto);
+  if (crear) {
+    const tituloBuscado = normalizarOrden(crear.titulo);
+    const existente = tituloBuscado
+      ? (DB_BOOKS.libros || []).find(function (b) { return normalizarOrden(b.titulo) === tituloBuscado; })
+      : null;
+    const acciones = accionesTrasCrearMovil(texto);
+    if (existente) {
+      let detalle = "Ya existía un libro titulado «" + (existente.titulo || crear.titulo) +
+        "»: no he creado ningún duplicado.";
+      let trabajos = [];
+      if (acciones.length) {
+        const plan = { acciones: acciones.map(function (a) {
+          return { accion: a, alcance: "libro", libroId: existente.id };
+        }) };
+        trabajos = planATrabajos(plan, niaLibrosResumenOrden(), existente.id);
+        const r = niaEncolarTrabajosOrden(trabajos);
+        detalle += " Trabajos encolados sobre ese libro: " + r.encolados +
+          (r.omitidos ? " (" + r.omitidos + " ya estaba(n) en cola)" : "") + ".";
+      }
+      return niaMovilEstadoBase(orden, "ya-existia", detalle, {
+        libro: existente.titulo || crear.titulo,
+        trabajos: trabajos.map(function (t) { return t.etiqueta; }),
+      });
+    }
+    const titulo = crear.titulo || "Nueva novela desde el móvil";
+    const nb = makeBook(titulo, {
+      numCaps: crear.numCaps,
+      sinopsis: crear.idea || "",
+      braindump: crear.idea ? (titulo + "\n" + crear.idea) : "",
+    });
+    if (typeof sincronizarCapitulos === "function") sincronizarCapitulos(nb);
+    DB_BOOKS.libros.push(nb);
+    // No se cambia el libro abierto: si David está en el PC, sigue donde estaba.
+    try { scheduleDiskSave([nb.id]); } catch (e) {}
+    try { if (typeof renderSidebar === "function") renderSidebar(); } catch (e) {}
+    let trabajos = [], encolados = 0, omitidos = 0;
+    if (acciones.length) {
+      const plan = { acciones: acciones.map(function (a) {
+        return { accion: a, alcance: "libro", libroId: nb.id };
+      }) };
+      trabajos = planATrabajos(plan, niaLibrosResumenOrden(), nb.id);
+      const r = niaEncolarTrabajosOrden(trabajos);
+      encolados = r.encolados; omitidos = r.omitidos;
+    }
+    let guardado = "";
+    try {
+      const g = await niaDiscoGuardar({ forzar: true });
+      guardado = g && g.ok ? " Guardado ya en la carpeta (y en el espejo si está conectado)."
+        : " Queda guardado en este navegador y se volcará a la carpeta en el guardado de cada minuto.";
+    } catch (e) {
+      guardado = " Queda guardado en este navegador y se volcará a la carpeta en el guardado de cada minuto.";
+    }
+    const detalle = "Libro creado: «" + titulo + "» (" + crear.numCaps + " capítulos" +
+      (crear.idea ? ", con tu idea en la Biblia" : "") + ")." +
+      (acciones.length
+        ? " Trabajos encolados: " + encolados + (omitidos ? " (" + omitidos + " ya estaba(n) en cola)" : "") + "."
+        : "") + guardado;
+    mostrarEnBarra("📱 Orden del móvil hecha: " + detalle);
+    return niaMovilEstadoBase(orden, acciones.length ? "encolada" : "hecha", detalle, {
+      libro: titulo, trabajos: trabajos.map(function (t) { return t.etiqueta; }),
+    });
+  }
+  // Resto del catálogo: primero por palabras, luego el motor activo.
+  const libros = niaLibrosResumenOrden();
+  const activoId = niaLibroActivoIdOrden();
+  let plan = interpretarPorPalabras(texto, libros, activoId);
+  if (!plan) plan = await niaMovilInterpretarConMotor(texto, libros, activoId);
+  if (!plan) {
+    return niaMovilEstadoBase(orden, "no-entendida",
+      "No he entendido esa orden y no he encolado nada, por no adivinar. " +
+      "Prueba con «revísame todos los libros», «continúa con los capítulos que faltan», " +
+      "«hazme la carátula de todos» o «crea un libro nuevo titulado… sobre…».");
+  }
+  const trabajos = planATrabajos(plan, libros, activoId);
+  if (!trabajos.length) {
+    return niaMovilEstadoBase(orden, "hecha",
+      "Entendido (" + textoPlan(plan, trabajos, libros, activoId) + ") No había ningún trabajo que encolar.");
+  }
+  const r = niaEncolarTrabajosOrden(trabajos);
+  const detalle = textoPlan(plan, trabajos, libros, activoId) +
+    " Encolados: " + r.encolados + (r.omitidos ? " · " + r.omitidos + " ya estaba(n) en cola" : "") + ".";
+  mostrarEnBarra("📱 Orden del móvil encolada: " + r.encolados + " trabajo(s). Progreso en 📋 Pendientes.");
+  return niaMovilEstadoBase(orden, "encolada", detalle, {
+    trabajos: trabajos.map(function (t) { return t.etiqueta; }),
+  });
+}
+async function niaMovilRevisarBuzon() {
+  if (niaMovilEnCurso) return;
+  const carpetas = niaMovilCarpetas();
+  if (!carpetas.length || !niaMovilListoParaEjecutar()) { niaMovilPintar(); return; }
+  niaMovilEnCurso = true;
+  try {
+    let estados = niaMovilEstadosLocales();
+    const buzones = [], estadosCarpeta = [], textosEstadoCarpeta = [], erroresArchivo = [];
+    for (const carpeta of carpetas) {
+      const leidoEstado = await niaMovilLeerArchivo(carpeta.handle, ORDENES_MOVIL_ESTADO_FILE);
+      if (leidoEstado && leidoEstado.texto != null) {
+        textosEstadoCarpeta.push(leidoEstado.texto);
+        estadosCarpeta.push(parseEstadoMovil(leidoEstado.texto));
+      }
+      const leidoBuzon = await niaMovilLeerArchivo(carpeta.handle, ORDENES_MOVIL_FILE);
+      if (!leidoBuzon) continue;
+      if (leidoBuzon.error) {
+        erroresArchivo.push({ id: "buzon-error-" + hashTextoOrden(carpeta.rol + leidoBuzon.error), detalle: leidoBuzon.error });
+        continue;
+      }
+      const parseado = parseBuzonMovil(leidoBuzon.texto);
+      if (!parseado.ok) {
+        erroresArchivo.push({
+          id: "buzon-mal-" + hashTextoOrden(leidoBuzon.texto),
+          detalle: parseado.error || "el archivo de órdenes no se pudo leer",
+        });
+      } else {
+        buzones.push(parseado.ordenes);
+        if (parseado.errores && parseado.errores.length) {
+          erroresArchivo.push({
+            id: "buzon-avisos-" + hashTextoOrden(leidoBuzon.texto),
+            detalle: parseado.errores.join("; "),
+          });
+        }
+      }
+    }
+    estados = fusionarEstadosMovil([estados].concat(estadosCarpeta));
+    const procesados = new Set(estados.map(function (e) { return e.id; }));
+    let huboNovedad = false;
+    for (const err of erroresArchivo) {
+      if (procesados.has(err.id)) continue;
+      const estado = {
+        id: err.id, fecha: new Date().toISOString(), estado: "error",
+        detalle: "No he ejecutado nada de ese buzón: " + err.detalle + ".",
+        texto: "", origen: "Muse móvil", app: ORDENES_VERSION,
+      };
+      estados = fusionarEstadosMovil([estados, [estado]]);
+      procesados.add(err.id);
+      niaMovilUltima = estado;
+      huboNovedad = true;
+      niaMovilGuardarEstadosLocales(estados);
+    }
+    const nuevas = fusionarBuzonesMovil(buzones).filter(function (o) { return !procesados.has(o.id); });
+    for (const orden of nuevas) {
+      let estado;
+      try { estado = await niaMovilEjecutarOrden(orden); }
+      catch (e) {
+        estado = niaMovilEstadoBase(orden, "error",
+          "No se pudo hacer: " + String(e && e.message || e).slice(0, 200) + ". No se ha borrado nada.");
+      }
+      estados = fusionarEstadosMovil([estados, [estado]]);
+      procesados.add(orden.id);
+      niaMovilUltima = estado;
+      huboNovedad = true;
+      // Idempotencia inmediata: si la app se cierra o se actualiza
+      // ahora, esta orden no se repite al volver.
+      niaMovilGuardarEstadosLocales(estados);
+      try {
+        niaOrdenesGuardarHistorial({
+          hora: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }),
+          orden: "📱 " + String(orden.texto || "").slice(0, 120),
+          resultado: estado.detalle,
+        });
+      } catch (e) {}
+    }
+    niaMovilGuardarEstadosLocales(estados);
+    // Devolver el estado a la carpeta (principal y espejo) para que
+    // Cuqui lo lea desde Drive. Solo si cambió, para no escribir
+    // cada minuto sin necesidad. Nunca se toca el archivo de órdenes.
+    const fechaEstado = estados.length ? estados[estados.length - 1].fecha : "";
+    const payload = estadoMovilPayload(estados, ORDENES_VERSION, fechaEstado);
+    const hash = hashTextoOrden(payload);
+    const faltaEnCarpeta = textosEstadoCarpeta.length < carpetas.length ||
+      textosEstadoCarpeta.some(function (t) { return t !== payload; });
+    if (hash !== niaMovilEstadoHashEscrito && (huboNovedad || faltaEnCarpeta)) {
+      try {
+        await writeFileIn(ORDENES_MOVIL_ESTADO_FILE, payload);
+        niaMovilEstadoHashEscrito = hash;
+        niaMovilUltimoError = "";
+      } catch (e) {
+        niaMovilUltimoError = "La orden se ha hecho, pero no pude dejar el resultado en la carpeta (" +
+          String(e && e.message || e).slice(0, 140) + ").";
+      }
+    } else if (hash === niaMovilEstadoHashEscrito) {
+      niaMovilUltimoError = "";
+    }
+  } catch (e) {
+    niaMovilUltimoError = "No pude revisar el buzón del móvil (" +
+      String(e && e.message || e).slice(0, 140) + ").";
+  } finally {
+    niaMovilEnCurso = false;
+    niaMovilPintar();
+  }
+}
+if (typeof document !== "undefined") {
+  // Al arrancar (tras cargar/fusionar la carpeta) y luego cada minuto.
+  setTimeout(function () { niaMovilRevisarBuzon(); }, 8000);
+  setTimeout(function () { niaMovilRevisarBuzon(); }, 25000);
+  setTimeout(function () { niaMovilRevisarBuzon(); }, 45000);
+  setInterval(function () { niaMovilRevisarBuzon(); }, ORDENES_MOVIL_INTERVAL_MS);
+}
+
 if (typeof document !== "undefined") niaMontarRecuadroOrdenes();
 
 // ---------- V516: banner de rescate al arrancar ----------
