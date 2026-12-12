@@ -1,5 +1,40 @@
 # CHANGELOG
 
+## V522 — 2026-12-12
+
+### Humanizador completo en Escribir y subir libros anteriores a la Biblioteca
+
+David, con captura del espacio Humanizador: «integrame este
+humanizador tal cual en la pestaña de escribir al final, quita ese
+boton de humanizar y pon este». Y enseguida: «quiero poder subir a la
+biblioteca libros creados con anterioridad que no me dejan subirlos».
+
+- Fuera la tarjeta con el botón suelto «✍ Humanizar en local» y
+  «📊 Puntuar texto». Al final de Escribir va ahora el Humanizador
+  completo, tal cual (modo Reglas / IA local LM Studio, Repetir hasta
+  0, intensidad Suave/Profundo/Total, cambio de nombres de los
+  protagonistas, desglose por frases, estadísticas y exportación),
+  como archivo propio `humanizador.html` incrustado en un marco para
+  que su diseño sea exactamente el suyo sin chocar con Iris Alcázar.
+- Puente con el libro encima del marco: «📥 Cargar capítulo actual»,
+  «📚 Cargar libro completo» (con cabecera «# Capítulo N» por
+  capítulo), «✍ Aplicar resultado al capítulo actual» y «📖 Aplicar
+  resultado a todo el libro». Aplicar siempre hace copia de
+  seguridad antes, confirma palabras antes → después y, en el libro
+  completo, no aplica nada si las cabeceras de capítulo no cuadran
+  en número y orden (`unirLibroParaHumanizar` /
+  `partirLibroHumanizado` en `src/humanizador.js`).
+- Biblioteca: botón «⬆ Subir libros anteriores a la biblioteca»,
+  varios archivos a la vez o soltándolos en la pestaña
+  (.epub/.docx/.txt/.md/.pdf). Cada archivo entra como libro nuevo de
+  este perfil con sus capítulos detectados; si no se detectan
+  capítulos entra como un solo capítulo (antes se rechazaba). EPUB y
+  DOCX se leen con el lector ZIP integrado, sin librerías externas.
+  Si ya hay un libro con ese título, pregunta antes de añadir otro.
+  Los subidos se guardan como los demás (disco/nube cada minuto).
+- Nuevos tests `tests/humanizador-integrado.test.mjs` y
+  `tests/biblioteca-subir.test.mjs`.
+
 ## V521 — 2026-12-12
 
 ### La forma fácil de guardar en la nube: carpeta dentro de OneDrive/Drive

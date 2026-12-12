@@ -1,4 +1,4 @@
-// src/progreso.js — V521
+// src/progreso.js — V522
 // Progreso visible de la escaleta (orden de David 2026-12-11 20:01:
 // «aqui tiene que poner por que capitulo va creando la escaleta»).
 // La escaleta se genera por bloques (una llamada al motor por bloque
@@ -10,7 +10,7 @@
 // guarda en el libro (sobrevive a pausa, guardado de cada minuto y
 // actualización automática con reanudación). La parte de navegador
 // (tarjeta, barra y pintado) vive en index.html.
-export const PROGRESO_VERSION = "V521";
+export const PROGRESO_VERSION = "V522";
 
 function enteroSeguro(v, defecto) {
   const n = Math.floor(+v);

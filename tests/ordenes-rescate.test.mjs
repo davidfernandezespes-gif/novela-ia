@@ -27,7 +27,7 @@ const LIBROS = [
 
 // ---------- Órdenes: interpretación por palabras (respaldo) ----------
 test("V516 respaldo: las cuatro órdenes de ejemplo de David", () => {
-  assert.equal(ORDENES_VERSION, "V521");
+  assert.equal(ORDENES_VERSION, "V522");
   assert.deepEqual(interpretarPorPalabras("Revísame todos los libros", LIBROS, "a").acciones,
     [{ accion: "revisar", alcance: "todos" }]);
   assert.deepEqual(interpretarPorPalabras("Continúa con todos los capítulos que faltan", LIBROS, "a").acciones,
@@ -218,8 +218,8 @@ test("V516 reinicio: el perfil recordado con libros gana al vacío; versión vis
   assert.match(html, /__PERFIL_RESCATADO/);
   assert.match(html, /nIA_perfil_activo/);
   // Versión a la vista en cabecera y barra lateral.
-  assert.match(html, /id="niaVersionBadge"[^>]*>V521<\/span> <span id="brandBook"/);
-  assert.match(html, /Tus libros <span[^>]*>· V521<\/span>/);
+  assert.match(html, /id="niaVersionBadge"[^>]*>V522<\/span> <span id="brandBook"/);
+  assert.match(html, /Tus libros <span[^>]*>· V522<\/span>/);
   const resumen = resumenLibrosPorPerfil([
     libroReal("a", "Uno", "Ares Iriarte", 10),
     libroVacio("s", "Nueva novela", "Principal"),

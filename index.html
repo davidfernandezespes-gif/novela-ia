@@ -846,7 +846,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V521</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V522</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -886,7 +886,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
   <aside class="sidebar">
     <div class="sidebar-top">
       <div class="sidebar-section-hdr">
-        <span>Tus libros <span style="font-size:0.78em;font-weight:800;color:#1e3a8a">· V521</span></span>
+        <span>Tus libros <span style="font-size:0.78em;font-weight:800;color:#1e3a8a">· V522</span></span>
         <span id="sidebarBookTotal">0</span>
       </div>
       <div class="book-stack" id="sidebarBookStack"></div>
@@ -1300,28 +1300,23 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
           </div>
           <div id="susMsg" class="desc" style="margin-top:6px"></div>
         </div>
-        <!-- V504: el Humanizador vive en Escribir (visible). Antes estaba en tab-manuscrito, que el código V422 oculta con display:none, y no se veía. V505: botón grande y protagonista al final de Escribir, entre «Cambiar un dato en todo el libro» y la revisión automática, junto al resto de acciones. -->
-        <div class="card" id="niaScoreCard" style="margin-bottom:12px;padding:18px;border:2px solid var(--primary);background:var(--primary-soft)">
-  <div>
-    <strong style="font-size:1.12rem">Humanizador · puntuación estilo Turnitin</strong>
-    <div style="font-size:0.82rem;color:var(--muted);margin-top:3px">Estimación heurística, no un detector real: solo puntúan las frases en prosa de 10 o más palabras. La regularidad del ritmo se mide sobre todas las frases, también el diálogo corto.</div>
-  </div>
-  <div class="row" style="gap:12px;align-items:stretch;margin-top:14px;flex-wrap:wrap">
-    <button type="button" class="btn primary" id="btnHumanizarLocal" title="Repite en local hasta dejar los marcadores a 0 y la puntuación en el suelo del 2%. No toca hechos ni nombres." style="flex:1 1 520px;min-height:68px;padding:18px 26px;font-size:1.28rem;font-weight:800;line-height:1.2;border:2px solid var(--primary);box-shadow:0 4px 14px rgba(29,94,255,0.28)">✍ Humanizar en local (hasta 2%)</button>
-    <button type="button" class="btn" id="btnPuntuarIA" style="flex:0 1 230px;min-height:60px;padding:14px 20px;font-size:1.02rem;font-weight:700;line-height:1.2">📊 Puntuar texto</button>
-  </div>
-  <div id="niaScorePanel" style="margin-top:10px;font-size:0.85rem">
-    <div id="niaScoreEmpty" style="color:var(--muted)">Pulsa «Puntuar texto» para ver la puntuación del libro actual, o «Humanizar en local» para limpiarlo en una sola pasada.</div>
-    <div id="niaScoreContent" style="display:none">
-      <div>Antes: <b id="niaScoreBefore">—</b> IA · <span id="niaScoreBeforeHum">—</span> humano &nbsp;→&nbsp; Después: <b id="niaScoreAfter">—</b> IA · <span id="niaScoreAfterHum">—</span> humano</div>
-      <div id="niaQualified" style="color:var(--muted);margin-top:2px"></div>
-      <div id="niaAsterisk" style="display:none;margin-top:4px">* Puntuación baja (entre 1% y 20%): en ese rango los falsos positivos son más frecuentes y la puntuación es menos fiable. Un «IA 12%*» léelo como «apenas hay señales» y fíate más del desglose por frases que del número.</div>
-      <div id="niaSentenceBar" title="Un segmento por frase del libro, en orden. Cuanto más intenso, más marcadores en esa frase. Pulsa un segmento para ir a su frase." style="display:flex;gap:1px;height:14px;margin-top:8px;cursor:pointer"></div>
-      <div id="niaSentenceInfo" style="color:var(--muted);margin-top:4px"></div>
-    </div>
-    <div id="niaHumanizeLog" style="margin-top:8px"></div>
-  </div>
-</div>
+        <!-- V522: el Humanizador completo, tal cual (con cambio de nombres),
+             integrado al final de Escribir en vez del botón suelto de antes
+             (David, 2026-12-12). Vive en humanizador.html y se incrusta en un
+             marco para que su diseño y sus botones sean exactamente los suyos,
+             sin chocar con los estilos de Iris Alcázar. Los botones de arriba
+             hacen de puente con el libro: cargar capítulo/libro y aplicar el
+             resultado, siempre con copia de seguridad antes. -->
+        <div class="card" id="niaHumanizadorCard" style="margin-bottom:12px;padding:14px">
+          <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+            <button type="button" class="btn sm" id="btnHumCargarCapitulo">📥 Cargar capítulo actual en el Humanizador</button>
+            <button type="button" class="btn sm" id="btnHumCargarLibro">📚 Cargar libro completo</button>
+            <button type="button" class="btn sm primary" id="btnHumAplicarCapitulo">✍ Aplicar resultado al capítulo actual</button>
+            <button type="button" class="btn sm primary" id="btnHumAplicarLibro">📖 Aplicar resultado a todo el libro</button>
+          </div>
+          <div id="niaHumanizadorStatus" style="font-size:0.85rem;margin:8px 0;color:var(--muted)">Carga el capítulo o el libro completo, humaniza (o cambia los nombres de los protagonistas) en el panel de abajo y aplica el resultado. Antes de aplicar se hace copia de seguridad del libro.</div>
+          <iframe id="niaHumanizadorFrame" src="humanizador.html?v=V522" title="Humanizador" style="width:100%;height:1500px;border:0;border-radius:12px;background:#101613"></iframe>
+        </div>
         <div class="next-step-link">
           <button type="button" id="goToEscribirPublicarBtn">Continuar a Publicar →</button>
         </div>
@@ -1485,6 +1480,12 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
         <div class="card">
           <h2 style="margin:0 0 4px">Biblioteca</h2>
           <p class="desc" style="margin:0">Tus libros como en una estantería. Pulsa una portada para ver su ficha, leerlo o seguir escribiéndolo.</p>
+          <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
+            <button type="button" class="btn primary" id="btnBibSubirLibros">⬆ Subir libros anteriores a la biblioteca</button>
+            <span class="desc" style="margin:0">.epub, .docx, .txt, .md o .pdf · puedes elegir varios a la vez o soltarlos encima de esta pestaña. Cada archivo entra como un libro nuevo de este perfil, con sus capítulos detectados; si no se detectan capítulos, entra como un solo capítulo. Nada de lo que ya tienes se toca.</span>
+          </div>
+          <input type="file" id="inpBibSubirLibros" multiple accept=".epub,.docx,.txt,.md,.pdf,application/epub+zip,application/octet-stream,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,application/pdf" style="display:none">
+          <div id="bibSubirStatus" style="font-size:0.85rem;margin-top:8px;color:var(--muted)"></div>
         </div>
         <div id="bibEstanteria"></div>
       </section>
@@ -6838,13 +6839,50 @@ function nombresProtegidosOk(antes, despues, nombres) {
   });
 }
 
-// src/backup.js — V521
+// V522: puente con el Humanizador completo integrado en Escribir
+// (David, 2026-12-12: «integrame este humanizador tal cual en la
+// pestaña de escribir al final, quita ese boton de humanizar y pon
+// este»). El libro entero viaja al Humanizador con una cabecera por
+// capítulo y vuelve partido por esas cabeceras; si el número o el
+// orden de cabeceras no coincide, no se aplica nada (nunca se pisa
+// un libro con un reparto dudoso).
+function unirLibroParaHumanizar(capitulos) {
+  return (Array.isArray(capitulos) ? capitulos : []).map(function (c, i) {
+    const titulo = c && c.titulo ? String(c.titulo).trim() : "";
+    return "# Capítulo " + (i + 1) + (titulo ? ": " + titulo : "") +
+      "\n\n" + (c && c.texto ? String(c.texto) : "");
+  }).join("\n\n");
+}
+function partirLibroHumanizado(texto, totalCapitulos) {
+  const t = String(texto || "");
+  const re = /^#\s*Capítulo\s+(\d+)\s*(?::.*)?$/gim;
+  const marcas = [];
+  let m;
+  while ((m = re.exec(t)) !== null) {
+    marcas.push({ num: Number(m[1]), ini: m.index, fin: m.index + m[0].length });
+  }
+  if (!marcas.length || marcas.length !== totalCapitulos) {
+    return { ok: false, motivo: "cabeceras", encontradas: marcas.length };
+  }
+  for (let i = 0; i < marcas.length; i++) {
+    if (marcas[i].num !== i + 1) {
+      return { ok: false, motivo: "orden", encontradas: marcas.length };
+    }
+  }
+  const capitulos = marcas.map(function (marca, i) {
+    const hasta = i + 1 < marcas.length ? marcas[i + 1].ini : t.length;
+    return t.slice(marca.fin, hasta).replace(/^\s*\n/, "").trim();
+  });
+  return { ok: true, capitulos: capitulos };
+}
+
+// src/backup.js — V522
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-const BACKUP_VERSION = "V521";
+const BACKUP_VERSION = "V522";
 const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 function snapshotId(fechaIso) {
@@ -6953,7 +6991,7 @@ function crearArmadorRestaurar(opts = {}) {
   };
 }
 
-// src/drive.js — V521
+// src/drive.js — V522
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -6963,7 +7001,7 @@ const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 const DRIVE_APP_PROP_KEY = "irisAlcazar";
 const DRIVE_APP_PROP_VALUE = "copia-drive";
-const DRIVE_VERSION = "V521";
+const DRIVE_VERSION = "V522";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json
@@ -7114,7 +7152,7 @@ function clientIdValido(id) {
   return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(id || "").trim());
 }
 
-// src/storage.js — V521
+// src/storage.js — V522
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -7805,7 +7843,7 @@ function decisionGuardadoArranque(o) {
   });
 }
 
-// src/jsonia.js — V521
+// src/jsonia.js — V522
 // JSON de la IA sin atascos. Fallo real de David (2026-12-11 19:43):
 // en la revisión automática, etapa 2/4 RAE cap. 4, el modelo local
 // respondió pero no como JSON válido; el ciclo entero se paró y la
@@ -7814,7 +7852,7 @@ function decisionGuardadoArranque(o) {
 // devuelva el modelo, escalada al momento (reparar → reintento con
 // instrucción correctiva → trozos más pequeños, con tope de
 // intentos) y salto de lo que se resista para seguir con el resto.
-const JSONIA_VERSION = "V521";
+const JSONIA_VERSION = "V522";
 
 // Se añade al prompt cuando la respuesta anterior no era JSON válido.
 // Nunca se reintenta la petición idéntica.
@@ -8108,7 +8146,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
   return { hechos, saltados };
 }
 
-// src/revision.js — V521
+// src/revision.js — V522
 // Revisión automática del libro (continuidad + RAE + lector 0), lógica
 // pura sin DOM: caché por hash, deduplicación y verificación de fallos,
 // correcciones por fragmentos verificados, parada temprana e informe.
@@ -8124,7 +8162,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
 // comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
 // tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
 // no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
-const REVISION_VERSION = "V521";
+const REVISION_VERSION = "V522";
 const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
 
 // Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
@@ -8414,13 +8452,13 @@ function trocearPorParrafos(texto, maxChars) {
   return bloques;
 }
 
-// src/actualizacion.js — V521
+// src/actualizacion.js — V522
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-const ACTUALIZACION_VERSION = "V521";
+const ACTUALIZACION_VERSION = "V522";
 
 function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -8508,7 +8546,7 @@ function trabajosReanudablesTrasActualizacion(marca, trabajosGuardados) {
   return (Array.isArray(trabajosGuardados) ? trabajosGuardados : []).filter(t => permitidos.has(claveTrabajo(t)));
 }
 
-// src/ordenes.js — V521
+// src/ordenes.js — V522
 // Recuadro «💬 Dile a la IA qué hacer»: David escribe una orden con
 // sus palabras («revísame todos», «continúa con todos los capítulos
 // que faltan», «hazme la carátula de todos») y la app la convierte en
@@ -8519,7 +8557,7 @@ function trabajosReanudablesTrasActualizacion(marca, trabajosGuardados) {
 // navegador (recuadro, llamada al motor, confirmación y encolado)
 // vive en src/glue.js. Nada se encola sin que David pulse «Hacerlo»,
 // y ninguna orden puede borrar libros ni texto.
-const ORDENES_VERSION = "V521";
+const ORDENES_VERSION = "V522";
 
 // Acciones reales de la app a las que puede llevar una orden. btnId es
 // el trabajo de la cola existente que la ejecuta sobre cada libro
@@ -8820,7 +8858,7 @@ function textoPlan(plan, trabajos, libros, activoId) {
        : "Pero no hay ningún trabajo que encolar: eso ya está hecho o no falta en ningún libro.");
 }
 
-// src/onedrive.js — V521
+// src/onedrive.js — V522
 // Copia automática en OneDrive (pura, sin DOM): validación de Client
 // IDs, URL de autorización OAuth con PKCE, nombres, rotación segura y
 // mensajes de error. La conexión (ventana de Microsoft, intercambio
@@ -8834,7 +8872,7 @@ function textoPlan(plan, trabajos, libros, activoId) {
 // 10 + 1/hora 24 h + 1/día 14 días borrando solo copias de la app.
 // Ámbito mínimo: Files.ReadWrite.AppFolder (la app solo ve su
 // carpeta de aplicación en OneDrive, «Aplicaciones/Iris Alcázar»).
-const ONEDRIVE_VERSION = "V521";
+const ONEDRIVE_VERSION = "V522";
 const ONEDRIVE_SCOPE =
   "https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access";
 const ONEDRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
@@ -8982,7 +9020,7 @@ function mensajeErrorOneDrive(error) {
   return "No se pudo guardar la copia en OneDrive" + (status ? " (error " + status + ")" : "") + ". Se reintentará solo en el siguiente minuto.";
 }
 
-// src/progreso.js — V521
+// src/progreso.js — V522
 // Progreso visible de la escaleta (orden de David 2026-12-11 20:01:
 // «aqui tiene que poner por que capitulo va creando la escaleta»).
 // La escaleta se genera por bloques (una llamada al motor por bloque
@@ -8994,7 +9032,7 @@ function mensajeErrorOneDrive(error) {
 // guarda en el libro (sobrevive a pausa, guardado de cada minuto y
 // actualización automática con reanudación). La parte de navegador
 // (tarjeta, barra y pintado) vive en index.html.
-const PROGRESO_VERSION = "V521";
+const PROGRESO_VERSION = "V522";
 
 function enteroSeguro(v, defecto) {
   const n = Math.floor(+v);
@@ -9082,7 +9120,7 @@ function debeContinuarEscaleta(marca, total, escenasGuardadas) {
   return enteroSeguro(escenasGuardadas, 0) >= hechas;
 }
 
-// src/glue.js — V521 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V522 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -9175,20 +9213,132 @@ async function niaPasadaEstiloConHumanizador() {
   const res = niaHumanizarLibroLocal(); // y remate local hasta 2%
   if (res) niaRenderScore(res.antesTxt, res.despuesTxt);
 }
+// V522: puente entre Iris Alcázar y el Humanizador completo incrustado
+// al final de Escribir (humanizador.html, tal cual, con cambio de
+// nombres). Cargar capítulo/libro en su cuadro de texto y aplicar su
+// resultado de vuelta, siempre con copia de seguridad antes y sin
+// aplicar nada si el reparto por capítulos no cuadra.
+let NIA_HUM_ORIGEN = null;
+function niaHumDoc() {
+  const frame = document.getElementById("niaHumanizadorFrame");
+  try { return frame && frame.contentDocument ? frame.contentDocument : null; }
+  catch (e) { return null; }
+}
+function niaHumEstado(msg) {
+  const el = document.getElementById("niaHumanizadorStatus");
+  if (el) el.textContent = msg;
+}
+function niaHumPalabras(texto) {
+  const t = String(texto || "").trim();
+  return t ? t.split(/\s+/).length : 0;
+}
+function niaHumCargar(texto, origen, descripcion) {
+  const doc = niaHumDoc();
+  const entrada = doc && doc.getElementById("input");
+  if (!entrada) {
+    niaHumEstado("⚠ El Humanizador aún se está cargando; espera un segundo y vuelve a pulsar.");
+    return false;
+  }
+  entrada.value = texto;
+  entrada.dispatchEvent(new Event("input", { bubbles: true }));
+  const salida = doc.getElementById("output");
+  if (salida) { salida.value = ""; salida.dispatchEvent(new Event("input", { bubbles: true })); }
+  const detectar = doc.getElementById("btn-detect-names");
+  if (detectar) detectar.click();
+  NIA_HUM_ORIGEN = origen;
+  niaHumEstado("✓ " + descripcion + " (" + niaHumPalabras(texto).toLocaleString("es-ES") +
+    " palabras) cargado en el Humanizador. Humaniza o cambia los nombres abajo y luego aplica el resultado con los botones de arriba.");
+  const frame = document.getElementById("niaHumanizadorFrame");
+  if (frame) frame.scrollIntoView({ behavior: "smooth", block: "start" });
+  return true;
+}
+function niaHumResultado() {
+  const doc = niaHumDoc();
+  const salida = doc && doc.getElementById("output");
+  return salida ? salida.value : "";
+}
+function niaHumCapituloActual() {
+  const sel = document.getElementById("msChapterSel");
+  const idx = sel ? (Number(sel.value) || 1) - 1 : 0;
+  return Math.max(0, Math.min(idx, ((CUR_BOOK && CUR_BOOK.capitulos) || []).length - 1));
+}
 if (typeof document !== "undefined") {
-  const bPuntuar = document.getElementById("btnPuntuarIA");
-  if (bPuntuar) bPuntuar.onclick = function () { niaRenderScore(niaTextoLibro(), null); };
-  const bHum = document.getElementById("btnHumanizarLocal");
-  if (bHum) bHum.onclick = function () {
-    // V506: sin bloqueoIncompletos. Humanizar en local es instantáneo,
-    // trabaja sobre los capítulos que haya (los vacíos se saltan) y hace
-    // copia de seguridad antes; no tiene que esperar a que el libro esté
-    // terminado ni pedir confirmación cada vez.
-    const res = niaHumanizarLibroLocal();
-    if (res) mostrarEnBarra("✓ Humanizado en local: IA " + formatIa(computeIaScore(res.despuesTxt).ia) + " (suelo 2%).");
+  const bCargarCap = document.getElementById("btnHumCargarCapitulo");
+  if (bCargarCap) bCargarCap.onclick = function () {
+    if (!CUR_BOOK) return;
+    const idx = niaHumCapituloActual();
+    const cap = (CUR_BOOK.capitulos || [])[idx] || {};
+    niaHumCargar(cap.texto || "",
+      { tipo: "capitulo", bookId: CUR_BOOK.id, capIdx: idx },
+      "Capítulo " + (idx + 1) + (cap.titulo ? " «" + cap.titulo + "»" : "") + " de «" + (CUR_BOOK.titulo || "Sin título") + "»");
+  };
+  const bCargarLibro = document.getElementById("btnHumCargarLibro");
+  if (bCargarLibro) bCargarLibro.onclick = function () {
+    if (!CUR_BOOK) return;
+    niaHumCargar(unirLibroParaHumanizar(CUR_BOOK.capitulos || []),
+      { tipo: "libro", bookId: CUR_BOOK.id, totalCapitulos: (CUR_BOOK.capitulos || []).length },
+      "Libro completo «" + (CUR_BOOK.titulo || "Sin título") + "» (" +
+        (CUR_BOOK.capitulos || []).length + " capítulos, con cabecera por capítulo)");
+  };
+  const bAplicarCap = document.getElementById("btnHumAplicarCapitulo");
+  if (bAplicarCap) bAplicarCap.onclick = function () {
+    if (!CUR_BOOK) return;
+    const resultado = niaHumResultado();
+    if (!resultado.trim()) {
+      niaHumEstado("⚠ Todavía no hay resultado en el Humanizador: carga el capítulo, pulsa «Humanizar» abajo y luego aplica.");
+      return;
+    }
+    const idx = NIA_HUM_ORIGEN && NIA_HUM_ORIGEN.tipo === "capitulo" &&
+      NIA_HUM_ORIGEN.bookId === CUR_BOOK.id ? NIA_HUM_ORIGEN.capIdx : niaHumCapituloActual();
+    const cap = (CUR_BOOK.capitulos || [])[idx];
+    if (!cap) return;
+    const antes = niaHumPalabras(cap.texto), despues = niaHumPalabras(resultado);
+    if (!confirm("Aplicar el resultado del Humanizador al capítulo " + (idx + 1) +
+        " de «" + (CUR_BOOK.titulo || "Sin título") + "»?\n\nPalabras: " +
+        antes.toLocaleString("es-ES") + " → " + despues.toLocaleString("es-ES") +
+        ".\nSe hace copia de seguridad del libro antes de aplicar.")) return;
+    niaCrearCopia("Antes de aplicar el Humanizador al capítulo " + (idx + 1));
+    cap.texto = resultado; cap.resumenLen = -1;
+    saveStore(); renderMsPage();
+    const msg = "✓ Resultado aplicado al capítulo " + (idx + 1) + ": " +
+      antes.toLocaleString("es-ES") + " → " + despues.toLocaleString("es-ES") +
+      " palabras. Copia previa guardada; el guardado en disco/nube sigue su ritmo de cada minuto.";
+    niaHumEstado(msg); mostrarEnBarra(msg);
+  };
+  const bAplicarLibro = document.getElementById("btnHumAplicarLibro");
+  if (bAplicarLibro) bAplicarLibro.onclick = function () {
+    if (!CUR_BOOK) return;
+    const resultado = niaHumResultado();
+    if (!resultado.trim()) {
+      niaHumEstado("⚠ Todavía no hay resultado en el Humanizador: carga el libro completo, pulsa «Humanizar» abajo y luego aplica.");
+      return;
+    }
+    const total = (CUR_BOOK.capitulos || []).length;
+    const reparto = partirLibroHumanizado(resultado, total);
+    if (!reparto.ok) {
+      niaHumEstado("⚠ No se ha aplicado nada: el resultado no trae las " + total +
+        " cabeceras «# Capítulo N» en orden (encontradas: " + reparto.encontradas +
+        "). Carga el libro completo con el botón de arriba, humaniza sin borrar las cabeceras y vuelve a aplicar.");
+      return;
+    }
+    const antes = niaHumPalabras(niaTextoLibro());
+    const despues = reparto.capitulos.reduce(function (s, t) { return s + niaHumPalabras(t); }, 0);
+    if (!confirm("Aplicar el resultado del Humanizador a TODO el libro «" +
+        (CUR_BOOK.titulo || "Sin título") + "» (" + total + " capítulos)?\n\nPalabras: " +
+        antes.toLocaleString("es-ES") + " → " + despues.toLocaleString("es-ES") +
+        ".\nSe hace copia de seguridad del libro antes de aplicar.")) return;
+    niaCrearCopia("Antes de aplicar el Humanizador a todo el libro");
+    reparto.capitulos.forEach(function (texto, i) {
+      CUR_BOOK.capitulos[i].texto = texto;
+      CUR_BOOK.capitulos[i].resumenLen = -1;
+    });
+    saveStore(); renderMsPage();
+    const msg = "✓ Resultado aplicado a todo el libro (" + total + " capítulos): " +
+      antes.toLocaleString("es-ES") + " → " + despues.toLocaleString("es-ES") +
+      " palabras. Copia previa guardada; el guardado en disco/nube sigue su ritmo de cada minuto.";
+    niaHumEstado(msg); mostrarEnBarra(msg);
   };
 }
-
 // ---------- Copias de seguridad (Trabajo 2; V510: disco manda) ----------
 // V510: el historial de copias (10) vive en IndexedDB y, sobre todo, el
 // trabajo se guarda en disco (NOVELAIA) y en Drive cada minuto. En
@@ -15835,6 +15985,101 @@ function abrirFichaLibro(id) {
     if (t) abrirFichaLibro(t.dataset.bid);
   });
   setInterval(() => { if (!niaPestanaActiva("biblioteca")) return; try { pintarEstanteria(false); } catch (err) {} }, 2000);   // V508
+})();
+// V522: subir a la Biblioteca libros creados con anterioridad (David,
+// 2026-12-12: «quiero poder subir a la biblioteca libros creados con
+// anterioridad que no me dejan subirlos»). Antes solo se podía
+// importar un manuscrito ENCIMA del libro abierto, en Publicar, y si
+// no se detectaban al menos dos capítulos se rechazaba. Ahora cada
+// archivo (.epub/.docx/.txt/.md/.pdf, varios a la vez o soltándolos
+// en la pestaña) entra como libro nuevo de este perfil; sin capítulos
+// detectados entra como un solo capítulo, nunca se rechaza por eso.
+// EPUB/DOCX se leen con el lector ZIP integrado (leerTextoDeArchivo),
+// sin depender de librerías externas.
+function tituloDesdeNombreArchivo(nombre) {
+  const base = String(nombre || "").replace(/\.[^.]+$/, "")
+    .replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
+  return base || "Libro subido";
+}
+async function bibSubirLibrosAnteriores(files) {
+  const st = document.getElementById("bibSubirStatus");
+  const lista = Array.from(files || []);
+  if (!lista.length) return;
+  const subidos = [], fallos = [];
+  for (const f of lista) {
+    const ext = (f.name.split(".").pop() || "").toLowerCase();
+    if (!["epub", "docx", "txt", "md", "pdf"].includes(ext)) {
+      fallos.push(f.name + ": formato no admitido (usa .epub, .docx, .txt, .md o .pdf)");
+      continue;
+    }
+    if (st) st.textContent = "Leyendo " + f.name + "…";
+    let txt = "";
+    try {
+      txt = ext === "pdf" ? String(await extraerTexto(f) || "")
+        : String(await leerTextoDeArchivo(f, ext) || "");
+    } catch (err) {
+      fallos.push(f.name + ": " + ((err && err.message) || err));
+      continue;
+    }
+    if (!txt.trim()) { fallos.push(f.name + ": no tiene texto legible"); continue; }
+    const titulo = tituloDesdeNombreArchivo(f.name);
+    const yaExiste = (DB_BOOKS.libros || []).some(b =>
+      String(b.titulo || "").trim().toLowerCase() === titulo.toLowerCase());
+    if (yaExiste && !window.confirm("Ya hay un libro llamado «" + titulo +
+        "» en este perfil. ¿Subo «" + f.name + "» como otro libro más, sin tocar el que ya tienes?")) {
+      fallos.push(f.name + ": saltado (ya había un libro con ese título)");
+      continue;
+    }
+    let caps = detectarCapitulos(txt);
+    if (!caps.length) caps = [{ titulo: titulo, texto: txt.trim() }];
+    const nb = makeBook(titulo, {
+      numCaps: caps.length,
+      capitulos: caps.map(c => ({ titulo: c.titulo, texto: c.texto, resumen: "", resumenLen: -1 })),
+    });
+    nb.pub = Object.assign(nb.pub || {}, {
+      autor: autorConFirma((CUR_BOOK && CUR_BOOK.pub && CUR_BOOK.pub.autor) || ""),
+    });
+    nb.bible.braindump = "Libro creado con anterioridad, subido a la biblioteca el " +
+      new Date().toLocaleDateString("es-ES") + " desde el archivo «" + f.name + "».";
+    DB_BOOKS.libros.push(nb);
+    subidos.push({ libro: nb, archivo: f.name, capitulos: caps.length,
+      palabras: caps.reduce((s, c) => s + niaHumPalabras(c.texto), 0) });
+  }
+  if (subidos.length) {
+    saveStore();
+    scheduleDiskSave(subidos.map(s => s.libro.id));
+    if (typeof renderSidebar === "function") renderSidebar();
+    BIB_FIRMA = ""; pintarEstanteria(true);
+  }
+  const partes = [];
+  if (subidos.length) {
+    partes.push("✓ " + subidos.length + " libro(s) subido(s) a la biblioteca: " +
+      subidos.map(s => "«" + s.libro.titulo + "» (" + s.capitulos + " capítulo(s), " +
+        s.palabras.toLocaleString("es-ES") + " palabras)").join(", ") +
+      ". Ya se guardan como los demás: disco/nube cada minuto si algo cambió.");
+  }
+  if (fallos.length) partes.push("⚠ No se pudo subir: " + fallos.join("; ") + ".");
+  const msg = partes.join(" ") || "No se subió ningún libro.";
+  if (st) st.textContent = msg;
+  mostrarEnBarra(msg);
+}
+(function bibSubirEventos() {
+  const btn = document.getElementById("btnBibSubirLibros");
+  const inp = document.getElementById("inpBibSubirLibros");
+  if (btn && inp) {
+    btn.onclick = () => inp.click();
+    inp.onchange = e => { const files = e.target.files; e.target.value = ""; bibSubirLibrosAnteriores(files); };
+  }
+  const tab = document.getElementById("tab-biblioteca");
+  if (tab) {
+    tab.addEventListener("dragover", e => { e.preventDefault(); });
+    tab.addEventListener("drop", e => {
+      e.preventDefault();
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        bibSubirLibrosAnteriores(e.dataTransfer.files);
+      }
+    });
+  }
 })();
 // ===== Biblioteca de referencias compartida: se guarda en este navegador y sirve para todos los libros =====
 (function bibliotecaReferencias() {

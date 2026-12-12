@@ -90,20 +90,14 @@ test("V505: Guardar usa guardarTodoAhora y fuerza el disco sin debounce", () => 
   assert.match(INDEX_HTML, /Guardando todo…/);
 });
 
-test("V505: botón Humanizar grande al final de Escribir, antes de la revisión automática", () => {
+test("V522: Humanizador completo al final de Escribir (sustituye al botón V505)", () => {
   const pos = (s) => INDEX_HTML.indexOf(s);
-  assert.ok(pos('id="cardSustituirLibro"') < pos('id="niaScoreCard"'));
-  assert.ok(pos('id="niaScoreCard"') < pos('id="goToEscribirPublicarBtn"'));
-  // La revisión automática (msMasterPipelineCard) se inserta en Escribir
-  // justo antes del enlace siguiente, es decir, después del Humanizador.
+  assert.ok(pos('id="cardSustituirLibro"') < pos('id="niaHumanizadorCard"'));
+  assert.ok(pos('id="niaHumanizadorCard"') < pos('id="goToEscribirPublicarBtn"'));
   assert.match(INDEX_HTML, /sec\.insertBefore\(card, siguiente\)/);
-  const boton = INDEX_HTML.match(/<button[^>]*id="btnHumanizarLocal"[^>]*>/);
-  assert.ok(boton, "existe btnHumanizarLocal");
-  assert.match(boton[0], /flex:1 1 520px/);
-  assert.match(boton[0], /min-height:68px/);
-  assert.match(boton[0], /font-size:1\.28rem/);
-  assert.equal(INDEX_HTML.split('id="btnHumanizarLocal"').length - 1, 1);
-  assert.equal(INDEX_HTML.split('id="btnPuntuarIA"').length - 1, 1);
+  assert.equal(INDEX_HTML.split('id="btnHumanizarLocal"').length - 1, 0);
+  assert.equal(INDEX_HTML.split('id="btnPuntuarIA"').length - 1, 0);
+  assert.equal(INDEX_HTML.split('id="niaHumanizadorFrame"').length - 1, 1);
   assert.equal(INDEX_HTML.split('id="btnGuardarManual"').length - 1, 1);
 });
 

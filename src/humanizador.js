@@ -505,3 +505,40 @@ export function nombresProtegidosOk(antes, despues, nombres) {
     return !a || String(despues).includes(n);
   });
 }
+
+// V522: puente con el Humanizador completo integrado en Escribir
+// (David, 2026-12-12: «integrame este humanizador tal cual en la
+// pestaña de escribir al final, quita ese boton de humanizar y pon
+// este»). El libro entero viaja al Humanizador con una cabecera por
+// capítulo y vuelve partido por esas cabeceras; si el número o el
+// orden de cabeceras no coincide, no se aplica nada (nunca se pisa
+// un libro con un reparto dudoso).
+export function unirLibroParaHumanizar(capitulos) {
+  return (Array.isArray(capitulos) ? capitulos : []).map(function (c, i) {
+    const titulo = c && c.titulo ? String(c.titulo).trim() : "";
+    return "# Capítulo " + (i + 1) + (titulo ? ": " + titulo : "") +
+      "\n\n" + (c && c.texto ? String(c.texto) : "");
+  }).join("\n\n");
+}
+export function partirLibroHumanizado(texto, totalCapitulos) {
+  const t = String(texto || "");
+  const re = /^#\s*Capítulo\s+(\d+)\s*(?::.*)?$/gim;
+  const marcas = [];
+  let m;
+  while ((m = re.exec(t)) !== null) {
+    marcas.push({ num: Number(m[1]), ini: m.index, fin: m.index + m[0].length });
+  }
+  if (!marcas.length || marcas.length !== totalCapitulos) {
+    return { ok: false, motivo: "cabeceras", encontradas: marcas.length };
+  }
+  for (let i = 0; i < marcas.length; i++) {
+    if (marcas[i].num !== i + 1) {
+      return { ok: false, motivo: "orden", encontradas: marcas.length };
+    }
+  }
+  const capitulos = marcas.map(function (marca, i) {
+    const hasta = i + 1 < marcas.length ? marcas[i + 1].ini : t.length;
+    return t.slice(marca.fin, hasta).replace(/^\s*\n/, "").trim();
+  });
+  return { ok: true, capitulos: capitulos };
+}

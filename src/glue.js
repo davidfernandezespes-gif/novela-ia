@@ -1,4 +1,4 @@
-// src/glue.js — V521 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V522 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -91,20 +91,132 @@ async function niaPasadaEstiloConHumanizador() {
   const res = niaHumanizarLibroLocal(); // y remate local hasta 2%
   if (res) niaRenderScore(res.antesTxt, res.despuesTxt);
 }
+// V522: puente entre Iris Alcázar y el Humanizador completo incrustado
+// al final de Escribir (humanizador.html, tal cual, con cambio de
+// nombres). Cargar capítulo/libro en su cuadro de texto y aplicar su
+// resultado de vuelta, siempre con copia de seguridad antes y sin
+// aplicar nada si el reparto por capítulos no cuadra.
+let NIA_HUM_ORIGEN = null;
+function niaHumDoc() {
+  const frame = document.getElementById("niaHumanizadorFrame");
+  try { return frame && frame.contentDocument ? frame.contentDocument : null; }
+  catch (e) { return null; }
+}
+function niaHumEstado(msg) {
+  const el = document.getElementById("niaHumanizadorStatus");
+  if (el) el.textContent = msg;
+}
+function niaHumPalabras(texto) {
+  const t = String(texto || "").trim();
+  return t ? t.split(/\s+/).length : 0;
+}
+function niaHumCargar(texto, origen, descripcion) {
+  const doc = niaHumDoc();
+  const entrada = doc && doc.getElementById("input");
+  if (!entrada) {
+    niaHumEstado("⚠ El Humanizador aún se está cargando; espera un segundo y vuelve a pulsar.");
+    return false;
+  }
+  entrada.value = texto;
+  entrada.dispatchEvent(new Event("input", { bubbles: true }));
+  const salida = doc.getElementById("output");
+  if (salida) { salida.value = ""; salida.dispatchEvent(new Event("input", { bubbles: true })); }
+  const detectar = doc.getElementById("btn-detect-names");
+  if (detectar) detectar.click();
+  NIA_HUM_ORIGEN = origen;
+  niaHumEstado("✓ " + descripcion + " (" + niaHumPalabras(texto).toLocaleString("es-ES") +
+    " palabras) cargado en el Humanizador. Humaniza o cambia los nombres abajo y luego aplica el resultado con los botones de arriba.");
+  const frame = document.getElementById("niaHumanizadorFrame");
+  if (frame) frame.scrollIntoView({ behavior: "smooth", block: "start" });
+  return true;
+}
+function niaHumResultado() {
+  const doc = niaHumDoc();
+  const salida = doc && doc.getElementById("output");
+  return salida ? salida.value : "";
+}
+function niaHumCapituloActual() {
+  const sel = document.getElementById("msChapterSel");
+  const idx = sel ? (Number(sel.value) || 1) - 1 : 0;
+  return Math.max(0, Math.min(idx, ((CUR_BOOK && CUR_BOOK.capitulos) || []).length - 1));
+}
 if (typeof document !== "undefined") {
-  const bPuntuar = document.getElementById("btnPuntuarIA");
-  if (bPuntuar) bPuntuar.onclick = function () { niaRenderScore(niaTextoLibro(), null); };
-  const bHum = document.getElementById("btnHumanizarLocal");
-  if (bHum) bHum.onclick = function () {
-    // V506: sin bloqueoIncompletos. Humanizar en local es instantáneo,
-    // trabaja sobre los capítulos que haya (los vacíos se saltan) y hace
-    // copia de seguridad antes; no tiene que esperar a que el libro esté
-    // terminado ni pedir confirmación cada vez.
-    const res = niaHumanizarLibroLocal();
-    if (res) mostrarEnBarra("✓ Humanizado en local: IA " + formatIa(computeIaScore(res.despuesTxt).ia) + " (suelo 2%).");
+  const bCargarCap = document.getElementById("btnHumCargarCapitulo");
+  if (bCargarCap) bCargarCap.onclick = function () {
+    if (!CUR_BOOK) return;
+    const idx = niaHumCapituloActual();
+    const cap = (CUR_BOOK.capitulos || [])[idx] || {};
+    niaHumCargar(cap.texto || "",
+      { tipo: "capitulo", bookId: CUR_BOOK.id, capIdx: idx },
+      "Capítulo " + (idx + 1) + (cap.titulo ? " «" + cap.titulo + "»" : "") + " de «" + (CUR_BOOK.titulo || "Sin título") + "»");
+  };
+  const bCargarLibro = document.getElementById("btnHumCargarLibro");
+  if (bCargarLibro) bCargarLibro.onclick = function () {
+    if (!CUR_BOOK) return;
+    niaHumCargar(unirLibroParaHumanizar(CUR_BOOK.capitulos || []),
+      { tipo: "libro", bookId: CUR_BOOK.id, totalCapitulos: (CUR_BOOK.capitulos || []).length },
+      "Libro completo «" + (CUR_BOOK.titulo || "Sin título") + "» (" +
+        (CUR_BOOK.capitulos || []).length + " capítulos, con cabecera por capítulo)");
+  };
+  const bAplicarCap = document.getElementById("btnHumAplicarCapitulo");
+  if (bAplicarCap) bAplicarCap.onclick = function () {
+    if (!CUR_BOOK) return;
+    const resultado = niaHumResultado();
+    if (!resultado.trim()) {
+      niaHumEstado("⚠ Todavía no hay resultado en el Humanizador: carga el capítulo, pulsa «Humanizar» abajo y luego aplica.");
+      return;
+    }
+    const idx = NIA_HUM_ORIGEN && NIA_HUM_ORIGEN.tipo === "capitulo" &&
+      NIA_HUM_ORIGEN.bookId === CUR_BOOK.id ? NIA_HUM_ORIGEN.capIdx : niaHumCapituloActual();
+    const cap = (CUR_BOOK.capitulos || [])[idx];
+    if (!cap) return;
+    const antes = niaHumPalabras(cap.texto), despues = niaHumPalabras(resultado);
+    if (!confirm("Aplicar el resultado del Humanizador al capítulo " + (idx + 1) +
+        " de «" + (CUR_BOOK.titulo || "Sin título") + "»?\n\nPalabras: " +
+        antes.toLocaleString("es-ES") + " → " + despues.toLocaleString("es-ES") +
+        ".\nSe hace copia de seguridad del libro antes de aplicar.")) return;
+    niaCrearCopia("Antes de aplicar el Humanizador al capítulo " + (idx + 1));
+    cap.texto = resultado; cap.resumenLen = -1;
+    saveStore(); renderMsPage();
+    const msg = "✓ Resultado aplicado al capítulo " + (idx + 1) + ": " +
+      antes.toLocaleString("es-ES") + " → " + despues.toLocaleString("es-ES") +
+      " palabras. Copia previa guardada; el guardado en disco/nube sigue su ritmo de cada minuto.";
+    niaHumEstado(msg); mostrarEnBarra(msg);
+  };
+  const bAplicarLibro = document.getElementById("btnHumAplicarLibro");
+  if (bAplicarLibro) bAplicarLibro.onclick = function () {
+    if (!CUR_BOOK) return;
+    const resultado = niaHumResultado();
+    if (!resultado.trim()) {
+      niaHumEstado("⚠ Todavía no hay resultado en el Humanizador: carga el libro completo, pulsa «Humanizar» abajo y luego aplica.");
+      return;
+    }
+    const total = (CUR_BOOK.capitulos || []).length;
+    const reparto = partirLibroHumanizado(resultado, total);
+    if (!reparto.ok) {
+      niaHumEstado("⚠ No se ha aplicado nada: el resultado no trae las " + total +
+        " cabeceras «# Capítulo N» en orden (encontradas: " + reparto.encontradas +
+        "). Carga el libro completo con el botón de arriba, humaniza sin borrar las cabeceras y vuelve a aplicar.");
+      return;
+    }
+    const antes = niaHumPalabras(niaTextoLibro());
+    const despues = reparto.capitulos.reduce(function (s, t) { return s + niaHumPalabras(t); }, 0);
+    if (!confirm("Aplicar el resultado del Humanizador a TODO el libro «" +
+        (CUR_BOOK.titulo || "Sin título") + "» (" + total + " capítulos)?\n\nPalabras: " +
+        antes.toLocaleString("es-ES") + " → " + despues.toLocaleString("es-ES") +
+        ".\nSe hace copia de seguridad del libro antes de aplicar.")) return;
+    niaCrearCopia("Antes de aplicar el Humanizador a todo el libro");
+    reparto.capitulos.forEach(function (texto, i) {
+      CUR_BOOK.capitulos[i].texto = texto;
+      CUR_BOOK.capitulos[i].resumenLen = -1;
+    });
+    saveStore(); renderMsPage();
+    const msg = "✓ Resultado aplicado a todo el libro (" + total + " capítulos): " +
+      antes.toLocaleString("es-ES") + " → " + despues.toLocaleString("es-ES") +
+      " palabras. Copia previa guardada; el guardado en disco/nube sigue su ritmo de cada minuto.";
+    niaHumEstado(msg); mostrarEnBarra(msg);
   };
 }
-
 // ---------- Copias de seguridad (Trabajo 2; V510: disco manda) ----------
 // V510: el historial de copias (10) vive en IndexedDB y, sobre todo, el
 // trabajo se guarda en disco (NOVELAIA) y en Drive cada minuto. En
