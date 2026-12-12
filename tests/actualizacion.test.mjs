@@ -25,7 +25,7 @@ const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
 
 test("V514 detección: solo una versión publicada mayor cuenta como nueva", () => {
-  assert.equal(ACTUALIZACION_VERSION, "V528");
+  assert.equal(ACTUALIZACION_VERSION, "V529");
   assert.equal(numeroVersion("V514"), 514);
   assert.equal(numeroVersion("sin versión"), 0);
   assert.equal(versionDesdeHtml('<div>Iris Alcázar <span>V515</span> <span id="brandBook"></span></div>'), "V515");
@@ -92,14 +92,14 @@ test("V514 reanudación: solo los trabajos de la marca se reanudan solos", () =>
 });
 
 test("V514 integración: comprueba al arrancar y periódicamente, guarda y recarga sola", () => {
-  assert.match(html, />V528<\/span> <span id="brandBook"/);
+  assert.match(html, />V529<\/span> <span id="brandBook"/);
   assert.match(html, /comprobarVersionNueva\(\)/);
   assert.match(html, /setTimeout\(comprobarVersionNueva, 8000\)/);
   assert.match(html, /setInterval\(\(\) => \{ if \(!document\.hidden\) comprobarVersionNueva\(\); \}, 60 \* 1000\)/);
   // V528: David pidió «cada minuto»; texto visible acorde y sin
   // recarga si version.json devuelve la misma versión.
   assert.match(html, /versión nueva al arrancar y cada minuto/);
-  assert.equal(hayVersionNueva("V528", "V528"), false);
+  assert.equal(hayVersionNueva("V529", "V529"), false);
   assert.match(html, /guardarTodoAhora\("actualización automática", \{ driveInteractivo:/);
   assert.match(html, /decisionActualizacion\(/);
   assert.match(html, /Actualizada a /);

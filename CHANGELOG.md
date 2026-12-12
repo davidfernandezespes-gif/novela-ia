@@ -1,5 +1,51 @@
 # CHANGELOG
 
+## V529 — 2026-12-12
+
+### La copia de correo ya comprime: dos funciones con el mismo nombre se pisaban
+
+David probó la V528 en su PC: la casilla «✓ Confirmo este correo,
+guárdalo en memoria» funcionó («✓ Guardado en memoria:
+irisalcazarescritora@gmail.com») y la copia completa se guardó
+(20,2 MB con carátulas), pero al preparar la copia de correo salió
+«⚠ Falló preparando la copia de correo sin carátulas: Cannot read
+properties of undefined (reading '132')», y el informe por destino
+quedó en «⏳ Disco: ya hay una copia en curso en este destino ·
+⏳ Segunda carpeta: ya hay una copia en curso».
+
+- **Causa raíz:** en el `index.html` construido había DOS
+  `function crc32Bytes`: la de `src/backup.js` (tabla en
+  `crc32Bytes._t`) y la del MiniZip EPUB del script principal (usa
+  `_CRC32_TABLE`). En un solo `<script>` clásico gana la segunda
+  por hoisting, `crc32BytesAsync` llamaba a esa —que no crea
+  `_t`—, la tabla quedaba `undefined` y `table[132]` explotaba.
+  Los tests importan `src/` por módulos y no veían el duplicado.
+- **Arreglo:** la CRC de copia se llama ahora `crc32BytesCopia` /
+  `crc32BytesCopiaAsync`, con tabla propia `TABLA_CRC32_COPIA`, sin
+  depender de propiedades de función. Colisión imposible.
+- **Auditoría completa del bundle:** ninguna otra declaración
+  top-level (function/const/let/var/class a columna 0) está
+  duplicada entre los módulos `src/`, el código previo y el script
+  principal, ni en los demás `<script>`.
+- **Guardia permanente:** `build.mjs` falla si el `index.html`
+  construido declara dos veces la misma declaración top-level, y
+  `tests/bundle-sin-duplicados.test.mjs` reproduce el caso
+  `crc32Bytes` duplicada, exige cero duplicados en el bundle real
+  y prueba el camino de correo en contexto bundle (bloque backup
+  inyectado + MiniZip del script principal, mismo ámbito): payload
+  sin carátulas → `comprimirCopiaZip` → `leerCopiaZip` → restaurar
+  conservando carátulas, con fixture sintético grande.
+- **«Ya hay una copia en curso» ya no es resultado final:** si al
+  pulsar hay un guardado de cada minuto en curso en un destino
+  (disco/segunda carpeta o nubes OAuth), la copia manual espera a
+  que termine —pintando «⏳ esperando a que termine el guardado en
+  curso en …»—, reintenta y entonces guarda o confirma «ya estaba
+  al día». Espera máxima 90 s por destino (timeout total 180 s);
+  si vence, el informe final es ✗ en claro («seguía habiendo un
+  guardado en curso tras esperar 90 s; no lo doy por guardado en
+  este intento, el guardado de cada minuto lo recogerá»), igual
+  que el timeout: ningún ⏳ colgando como resultado.
+
 ## V528 — 2026-12-12
 
 ### Los botones de copia reaccionan, correo ligero sin carátulas, casilla de confirmación y actualización con cuenta atrás

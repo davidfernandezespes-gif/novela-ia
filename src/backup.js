@@ -1,10 +1,10 @@
-// src/backup.js — V528
+// src/backup.js — V529
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-export const BACKUP_VERSION = "V528";
+export const BACKUP_VERSION = "V529";
 export const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 export function snapshotId(fechaIso) {
@@ -217,8 +217,14 @@ export function informeDestinosCopia(resultados) {
   return (Array.isArray(resultados) ? resultados : []).map(function (r) {
     if (r.ok === true) return "✓ " + r.etiqueta;
     if (r.ok === "sin-cambios") return "✓ " + r.etiqueta + " (ya estaba al día, sin cambios)";
-    if (r.ok === "en-curso") return "⏳ " + r.etiqueta + ": ya hay una copia en curso en este destino";
-    if (r.ok === "timeout") return "⏳ " + r.etiqueta + ": " + (r.motivo || "tardó demasiado; puede seguir en segundo plano, no lo doy por guardado");
+    // V529: el informe FINAL nunca deja un ⏳ colgando (David vio
+    // «⏳ Disco: ya hay una copia en curso» como resultado). Si tras
+    // esperar sigue en curso o vence el timeout, es ✗ en claro: no
+    // se da por guardado en este intento y el guardado de cada
+    // minuto lo recogerá.
+    if (r.ok === "en-curso") return "✗ " + r.etiqueta + ": " + (r.motivo ||
+      "seguía habiendo un guardado en curso tras esperar; no lo doy por guardado en este intento (el guardado de cada minuto lo recogerá)");
+    if (r.ok === "timeout") return "✗ " + r.etiqueta + ": " + (r.motivo || "tardó demasiado; puede seguir en segundo plano, no lo doy por guardado");
     return "✗ " + r.etiqueta + (r.motivo ? ": " + r.motivo : "");
   }).join(" · ");
 }
@@ -244,6 +250,36 @@ export function conTimeoutCopia(promesa, ms) {
       function (error) { return { ok: false, error: error }; }),
     timeout,
   ]).then(function (r) { if (timer) clearTimeout(timer); return r; });
+}
+
+// V529: si al pulsar un botón de copia hay un guardado de cada
+// minuto en curso en un destino, la copia manual ESPERA a que
+// termine y reintenta (entonces guarda o confirma «ya estaba al
+// día»), en vez de rendirse con «ya hay una copia en curso» como
+// resultado final. Espera como mucho timeoutMs sondeando cada
+// intervaloMs; alEsperar(esperas) pinta el progreso. Si vence,
+// timeoutEspera=true y quien llama lo dice en claro sin fingir.
+export async function esperarDestinoLibreCopia(intentar, opts) {
+  const o = opts || {};
+  const limite = o.timeoutMs != null ? Math.max(0, Number(o.timeoutMs) || 0) : 90000;
+  const intervalo = o.intervaloMs != null ? Math.max(1, Number(o.intervaloMs) || 1000) : 1000;
+  const ahora = typeof o.ahora === "function" ? o.ahora : function () { return Date.now(); };
+  const dormir = typeof o.dormir === "function" ? o.dormir
+    : function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  const inicio = ahora();
+  let esperas = 0;
+  for (;;) {
+    const resultado = await intentar();
+    if (!resultado || resultado.motivo !== "en-curso") {
+      return { resultado: resultado, esperas: esperas, esperoMs: ahora() - inicio, timeoutEspera: false };
+    }
+    if (ahora() - inicio >= limite) {
+      return { resultado: resultado, esperas: esperas, esperoMs: ahora() - inicio, timeoutEspera: true };
+    }
+    esperas++;
+    if (typeof o.alEsperar === "function") o.alEsperar(esperas);
+    await dormir(Math.min(intervalo, Math.max(1, limite - (ahora() - inicio))));
+  }
 }
 
 // V528: ningún error de los botones de copia en silencio. Mensaje en
@@ -400,25 +436,34 @@ export function decidirViaCorreo(capacidades) {
 // Humanizador v2.1. Formato .zip, no .rar (RAR es propietario): lo
 // abre Windows sin instalar nada y también WinRAR. Dentro va el
 // .json con su nombre de siempre, intacto byte a byte.
-export function crc32Bytes(bytes) {
-  const table = crc32Bytes._t || (crc32Bytes._t = (() => {
-    const t = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) {
-      let c = n;
-      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
-      t[n] = c >>> 0;
-    }
-    return t;
-  })());
+// V529: nombre ÚNICO y tabla propia. Antes se llamaba crc32Bytes,
+// igual que la del MiniZip EPUB del script principal de index.html:
+// en el bundle construido (un solo <script> clásico) la segunda
+// declaración ganaba por hoisting, crc32BytesAsync llamaba a la del
+// MiniZip (que no crea crc32Bytes._t), la tabla quedaba undefined y
+// comprimir la copia de correo explotaba en el PC de David con
+// «Cannot read properties of undefined (reading '132')». Los tests
+// por módulos no lo veían; ahora build.mjs y
+// tests/bundle-sin-duplicados.test.mjs prohíben duplicados.
+const TABLA_CRC32_COPIA = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+export function crc32BytesCopia(bytes) {
+  const table = TABLA_CRC32_COPIA;
   let crc = 0xFFFFFFFF;
   for (let i = 0; i < bytes.length; i++) crc = table[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
   return (crc ^ 0xFFFFFFFF) >>> 0;
 }
 // V528: mismo CRC cediendo el hilo cada 8 MB, para que el cálculo
 // sobre una copia grande no congele la pestaña ni el botón pulsado.
-export async function crc32BytesAsync(bytes) {
-  crc32Bytes(new Uint8Array(0)); // asegura la tabla
-  const table = crc32Bytes._t;
+export async function crc32BytesCopiaAsync(bytes) {
+  const table = TABLA_CRC32_COPIA;
   const TROZO = 8 * 1024 * 1024;
   let crc = 0xFFFFFFFF;
   for (let base = 0; base < bytes.length; base += TROZO) {
@@ -484,7 +529,7 @@ export async function comprimirCopiaZip(nombreInterno, contenido, opts) {
   const stored = useDeflate ? comprimidos : bytes;
   const method = useDeflate ? 8 : 0;
   const nameBytes = new TextEncoder().encode(nombre);
-  const crc = await crc32BytesAsync(bytes);
+  const crc = await crc32BytesCopiaAsync(bytes);
   const now = o.fecha ? new Date(o.fecha) : new Date();
   const dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) |
     ((Math.floor(now.getSeconds() / 2)) & 31);
@@ -576,7 +621,7 @@ export async function leerCopiaZip(buffer, opts) {
     } else {
       throw new Error("el .zip usa una compresión no admitida en «" + nombre + "»");
     }
-    if (crc32Bytes(datos) !== crcEsperado) {
+    if (crc32BytesCopia(datos) !== crcEsperado) {
       throw new Error("el .zip está dañado: la copia de dentro no cuadra (CRC)");
     }
     return { nombre: nombre, texto: new TextDecoder("utf-8").decode(datos) };

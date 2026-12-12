@@ -27,7 +27,7 @@ function libroFixture(id, titulo, conCaratula) {
 }
 
 test("V528 versión y textoSnapshot reutiliza el JSON sin reserializar", () => {
-  assert.equal(BACKUP_VERSION, "V528");
+  assert.equal(BACKUP_VERSION, "V529");
   const payload = { libros: [libroFixture("a", "El faro", true)], activo: "a" };
   const payloadJson = JSON.stringify(payload);
   const snap = makeSnapshot("Copia manual", JSON.parse(payloadJson), { payloadJson });
@@ -56,7 +56,7 @@ test("V528 timeout por destino: resuelve, tarda y falla sin fingir", async () =>
     { etiqueta: "Segunda carpeta", ok: "timeout", motivo: lento.motivo },
   ]);
   assert.match(informe, /✓ Disco \(NOVELAIA\) \(ya estaba al día, sin cambios\)/);
-  assert.match(informe, /⏳ Segunda carpeta: tardó más de/);
+  assert.match(informe, /✗ Segunda carpeta: tardó más de/); // V529: timeout = ✗ honesto, sin ⏳ colgando
 });
 
 test("V528 error en claro: paso, detalle y qué quedó guardado", () => {

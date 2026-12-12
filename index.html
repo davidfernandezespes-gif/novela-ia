@@ -868,7 +868,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V528</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V529</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -908,7 +908,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
   <aside class="sidebar">
     <div class="sidebar-top">
       <div class="sidebar-section-hdr">
-        <span>Tus libros <span style="font-size:0.78em;font-weight:800;color:#1e3a8a">· V528</span></span>
+        <span>Tus libros <span style="font-size:0.78em;font-weight:800;color:#1e3a8a">· V529</span></span>
         <span id="sidebarBookTotal">0</span>
       </div>
       <div class="book-stack" id="sidebarBookStack"></div>
@@ -1337,7 +1337,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
             <button type="button" class="btn sm primary" id="btnHumAplicarLibro">📖 Aplicar resultado a todo el libro</button>
           </div>
           <div id="niaHumanizadorStatus" style="font-size:0.85rem;margin:8px 0;color:var(--muted)">Carga el capítulo o el libro completo, humaniza (o cambia los nombres de los protagonistas) en el panel de abajo y aplica el resultado. Antes de aplicar se hace copia de seguridad del libro.</div>
-          <iframe id="niaHumanizadorFrame" src="humanizador.html?v=V528" title="Humanizador" style="width:100%;height:1500px;border:0;border-radius:12px;background:#101613"></iframe>
+          <iframe id="niaHumanizadorFrame" src="humanizador.html?v=V529" title="Humanizador" style="width:100%;height:1500px;border:0;border-radius:12px;background:#101613"></iframe>
         </div>
         <div class="next-step-link">
           <button type="button" id="goToEscribirPublicarBtn">Continuar a Publicar →</button>
@@ -6972,13 +6972,13 @@ function partirLibroHumanizado(texto, totalCapitulos) {
   return { ok: true, capitulos: capitulos };
 }
 
-// src/backup.js — V528
+// src/backup.js — V529
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-const BACKUP_VERSION = "V528";
+const BACKUP_VERSION = "V529";
 const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 function snapshotId(fechaIso) {
@@ -7191,8 +7191,14 @@ function informeDestinosCopia(resultados) {
   return (Array.isArray(resultados) ? resultados : []).map(function (r) {
     if (r.ok === true) return "✓ " + r.etiqueta;
     if (r.ok === "sin-cambios") return "✓ " + r.etiqueta + " (ya estaba al día, sin cambios)";
-    if (r.ok === "en-curso") return "⏳ " + r.etiqueta + ": ya hay una copia en curso en este destino";
-    if (r.ok === "timeout") return "⏳ " + r.etiqueta + ": " + (r.motivo || "tardó demasiado; puede seguir en segundo plano, no lo doy por guardado");
+    // V529: el informe FINAL nunca deja un ⏳ colgando (David vio
+    // «⏳ Disco: ya hay una copia en curso» como resultado). Si tras
+    // esperar sigue en curso o vence el timeout, es ✗ en claro: no
+    // se da por guardado en este intento y el guardado de cada
+    // minuto lo recogerá.
+    if (r.ok === "en-curso") return "✗ " + r.etiqueta + ": " + (r.motivo ||
+      "seguía habiendo un guardado en curso tras esperar; no lo doy por guardado en este intento (el guardado de cada minuto lo recogerá)");
+    if (r.ok === "timeout") return "✗ " + r.etiqueta + ": " + (r.motivo || "tardó demasiado; puede seguir en segundo plano, no lo doy por guardado");
     return "✗ " + r.etiqueta + (r.motivo ? ": " + r.motivo : "");
   }).join(" · ");
 }
@@ -7218,6 +7224,36 @@ function conTimeoutCopia(promesa, ms) {
       function (error) { return { ok: false, error: error }; }),
     timeout,
   ]).then(function (r) { if (timer) clearTimeout(timer); return r; });
+}
+
+// V529: si al pulsar un botón de copia hay un guardado de cada
+// minuto en curso en un destino, la copia manual ESPERA a que
+// termine y reintenta (entonces guarda o confirma «ya estaba al
+// día»), en vez de rendirse con «ya hay una copia en curso» como
+// resultado final. Espera como mucho timeoutMs sondeando cada
+// intervaloMs; alEsperar(esperas) pinta el progreso. Si vence,
+// timeoutEspera=true y quien llama lo dice en claro sin fingir.
+async function esperarDestinoLibreCopia(intentar, opts) {
+  const o = opts || {};
+  const limite = o.timeoutMs != null ? Math.max(0, Number(o.timeoutMs) || 0) : 90000;
+  const intervalo = o.intervaloMs != null ? Math.max(1, Number(o.intervaloMs) || 1000) : 1000;
+  const ahora = typeof o.ahora === "function" ? o.ahora : function () { return Date.now(); };
+  const dormir = typeof o.dormir === "function" ? o.dormir
+    : function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  const inicio = ahora();
+  let esperas = 0;
+  for (;;) {
+    const resultado = await intentar();
+    if (!resultado || resultado.motivo !== "en-curso") {
+      return { resultado: resultado, esperas: esperas, esperoMs: ahora() - inicio, timeoutEspera: false };
+    }
+    if (ahora() - inicio >= limite) {
+      return { resultado: resultado, esperas: esperas, esperoMs: ahora() - inicio, timeoutEspera: true };
+    }
+    esperas++;
+    if (typeof o.alEsperar === "function") o.alEsperar(esperas);
+    await dormir(Math.min(intervalo, Math.max(1, limite - (ahora() - inicio))));
+  }
 }
 
 // V528: ningún error de los botones de copia en silencio. Mensaje en
@@ -7374,25 +7410,34 @@ function decidirViaCorreo(capacidades) {
 // Humanizador v2.1. Formato .zip, no .rar (RAR es propietario): lo
 // abre Windows sin instalar nada y también WinRAR. Dentro va el
 // .json con su nombre de siempre, intacto byte a byte.
-function crc32Bytes(bytes) {
-  const table = crc32Bytes._t || (crc32Bytes._t = (() => {
-    const t = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) {
-      let c = n;
-      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
-      t[n] = c >>> 0;
-    }
-    return t;
-  })());
+// V529: nombre ÚNICO y tabla propia. Antes se llamaba crc32Bytes,
+// igual que la del MiniZip EPUB del script principal de index.html:
+// en el bundle construido (un solo <script> clásico) la segunda
+// declaración ganaba por hoisting, crc32BytesAsync llamaba a la del
+// MiniZip (que no crea crc32Bytes._t), la tabla quedaba undefined y
+// comprimir la copia de correo explotaba en el PC de David con
+// «Cannot read properties of undefined (reading '132')». Los tests
+// por módulos no lo veían; ahora build.mjs y
+// tests/bundle-sin-duplicados.test.mjs prohíben duplicados.
+const TABLA_CRC32_COPIA = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32BytesCopia(bytes) {
+  const table = TABLA_CRC32_COPIA;
   let crc = 0xFFFFFFFF;
   for (let i = 0; i < bytes.length; i++) crc = table[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
   return (crc ^ 0xFFFFFFFF) >>> 0;
 }
 // V528: mismo CRC cediendo el hilo cada 8 MB, para que el cálculo
 // sobre una copia grande no congele la pestaña ni el botón pulsado.
-async function crc32BytesAsync(bytes) {
-  crc32Bytes(new Uint8Array(0)); // asegura la tabla
-  const table = crc32Bytes._t;
+async function crc32BytesCopiaAsync(bytes) {
+  const table = TABLA_CRC32_COPIA;
   const TROZO = 8 * 1024 * 1024;
   let crc = 0xFFFFFFFF;
   for (let base = 0; base < bytes.length; base += TROZO) {
@@ -7458,7 +7503,7 @@ async function comprimirCopiaZip(nombreInterno, contenido, opts) {
   const stored = useDeflate ? comprimidos : bytes;
   const method = useDeflate ? 8 : 0;
   const nameBytes = new TextEncoder().encode(nombre);
-  const crc = await crc32BytesAsync(bytes);
+  const crc = await crc32BytesCopiaAsync(bytes);
   const now = o.fecha ? new Date(o.fecha) : new Date();
   const dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) |
     ((Math.floor(now.getSeconds() / 2)) & 31);
@@ -7550,7 +7595,7 @@ async function leerCopiaZip(buffer, opts) {
     } else {
       throw new Error("el .zip usa una compresión no admitida en «" + nombre + "»");
     }
-    if (crc32Bytes(datos) !== crcEsperado) {
+    if (crc32BytesCopia(datos) !== crcEsperado) {
       throw new Error("el .zip está dañado: la copia de dentro no cuadra (CRC)");
     }
     return { nombre: nombre, texto: new TextDecoder("utf-8").decode(datos) };
@@ -7562,7 +7607,7 @@ function informeCompresionCopia(bytesOriginal, bytesZip) {
     " → comprimida " + formatearTamanoCopia(bytesZip) + " (.zip)";
 }
 
-// src/drive.js — V528
+// src/drive.js — V529
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -7572,7 +7617,7 @@ const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 const DRIVE_APP_PROP_KEY = "irisAlcazar";
 const DRIVE_APP_PROP_VALUE = "copia-drive";
-const DRIVE_VERSION = "V528";
+const DRIVE_VERSION = "V529";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json
@@ -7723,7 +7768,7 @@ function clientIdValido(id) {
   return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(id || "").trim());
 }
 
-// src/storage.js — V528
+// src/storage.js — V529
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -8538,7 +8583,7 @@ function resumenTokens(lista) {
   return total;
 }
 
-// src/jsonia.js — V528
+// src/jsonia.js — V529
 // JSON de la IA sin atascos. Fallo real de David (2026-12-11 19:43):
 // en la revisión automática, etapa 2/4 RAE cap. 4, el modelo local
 // respondió pero no como JSON válido; el ciclo entero se paró y la
@@ -8547,7 +8592,7 @@ function resumenTokens(lista) {
 // devuelva el modelo, escalada al momento (reparar → reintento con
 // instrucción correctiva → trozos más pequeños, con tope de
 // intentos) y salto de lo que se resista para seguir con el resto.
-const JSONIA_VERSION = "V528";
+const JSONIA_VERSION = "V529";
 
 // Se añade al prompt cuando la respuesta anterior no era JSON válido.
 // Nunca se reintenta la petición idéntica.
@@ -8841,7 +8886,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
   return { hechos, saltados };
 }
 
-// src/revision.js — V528
+// src/revision.js — V529
 // Revisión automática del libro (continuidad + RAE + lector 0), lógica
 // pura sin DOM: caché por hash, deduplicación y verificación de fallos,
 // correcciones por fragmentos verificados, parada temprana e informe.
@@ -8857,7 +8902,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
 // comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
 // tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
 // no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
-const REVISION_VERSION = "V528";
+const REVISION_VERSION = "V529";
 const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
 
 // Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
@@ -9147,13 +9192,13 @@ function trocearPorParrafos(texto, maxChars) {
   return bloques;
 }
 
-// src/actualizacion.js — V528
+// src/actualizacion.js — V529
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-const ACTUALIZACION_VERSION = "V528";
+const ACTUALIZACION_VERSION = "V529";
 
 function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -9362,7 +9407,7 @@ function debeAvisarFalloActualizacion(ultimoAviso, version, motivo) {
     String(ultimoAviso.motivo || "") === String(motivo || ""));
 }
 
-// src/ordenes.js — V528
+// src/ordenes.js — V529
 // Recuadro «💬 Dile a la IA qué hacer»: David escribe una orden con
 // sus palabras («revísame todos», «continúa con todos los capítulos
 // que faltan», «hazme la carátula de todos») y la app la convierte en
@@ -9373,7 +9418,7 @@ function debeAvisarFalloActualizacion(ultimoAviso, version, motivo) {
 // navegador (recuadro, llamada al motor, confirmación y encolado)
 // vive en src/glue.js. Nada se encola sin que David pulse «Hacerlo»,
 // y ninguna orden puede borrar libros ni texto.
-const ORDENES_VERSION = "V528";
+const ORDENES_VERSION = "V529";
 
 // Acciones reales de la app a las que puede llevar una orden. btnId es
 // el trabajo de la cola existente que la ejecuta sobre cada libro
@@ -9864,7 +9909,7 @@ function parseEstadoMovil(contenido) {
   return [];
 }
 
-// src/onedrive.js — V528
+// src/onedrive.js — V529
 // Copia automática en OneDrive (pura, sin DOM): validación de Client
 // IDs, URL de autorización OAuth con PKCE, nombres, rotación segura y
 // mensajes de error. La conexión (ventana de Microsoft, intercambio
@@ -9878,7 +9923,7 @@ function parseEstadoMovil(contenido) {
 // 10 + 1/hora 24 h + 1/día 14 días borrando solo copias de la app.
 // Ámbito mínimo: Files.ReadWrite.AppFolder (la app solo ve su
 // carpeta de aplicación en OneDrive, «Aplicaciones/Iris Alcázar»).
-const ONEDRIVE_VERSION = "V528";
+const ONEDRIVE_VERSION = "V529";
 const ONEDRIVE_SCOPE =
   "https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access";
 const ONEDRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
@@ -10026,7 +10071,7 @@ function mensajeErrorOneDrive(error) {
   return "No se pudo guardar la copia en OneDrive" + (status ? " (error " + status + ")" : "") + ". Se reintentará solo en el siguiente minuto.";
 }
 
-// src/progreso.js — V528
+// src/progreso.js — V529
 // Progreso visible de la escaleta (orden de David 2026-12-11 20:01:
 // «aqui tiene que poner por que capitulo va creando la escaleta»).
 // La escaleta se genera por bloques (una llamada al motor por bloque
@@ -10038,7 +10083,7 @@ function mensajeErrorOneDrive(error) {
 // guarda en el libro (sobrevive a pausa, guardado de cada minuto y
 // actualización automática con reanudación). La parte de navegador
 // (tarjeta, barra y pintado) vive en index.html.
-const PROGRESO_VERSION = "V528";
+const PROGRESO_VERSION = "V529";
 
 function enteroSeguro(v, defecto) {
   const n = Math.floor(+v);
@@ -10126,7 +10171,7 @@ function debeContinuarEscaleta(marca, total, escenasGuardadas) {
   return enteroSeguro(escenasGuardadas, 0) >= hechas;
 }
 
-// src/glue.js — V528 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V529 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -10536,7 +10581,8 @@ function niaPintarConfirmacionCorreo() {
   if (estado) estado.textContent = res.texto;
   return res;
 }
-const NIA_TIMEOUT_DESTINO_MS = 90000;
+const NIA_TIMEOUT_DESTINO_MS = 180000; // V529: incluye esperar a que acabe un guardado en curso
+const NIA_ESPERA_EN_CURSO_MS = 90000; // V529: espera máxima a que un destino quede libre
 let niaCopiaTresEnCurso = false;
 let niaCorreoArchivoListo = null; // { file, correo, informe } para el botón Compartir
 function niaCederFrame() {
@@ -10604,6 +10650,32 @@ function niaMotivoDiscoCopia(resultado) {
   if (resultado.error) return String(resultado.error.message || resultado.error).slice(0, 160);
   return "no se pudo guardar en la carpeta";
 }
+// V529: guarda en un destino esperando a que termine el guardado
+// de cada minuto si justo estaba en curso (David vio «⏳ Disco: ya
+// hay una copia en curso» como resultado final). Pinta la espera,
+// reintenta al quedar libre —entonces guarda o confirma al día— y
+// si la espera vence devuelve motivo "en-curso" con el texto en
+// claro para el informe final ✗, sin fingir éxito.
+async function niaGuardarEsperandoLibre(etiqueta, guardar, paso) {
+  let avisado = false;
+  const r = await esperarDestinoLibreCopia(guardar, {
+    timeoutMs: NIA_ESPERA_EN_CURSO_MS,
+    intervaloMs: 1000,
+    alEsperar: function () {
+      if (!avisado) {
+        avisado = true;
+        paso("⏳ esperando a que termine el guardado en curso en " + etiqueta + "…");
+      }
+    },
+  });
+  if (r.timeoutEspera) {
+    return { ok: false, motivo: "en-curso",
+      motivoTexto: "seguía habiendo un guardado en curso tras esperar " +
+        Math.round(NIA_ESPERA_EN_CURSO_MS / 1000) +
+        " s; no lo doy por guardado en este intento (el guardado de cada minuto lo recogerá)" };
+  }
+  return r.resultado;
+}
 // Guarda en cada destino disponible con timeout y progreso visible.
 // Sin forzar reescritura: si el destino ya está al día (guardado de
 // hace un minuto), se dice «ya estaba al día» en vez de reescribir
@@ -10630,7 +10702,8 @@ async function niaGuardarDestinosCopia(plan, alPaso) {
       (porId.segunda.disponible ? " y en la segunda carpeta…" : "…"));
     await niaCederFrame();
     const r = await conTimeoutCopia(
-      Promise.resolve().then(function () { return niaDiscoGuardar({ forzar: false }); }),
+      niaGuardarEsperandoLibre(porId.principal.etiqueta,
+        function () { return niaDiscoGuardar({ forzar: false }); }, paso),
       NIA_TIMEOUT_DESTINO_MS);
     if (r.timeout) {
       resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: "timeout", motivo: r.motivo });
@@ -10646,9 +10719,9 @@ async function niaGuardarDestinosCopia(plan, alPaso) {
           ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: estado }
           : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
       } else if (disco && disco.motivo === "en-curso") {
-        resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: "en-curso" });
+        resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: "en-curso", motivo: disco.motivoTexto });
         resultados.push(porId.segunda.disponible
-          ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: "en-curso" }
+          ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: "en-curso", motivo: disco.motivoTexto }
           : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
       } else {
         const msg = disco && disco.error ? String(disco.error.message || disco.error) : "";
@@ -10671,7 +10744,7 @@ async function niaGuardarDestinosCopia(plan, alPaso) {
       error: function () { return typeof niaDriveUltimoError !== "undefined" ? niaDriveUltimoError : ""; } },
     { id: "oneDriveOAuth", copiar: function () { return niaOneDriveCopiar({ forzar: false, interactivo: false }); },
       error: function () { return typeof niaOneDriveUltimoError !== "undefined" ? niaOneDriveUltimoError : ""; } },
-  ];
+  ]; // V529: cada nube también espera a que su guardado en curso termine (abajo)
   for (const nube of nubes) {
     const destino = porId[nube.id];
     if (!destino.disponible) {
@@ -10681,7 +10754,7 @@ async function niaGuardarDestinosCopia(plan, alPaso) {
     paso("⏳ Guardando en " + destino.etiqueta + "…");
     await niaCederFrame();
     const r = await conTimeoutCopia(
-      Promise.resolve().then(function () { return nube.copiar(); }),
+      niaGuardarEsperandoLibre(destino.etiqueta, nube.copiar, paso),
       NIA_TIMEOUT_DESTINO_MS);
     if (r.timeout) {
       resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: "timeout", motivo: r.motivo });
@@ -10696,7 +10769,7 @@ async function niaGuardarDestinosCopia(plan, alPaso) {
     if (res && res.ok) {
       resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: res.sinCambios ? "sin-cambios" : true });
     } else if (res && res.motivo === "en-curso") {
-      resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: "en-curso" });
+      resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: "en-curso", motivo: res.motivoTexto });
     } else {
       resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: false,
         motivo: nube.error() || (res && res.motivo === "sin-conectar" ? "cuenta no conectada en la app" : "no se pudo subir la copia") });

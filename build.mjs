@@ -1,4 +1,4 @@
-// build.mjs — V528
+// build.mjs — V529
 // Genera el index.html desplegable (un solo archivo, GitHub Pages) a
 // partir de src/*.js. Los módulos viven en src/ como fuente; el build
 // los inyecta en los marcadores /*__NIA_*__*/ de index.html, quitando
@@ -73,5 +73,36 @@ for (const [marker, file] of parts) {
   html = html.replace(marker, () => code);
 }
 if (/\/\*__NIA_[A-Z]+__\*\//.test(html)) throw new Error("Quedan marcadores sin sustituir");
+
+// V529 — Guardia permanente anti-duplicados. El index.html es UN
+// <script> clásico: src/*.js inyectados y el script principal
+// comparten ámbito global, así que dos declaraciones top-level con
+// el mismo nombre se pisan (function: gana la última por hoisting;
+// const/let/class: error de sintaxis). Pasó con crc32Bytes (copia
+// en src/backup.js vs MiniZip EPUB del script principal) y rompió
+// comprimir la copia de correo en el PC de David sin que los tests
+// por módulos lo vieran. Convención del bundle: lo top-level va a
+// columna 0. Si aparece un duplicado, el build FALLA con los
+// nombres y líneas; renombra uno (p. ej. sufijo Copia) y reintenta.
+function duplicadosTopLevel(html) {
+  const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  const vistos = new Map();
+  const duplicados = [];
+  const patron = /^(?:async\s+)?(?:function|const|let|var|class)\s+([A-Za-z_$][\w$]*)/gm;
+  for (const script of scripts) {
+    for (const m of script.matchAll(patron)) {
+      const nombre = m[1];
+      const linea = script.slice(0, m.index).split("\n").length;
+      if (vistos.has(nombre)) duplicados.push(nombre + " (líneas de script " + vistos.get(nombre) + " y " + linea + ")");
+      else vistos.set(nombre, linea);
+    }
+  }
+  return duplicados;
+}
+const duplicados = duplicadosTopLevel(html);
+if (duplicados.length) {
+  throw new Error("Declaraciones top-level duplicadas en el bundle (se pisarían entre src/ y el script principal): " +
+    duplicados.join(", ") + ". Renombra una de cada par.");
+}
 writeFileSync("index.html", html);
 console.log("build OK: index.html regenerado con src/ (" + html.length + " bytes)");

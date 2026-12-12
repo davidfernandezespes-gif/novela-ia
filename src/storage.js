@@ -1,4 +1,4 @@
-// src/storage.js — V528
+// src/storage.js — V529
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no

@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import {
   planDestinosCopia, informeDestinosCopia, construirCorreoCopia,
   decidirViaCorreo, CORREO_COPIA_DEFECTO, comprimirCopiaZip,
-  leerCopiaZip, crc32Bytes, informeCompresionCopia, formatearTamanoCopia,
+  leerCopiaZip, crc32BytesCopia, informeCompresionCopia, formatearTamanoCopia,
 } from "../src/backup.js";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf-8");
@@ -63,7 +63,7 @@ test("V527 informe por destino: ✓/✗ con motivo, fallo sin tapar éxitos", ()
   ]);
   assert.match(informe, /✓ Disco \(NOVELAIA\)/);
   assert.match(informe, /✗ Google Drive \(cuenta conectada\): cuenta no conectada/);
-  assert.match(informe, /⏳ OneDrive/);
+  assert.match(informe, /✗ OneDrive \(cuenta conectada\): seguía habiendo un guardado en curso tras esperar/); // V529: sin ⏳ colgando en el informe final
 });
 
 test("V527 correo: destinatario puesto, URLs codificadas, sin JSON en el cuerpo", () => {
@@ -108,7 +108,7 @@ test("V527 compresor ZIP: ida y vuelta exacta, CRC y nombre interno", async () =
   assert.equal(zip.nombreZip, "iris-alcazar-copia-nia-test.zip");
   assert.equal(zip.nombreInterno, "iris-alcazar-copia-nia-test.json");
   assert.ok(zip.bytesZip < zip.bytesOriginal, "el texto JSON encoge al comprimir");
-  assert.equal(zip.crc32, crc32Bytes(new TextEncoder().encode(fixture)));
+  assert.equal(zip.crc32, crc32BytesCopia(new TextEncoder().encode(fixture)));
   // Cabeceras ZIP locales/central presentes.
   const view = new DataView(zip.datos.buffer, zip.datos.byteOffset, zip.datos.byteLength);
   assert.equal(view.getUint32(0, true), 0x04034b50);

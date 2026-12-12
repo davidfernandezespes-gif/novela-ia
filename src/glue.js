@@ -1,4 +1,4 @@
-// src/glue.js — V528 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V529 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -408,7 +408,8 @@ function niaPintarConfirmacionCorreo() {
   if (estado) estado.textContent = res.texto;
   return res;
 }
-const NIA_TIMEOUT_DESTINO_MS = 90000;
+const NIA_TIMEOUT_DESTINO_MS = 180000; // V529: incluye esperar a que acabe un guardado en curso
+const NIA_ESPERA_EN_CURSO_MS = 90000; // V529: espera máxima a que un destino quede libre
 let niaCopiaTresEnCurso = false;
 let niaCorreoArchivoListo = null; // { file, correo, informe } para el botón Compartir
 function niaCederFrame() {
@@ -476,6 +477,32 @@ function niaMotivoDiscoCopia(resultado) {
   if (resultado.error) return String(resultado.error.message || resultado.error).slice(0, 160);
   return "no se pudo guardar en la carpeta";
 }
+// V529: guarda en un destino esperando a que termine el guardado
+// de cada minuto si justo estaba en curso (David vio «⏳ Disco: ya
+// hay una copia en curso» como resultado final). Pinta la espera,
+// reintenta al quedar libre —entonces guarda o confirma al día— y
+// si la espera vence devuelve motivo "en-curso" con el texto en
+// claro para el informe final ✗, sin fingir éxito.
+async function niaGuardarEsperandoLibre(etiqueta, guardar, paso) {
+  let avisado = false;
+  const r = await esperarDestinoLibreCopia(guardar, {
+    timeoutMs: NIA_ESPERA_EN_CURSO_MS,
+    intervaloMs: 1000,
+    alEsperar: function () {
+      if (!avisado) {
+        avisado = true;
+        paso("⏳ esperando a que termine el guardado en curso en " + etiqueta + "…");
+      }
+    },
+  });
+  if (r.timeoutEspera) {
+    return { ok: false, motivo: "en-curso",
+      motivoTexto: "seguía habiendo un guardado en curso tras esperar " +
+        Math.round(NIA_ESPERA_EN_CURSO_MS / 1000) +
+        " s; no lo doy por guardado en este intento (el guardado de cada minuto lo recogerá)" };
+  }
+  return r.resultado;
+}
 // Guarda en cada destino disponible con timeout y progreso visible.
 // Sin forzar reescritura: si el destino ya está al día (guardado de
 // hace un minuto), se dice «ya estaba al día» en vez de reescribir
@@ -502,7 +529,8 @@ async function niaGuardarDestinosCopia(plan, alPaso) {
       (porId.segunda.disponible ? " y en la segunda carpeta…" : "…"));
     await niaCederFrame();
     const r = await conTimeoutCopia(
-      Promise.resolve().then(function () { return niaDiscoGuardar({ forzar: false }); }),
+      niaGuardarEsperandoLibre(porId.principal.etiqueta,
+        function () { return niaDiscoGuardar({ forzar: false }); }, paso),
       NIA_TIMEOUT_DESTINO_MS);
     if (r.timeout) {
       resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: "timeout", motivo: r.motivo });
@@ -518,9 +546,9 @@ async function niaGuardarDestinosCopia(plan, alPaso) {
           ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: estado }
           : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
       } else if (disco && disco.motivo === "en-curso") {
-        resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: "en-curso" });
+        resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: "en-curso", motivo: disco.motivoTexto });
         resultados.push(porId.segunda.disponible
-          ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: "en-curso" }
+          ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: "en-curso", motivo: disco.motivoTexto }
           : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
       } else {
         const msg = disco && disco.error ? String(disco.error.message || disco.error) : "";
@@ -543,7 +571,7 @@ async function niaGuardarDestinosCopia(plan, alPaso) {
       error: function () { return typeof niaDriveUltimoError !== "undefined" ? niaDriveUltimoError : ""; } },
     { id: "oneDriveOAuth", copiar: function () { return niaOneDriveCopiar({ forzar: false, interactivo: false }); },
       error: function () { return typeof niaOneDriveUltimoError !== "undefined" ? niaOneDriveUltimoError : ""; } },
-  ];
+  ]; // V529: cada nube también espera a que su guardado en curso termine (abajo)
   for (const nube of nubes) {
     const destino = porId[nube.id];
     if (!destino.disponible) {
@@ -553,7 +581,7 @@ async function niaGuardarDestinosCopia(plan, alPaso) {
     paso("⏳ Guardando en " + destino.etiqueta + "…");
     await niaCederFrame();
     const r = await conTimeoutCopia(
-      Promise.resolve().then(function () { return nube.copiar(); }),
+      niaGuardarEsperandoLibre(destino.etiqueta, nube.copiar, paso),
       NIA_TIMEOUT_DESTINO_MS);
     if (r.timeout) {
       resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: "timeout", motivo: r.motivo });
@@ -568,7 +596,7 @@ async function niaGuardarDestinosCopia(plan, alPaso) {
     if (res && res.ok) {
       resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: res.sinCambios ? "sin-cambios" : true });
     } else if (res && res.motivo === "en-curso") {
-      resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: "en-curso" });
+      resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: "en-curso", motivo: res.motivoTexto });
     } else {
       resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: false,
         motivo: nube.error() || (res && res.motivo === "sin-conectar" ? "cuenta no conectada en la app" : "no se pudo subir la copia") });
