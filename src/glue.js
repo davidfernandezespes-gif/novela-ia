@@ -1,4 +1,4 @@
-// src/glue.js — V519 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V520 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -1002,6 +1002,94 @@ function niaMostrarRescate(decision, contexto) {
 function niaOcultarRescate() {
   window.NIA_RESCATE_PENDIENTE = null;
   const banner = typeof document !== "undefined" && document.getElementById("niaRescateBanner");
+  if (banner) banner.style.display = "none";
+}
+
+// ---------- V520: lo primero, el guardado configurado ----------
+// David (2026-12-12): «lo primero que tiene que hacer es configurar
+// para guardar los datos, tengo muchos libros no los quiero perder».
+// Al arrancar, antes de escribir: si los libros de verdad están en
+// otro perfil de la carpeta (aunque este perfil tenga algún libro),
+// o si no hay disco ni nube donde guardar, se dice en grande con el
+// botón que lo arregla. «Seguir así» recuerda la firma y no repite
+// el aviso hasta que la situación cambie.
+const NIA_GUARDADO_IGNORADO_KEY = "nIA_studio_v5:guardadoArranqueIgnorado";
+function niaMostrarGuardadoArranque(decision, contexto) {
+  if (typeof document === "undefined" || !decision || !decision.mostrar) return;
+  try {
+    if (localStorage.getItem(NIA_GUARDADO_IGNORADO_KEY) === decision.firma) return;
+  } catch (e) {}
+  const ctx = contexto || {};
+  let banner = document.getElementById("niaGuardadoBanner");
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.id = "niaGuardadoBanner";
+    banner.style.cssText = "position:sticky;top:0;z-index:460;background:#eff6ff;border:3px solid #1d4ed8;" +
+      "border-radius:12px;padding:14px 16px;margin:8px;font-size:1rem;line-height:1.5;color:#172554;" +
+      "box-shadow:0 8px 28px rgba(0,0,0,.25)";
+    const workspace = document.querySelector(".workspace");
+    if (workspace && workspace.parentNode) workspace.parentNode.insertBefore(banner, workspace);
+    else document.body.insertBefore(banner, document.body.firstChild);
+  }
+  const visible = function (p) {
+    return (typeof nombrePerfilVisible === "function") ? nombrePerfilVisible(p) : p;
+  };
+  const estadoGuardado = "Guardado ahora mismo: disco " +
+    (decision.discoConectado ? "conectado ✓ (cada minuto si algo cambió)" : "sin conectar") +
+    " · nube (OneDrive/Drive) " + (decision.nubeConectada ? "conectada ✓" : "sin conectar") + ".";
+  let texto = "", botones = "";
+  if (decision.tipo === "perfil-con-libros-ocultos" && decision.destino) {
+    const d = decision.destino;
+    texto = "<b>🛡 Primero, tus libros a salvo.</b> Estás en el perfil «" +
+      esc(visible(decision.perfilActivo)) + "», donde se ven <b>" + decision.activos.libros +
+      " libro(s), " + decision.activos.palabras.toLocaleString("es-ES") + " palabras</b>. " +
+      "En la carpeta" + (ctx.carpeta ? " «" + esc(ctx.carpeta) + "»" : "") +
+      " hay además <b>" + d.libros + " libro(s) con texto (" +
+      d.palabras.toLocaleString("es-ES") + " palabras) del perfil «" + esc(visible(d.perfil)) +
+      "»</b> que no se ven desde aquí. No se ha borrado ni sobrescrito nada: siguen en tu " +
+      "carpeta. Si esos son tus libros de verdad, entra en ese perfil antes de seguir " +
+      "escribiendo, para trabajar y guardar sobre ellos. " + estadoGuardado;
+    botones = "<button type=\"button\" class=\"btn primary\" id=\"niaGuardadoIrPerfil\" " +
+      "style=\"padding:12px 24px;font-size:1.05rem;font-weight:800\">Ir a mi perfil con mis libros («" +
+      esc(visible(d.perfil)) + "»)</button>";
+  } else if (decision.tipo === "permiso-guardado") {
+    texto = "<b>🛡 Primero, el guardado.</b> Tu carpeta" +
+      (ctx.carpeta ? " «" + esc(ctx.carpeta) + "»" : " NOVELAIA") +
+      " está pendiente de permiso, así que ahora mismo tus libros solo se guardan en este " +
+      "navegador. Un clic para dar permiso y vuelve a guardar en disco cada minuto. " +
+      estadoGuardado;
+    botones = "<button type=\"button\" class=\"btn primary\" id=\"niaGuardadoConectar\" " +
+      "style=\"padding:12px 24px;font-size:1.05rem;font-weight:800\">↻ Dar permiso a la carpeta y guardar en disco</button>";
+  } else {
+    texto = "<b>🛡 Primero configura dónde se guardan tus libros.</b> Ahora mismo solo " +
+      "están en este navegador, y si se llena o se limpia se pueden perder. " +
+      "<b>1)</b> Conecta la carpeta NOVELAIA de tu disco: desde ahí se guarda solo cada " +
+      "minuto, todos los libros empezados, terminados y a medias. <b>2)</b> Si quieres " +
+      "además copia en la nube, conecta OneDrive o Drive en Manual → Copias de seguridad. " +
+      estadoGuardado;
+    botones = "<button type=\"button\" class=\"btn primary\" id=\"niaGuardadoConectar\" " +
+      "style=\"padding:12px 24px;font-size:1.05rem;font-weight:800\">💾 Conectar carpeta NOVELAIA (guardar en disco)</button>";
+  }
+  banner.innerHTML = "<div>" + texto + "</div>" +
+    "<div class=\"row\" style=\"margin-top:10px;gap:8px;flex-wrap:wrap\">" + botones +
+    "<button type=\"button\" class=\"btn\" id=\"niaGuardadoSeguir\">Seguir así (no avisar de esto)</button></div>";
+  banner.style.display = "";
+  const bIr = document.getElementById("niaGuardadoIrPerfil");
+  if (bIr) bIr.onclick = function () {
+    if (typeof window.nIAbrirPerfil === "function") window.nIAbrirPerfil(decision.destino.perfil);
+  };
+  const bCon = document.getElementById("niaGuardadoConectar");
+  if (bCon) bCon.onclick = function () {
+    if (typeof recargarDesdeCarpeta === "function") recargarDesdeCarpeta();
+  };
+  const bSeguir = document.getElementById("niaGuardadoSeguir");
+  if (bSeguir) bSeguir.onclick = function () {
+    try { localStorage.setItem(NIA_GUARDADO_IGNORADO_KEY, decision.firma); } catch (e) {}
+    banner.style.display = "none";
+  };
+}
+function niaOcultarGuardadoArranque() {
+  const banner = typeof document !== "undefined" && document.getElementById("niaGuardadoBanner");
   if (banner) banner.style.display = "none";
 }
 

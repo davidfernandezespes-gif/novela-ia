@@ -1,5 +1,36 @@
 # CHANGELOG
 
+## V520 — 2026-12-12
+
+### Lo primero al arrancar: el guardado configurado y tus libros visibles
+
+David, con captura: en el perfil «Principal» solo se veía 1 libro y
+el aviso de los otros 31 libros con texto (1.441.297 palabras) del
+perfil «Iris Alcázar» en la carpeta NOVELAIA quedaba en una línea
+pequeña del menú. «Lo primero que tiene que hacer es configurar para
+guardar los datos, tengo muchos libros no los quiero perder.» El
+rescate V516 solo saltaba si el perfil activo tenía cero palabras;
+con un libro visible ya no avisaba en grande.
+
+- Nueva decisión pura `decisionGuardadoArranque` en `src/storage.js`,
+  comprobada al arrancar tras leer la carpeta y en los caminos sin
+  carpeta o sin permiso (sin duplicar el rescate V516).
+- Si en la carpeta hay libros con texto de otro perfil que pesan más
+  que todo lo visible aquí: banner grande «🛡 Primero, tus libros a
+  salvo» con los números de los dos perfiles, «No se ha borrado ni
+  sobrescrito nada», el estado de guardado (disco/nube) y botón de un
+  clic «Ir a mi perfil con mis libros».
+- Si no hay disco ni nube conectados: banner «Primero configura dónde
+  se guardan tus libros» con el paso 1 (conectar NOVELAIA, guardado
+  cada minuto) y el paso 2 opcional (OneDrive/Drive), y botón directo
+  «💾 Conectar carpeta NOVELAIA».
+- Si la carpeta está pendiente de permiso y no hay nube: banner con
+  el botón de dar permiso.
+- «Seguir así (no avisar de esto)» recuerda la firma de la situación
+  y no repite el aviso hasta que cambien los libros/palabras ocultos.
+- Nuevo test `tests/guardado-arranque.test.mjs` con la captura exacta
+  de David (1 libro visible, 31 ocultos).
+
 ## V519 — 2026-12-12
 
 ### El prompt de carátula exige título y autores impresos en la imagen

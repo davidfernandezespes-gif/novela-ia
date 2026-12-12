@@ -1,4 +1,4 @@
-// src/storage.js — V519
+// src/storage.js — V520
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -630,4 +630,61 @@ export function decisionRescateArranque(o) {
     return { mostrar: true, tipo: "sin-carpeta", bloquearEscrituraDisco: false };
   }
   return { mostrar: false, motivo: "sin-libros-en-ningun-sitio" };
+}
+
+// ===== V520: lo primero, configurar el guardado (David, 2026-12-12) =====
+// «Lo primero que tiene que hacer es configurar para guardar los
+// datos, tengo muchos libros no los quiero perder.» Captura suya: en
+// el perfil «Principal» solo se veía 1 libro y el aviso de los otros
+// 31 libros con texto (1.441.297 palabras) del perfil «Iris Alcázar»
+// en la carpeta NOVELAIA quedaba en una línea pequeña del menú, porque
+// el rescate V516 solo saltaba si el perfil activo tenía CERO
+// palabras. Decisión pura de arranque, antes de escribir nada:
+// (1) si en la carpeta hay libros con texto de otro perfil que pesan
+// más que todo lo visible aquí, decirlo en grande con botón de un
+// clic para ir a ese perfil (sin bloquear el guardado de este perfil,
+// que ya escribe en sus propios archivos); (2) si no hay carpeta de
+// disco ni nube conectadas, pedir configurar el guardado primero;
+// (3) si la carpeta está pendiente de permiso y no hay nube, pedir el
+// clic de permiso. La firma permite «Seguir así» sin repetir el aviso
+// hasta que la situación cambie (otros libros/palabras).
+// o: { perfilActivo, librosActivos, librosCarpeta, permiso:
+// "granted"|"prompt"|"sin-carpeta", nubeConectada: bool }
+export function decisionGuardadoArranque(o) {
+  const d = o || {};
+  const activo = d.perfilActivo || "Principal";
+  const resumenActivo = contenidoLibros(d.librosActivos || []);
+  const otros = resumenLibrosPorPerfil(d.librosCarpeta || [])
+    .filter(function (r) { return r.perfil !== activo && r.palabras > 0; });
+  const base = {
+    perfilActivo: activo,
+    activos: { libros: resumenActivo.libros, palabras: resumenActivo.palabras },
+    otros: otros,
+    nubeConectada: !!d.nubeConectada,
+    discoConectado: d.permiso === "granted",
+  };
+  if (otros.length && otros[0].palabras > resumenActivo.palabras) {
+    return Object.assign(base, {
+      mostrar: true, tipo: "perfil-con-libros-ocultos", destino: otros[0],
+      firma: "perfil|" + activo + "|" + otros[0].perfil + "|" +
+        otros[0].libros + "|" + otros[0].palabras,
+    });
+  }
+  if (d.permiso === "sin-carpeta" && !d.nubeConectada) {
+    return Object.assign(base, {
+      mostrar: true, tipo: "configurar-guardado",
+      firma: "configurar|" + activo,
+    });
+  }
+  if (d.permiso === "prompt" && !d.nubeConectada && resumenActivo.palabras > 0) {
+    return Object.assign(base, {
+      mostrar: true, tipo: "permiso-guardado",
+      firma: "permiso|" + activo,
+    });
+  }
+  return Object.assign(base, {
+    mostrar: false,
+    motivo: base.discoConectado || base.nubeConectada
+      ? "guardado-configurado" : "sin-riesgo",
+  });
 }
