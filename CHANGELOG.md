@@ -1,5 +1,28 @@
 # CHANGELOG
 
+## V519 — 2026-12-12
+
+### El prompt de carátula exige título y autores impresos en la imagen
+
+David, con la portada de «El Elixir de la Confesión Inevitable»:
+«falta titulo y autires en el promp o chatgpt no hace caso nunca».
+Tenía razón: el prompt pedía «espacio libre en la parte superior para
+el título y el nombre del autor», así que la IA de imagen entregaba la
+ilustración sin texto, dejando el hueco vacío para rellenar después.
+
+- `buildEditorialCoverPromptText` ahora incluye un bloque «TEXTO
+  OBLIGATORIO IMPRESO EN LA PORTADA»: título arriba en letras grandes
+  y autor abajo, entre comillas españolas y «exactamente así, letra a
+  letra y con sus acentos».
+- Prohíbe dejar hueco vacío para añadir el texto después, prohíbe
+  cualquier otro texto (subtítulos, editorial, logos, marcas de agua)
+  y cierra con una comprobación final: si el título o el autor faltan
+  o están mal escritos, corregir y regenerar.
+- El cuadro del prompt copiado crece de 3 a 10 filas para poder leer
+  el prompt completo de un vistazo.
+- Nuevo test `tests/portada-prompt.test.mjs` que ejecuta el constructor
+  real extraído de `index.html` con el título y los autores de David.
+
 ## V518 — 2026-12-11
 
 ### La escaleta dice por qué capítulo va

@@ -1,4 +1,4 @@
-// src/glue.js — V518 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V519 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
