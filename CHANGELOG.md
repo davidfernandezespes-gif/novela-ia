@@ -1,5 +1,62 @@
 # CHANGELOG
 
+## V535 — 2026-12-12
+
+### «Lote de libros automatizado» en modo desatendido
+
+David, con captura de la tarjeta del lote (200 libros): él elige el
+número de libros, «ya sean diez, veinte, cien, mil, diez mil, los
+que sea»; «en el título pon lote de libros automatizado, porque si
+no aparece ahí el libro, por ejemplo, treinta y dos y no sé qué
+está haciendo»; crear la idea, los libros independientes y de cada
+uno Biblia, escaleta, personajes, escribir, carátula, todo:
+«quiero que todo esté automatizado». Y añadido clave: se va de
+viaje y deja el ordenador funcionando; si dice que en diez días
+escriba mil libros, al volver quizá no sean mil pero que lleve
+quinientos, sin encontrarse todo lleno de fallos ni que le pida
+ayuda.
+
+- **Nombre claro**: la tarjeta, la barra de trabajo, Pendientes y el
+  libro de control se titulan «Lote de libros automatizado» (con
+  número si ya existe otro). Nunca un «Libro 32» opaco. Los libros
+  generados son independientes, con su título real sin repetir.
+- **Número libre**: sin tope artificial (antes 300). Confirmación
+  previa con estimación honesta de tiempo/espacio y, desde 100
+  libros, segunda confirmación con el número exacto. Los libros se
+  crean y completan uno a uno, nunca miles de vacíos de golpe.
+- **Automatización completa por libro**: idea → libro independiente
+  → Biblia y personajes → escaleta → escribir capítulos → revisión
+  → carátula (prompt con título y autor impresos, V519; imagen
+  generada si hay motor conectado, si no «carátula: prompt listo»
+  en la ficha sin bloquear). Géneros/formatos/orientaciones
+  variados y ~15 % de trilogías, como antes.
+- **Estado siempre visible**: pedidos, terminados, libro X de Y y
+  fase actual, títulos creados, ritmo real en libros/día y, si
+  David pone su fecha de vuelta, cuántos llevará para entonces.
+  Pausa y cancelar; al terminar, informe con títulos y saltados.
+- **Modo desatendido**: ningún diálogo bloquea a mitad (las
+  confirmaciones son solo antes de arrancar; lo destructivo no se
+  hace). Diario de a bordo visible: qué hizo, qué falló y qué
+  decidió sin David delante.
+- **Cadena de guardado de reserva**: disco principal → demás
+  carpetas (segunda, OneDrive, Drive, extras) → nubes conectadas →
+  copia en «Exportados» → archivo listo en Drive para el correo
+  automático de Cuqui → descarga del navegador como último recurso.
+  Antes, si la carpeta principal fallaba, las demás ni se
+  intentaban; ahora cada destino se intenta por su lado y solo se
+  pausa la generación si ninguno puede guardar, reintentando cada
+  minuto y reanudando solo.
+- **Libros resistentes**: motor caído, JSON inválido o atasco: tras
+  3 fallos el libro se salta, se anota en el diario, se sigue con
+  el siguiente y se reintenta al final del lote. Vigilante: 45
+  minutos sin progreso reinicia la tarea desde la última parte
+  guardada. Reanudable tras recarga/actualización sin duplicar.
+- Límite honesto en la tarjeta: si se va la luz, se cierra el
+  navegador o Windows reinicia, la app no resucita sola; al
+  reabrirla continúa donde iba. Recomendado desactivar la
+  suspensión de Windows y dejar LM Studio e Iris abiertos.
+- Tests 257/257 (15 nuevos en `tests/lote-automatizado.test.mjs`).
+
 ## V534 — 2026-12-12
 
 ### Fuera el botón «Borrar libro» de la cabecera

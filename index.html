@@ -868,7 +868,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V534</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V535</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1000,14 +1000,22 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 
       <section id="tab-ideas" class="page-tab">
         <div class="card" id="cardLoteIdeas">
-          <strong>Lote de libros para dejar preparados</strong>
-          <div class="desc" style="margin:2px 0 8px">Crea libros nuevos con idea, Biblia, escaleta, capítulos y revisión. Unos 15 % son trilogías (3 libros cada una), con géneros, formatos y orientaciones variados. Se hacen uno detrás de otro, así que los primeros salen terminados antes. Necesita el ordenador encendido, LM Studio abierto y esta pestaña abierta.</div>
+          <strong>Lote de libros automatizado</strong>
+          <div class="desc" style="margin:2px 0 8px">Tú eliges cuántos libros: 10, 20, 100, 1000, 10000, los que sea. Cada libro se hace entero solo, uno detrás de otro: idea, libro independiente, Biblia y personajes, escaleta, escribir los capítulos, revisión y carátula. Unos 15 % son trilogías (3 libros cada una), con géneros, formatos y orientaciones variados. El trabajo se llama «Lote de libros automatizado» en la barra y en Pendientes, con el libro y la fase en curso. Necesita el ordenador encendido, LM Studio abierto y esta pestaña abierta.</div>
           <div class="row" style="gap:8px;align-items:center">
-            <input type="number" id="loteTotalInp" value="200" min="1" max="300" style="width:90px">
+            <input type="number" id="loteTotalInp" value="200" min="1" step="1" style="width:110px">
             <span class="desc" style="margin:0">libros</span>
             <button type="button" class="btn primary sm" id="btnLoteIdeas">📚 Preparar lote</button>
+            <button type="button" class="btn sm" id="btnLotePausa" style="display:none">⏸ Pausar lote</button>
+            <button type="button" class="btn sm" id="btnLoteCancelar" style="display:none">✖ Cancelar lote</button>
+            <span class="desc" style="margin:0">Vuelvo el</span>
+            <input type="date" id="loteVueltaInp" style="width:150px">
           </div>
+          <div class="desc" style="margin-top:6px">🧳 <b>Modo desatendido:</b> si te vas de viaje, el lote trabaja solo y no te pedirá ayuda a mitad. Si un sitio de guardado falla, guarda en el siguiente (disco → demás carpetas → nubes → «Exportados» → correo automático → descarga), y si un libro se atasca lo salta, lo anota y sigue con el siguiente. Todo queda en el diario de a bordo de abajo. Antes de irte: desactiva la suspensión de Windows y deja LM Studio e Iris abiertos. Ojo: si se va la luz, se cierra el navegador o Windows reinicia, la app no puede resucitar sola; al reabrirla continúa el lote donde iba.</div>
+          <div id="loteEstado" class="desc" style="margin-top:6px;font-weight:600"></div>
           <div id="loteMsg" class="desc" style="margin-top:6px"></div>
+          <div id="loteCreados" class="desc" style="margin-top:4px"></div>
+          <div id="loteDiario" class="desc" style="margin-top:4px;white-space:pre-line"></div>
         </div>
         <div class="card" id="cardInspirar">
           <h2>2. Inspirar, continuar o adaptar un libro existente</h2>
@@ -3148,6 +3156,7 @@ $("#btnTokens").onclick = abrirTokens;
 // ===== Qué le falta a cada libro para estar completo =====
 function faltasLibro(b) {
   const f = [];
+  if (b && b.loteAutomatizado) return f;   // V535: libro de control del lote, no se completa como novela
   const bi = b.bible || {};
   if ((bi.sinopsis || bi.braindump || "").trim().length < 20 || !(bi.personajes || []).length) f.push({ label: "Biblia", btn: "btnExtractBibleFull", det: "Falta la Biblia del libro (sinopsis y personajes)." });
   const caps = b.capitulos || [];
@@ -5163,64 +5172,419 @@ $("#inpImportManuscrito").onchange = async e => {
   if (typeof renderPublishPage === "function") renderPublishPage();
   msg.textContent = "✓ " + caps.length + " capítulo(s) cargados desde " + f.name + ". Ya puedes poner carátula, revisar el índice y exportar.";
 };
-// Lote de libros: idea + Biblia + escaleta, sin capítulos. Las ideas se generan en el navegador una a una.
-const LOTE_ORIENT = ["Heterosexual", "Heterosexual", "Heterosexual", "Heterosexual", "Heterosexual", "Heterosexual", "Heterosexual", "Gay (M/M)", "Lesbiana / Sáfica (F/F)", "Bisexual / Pansexual"];
-const LOTE_FORMATOS = ["novela", "novela", "novela", "relatos", "micronovela"];
-const LOTE_INTENS = ["sutil", "moderada", "moderada", "apasionada"];
-const LOTE_POV = ["tercera limitada", "primera", "tercera omnisciente"];
-function loteSpecs(total) {
-  const generos = Object.keys(GENEROS_MAP);
-  const nTril = Math.round(total * 0.15 / 3);          // trilogías: 3 libros cada una
-  const specs = [];
-  let g = 0;
-  for (let t = 0; t < nTril; t++) {
-    const gen = generos[g++ % generos.length];
-    for (let parte = 1; parte <= 3; parte++) specs.push({ gen, grupo: "T" + (t + 1), parte });
+// ===== Lote de libros automatizado (V535) =====
+// David elige el número de libros (10, 20, 100, 1000, 10000, los
+// que sea) y cada libro se hace entero solo, uno detrás de otro:
+// idea → libro independiente → Biblia y personajes → escaleta →
+// escribir → revisión → carátula. El trabajo se titula «Lote de
+// libros automatizado»: un libro de control con ese título guarda
+// el estado del lote (se guarda en el ordenador como los demás
+// libros) y es el libro activo al empezar, para que David vea qué
+// se está haciendo en vez de un «Libro 32» opaco. Los libros se
+// crean de uno en uno cuando les toca, nunca miles de vacíos de
+// golpe, y tras cada parte se guarda el progreso: si se recarga o
+// se actualiza, se continúa el libro en curso sin duplicar nada.
+let LOTE_EN_MARCHA = false;
+function loteControlMasReciente() {
+  const controles = DB_BOOKS.libros.filter(b => b && b.loteAutomatizado);
+  return controles.length ? controles[controles.length - 1] : null;
+}
+function loteActivo() {
+  const c = loteControlMasReciente();
+  if (!c) return null;
+  const s = estadoLote(c.loteAutomatizado);
+  return (!s.terminado && !s.cancelado) ? c : null;
+}
+function guardarEstadoLote(control) {
+  control.loteAutomatizado = estadoLote({ ...control.loteAutomatizado, actualizado: Date.now() });
+  saveStore();
+  scheduleDiskSave([control.id]);
+  pintarEstadoLote();
+}
+function anotarDiarioLoteControl(control, texto) {
+  const s = estadoLote(control.loteAutomatizado);
+  control.loteAutomatizado = { ...s, diario: anotarDiarioLote(s.diario, texto) };
+  guardarEstadoLote(control);
+}
+// Cadena de reserva de guardado en desatendido: carpetas → nubes →
+// «Exportados» → archivo listo para el correo → descarga. Devuelve
+// true si quedó guardado en algún sitio; un destino que falla se
+// anota en el diario y el trabajo sigue con los que funcionen.
+let LOTE_DESCARGA_HECHA = false;
+async function comprobarGuardadoLote(control) {
+  try {
+    const plan = planDestinosCopia(niaEstadoDestinosCopia());
+    const resultados = await niaGuardarDestinosCopia(plan, () => {});
+    const cadena = cadenaReservaDestinos(resultados);
+    if (cadena.fallidos.length) {
+      anotarDiarioLoteControl(control, "Guardado: falló " +
+        cadena.fallidos.map(f => f.etiqueta).join(", ") +
+        (cadena.hayDondeGuardar ? "; quedó guardado en " + cadena.okEn.join(", ") + ". Sigo trabajando." : "."));
+    }
+    if (cadena.hayDondeGuardar) { LOTE_DESCARGA_HECHA = false; return true; }
+    // «Exportados» de cualquier carpeta que responda + archivo
+    // listo en Drive para que Cuqui lo mande por correo cada 15 min.
+    try {
+      const correo = payloadCopiaCorreo({ libros: DB_BOOKS.libros, activo: DB_BOOKS.activo });
+      const contenido = JSON.stringify({ sinCaratulas: true, payload: correo.payload });
+      const zip = await comprimirCopiaZip("iris-alcazar-copia-sin-caratulas.json", contenido);
+      const datos = zip.ok ? zip.datos : contenido;
+      const nombre = zip.ok ? zip.nombreZip : "iris-alcazar-copia-sin-caratulas.json";
+      const exp = await niaGuardarExportado(nombre, datos, {});
+      const okExp = (exp.resultados || []).filter(r => r && r.ok);
+      if (okExp.length) {
+        anotarDiarioLoteControl(control, "Guardado de reserva: copia sin carátulas en «Exportados» (" +
+          okExp.length + " carpeta(s)); si está en Drive, Cuqui la manda por correo. Sigo trabajando.");
+        return true;
+      }
+      // Último recurso: descarga automática del navegador, una vez
+      // por corte para no llenar Descargas de copias repetidas.
+      if (!LOTE_DESCARGA_HECHA) {
+        LOTE_DESCARGA_HECHA = true;
+        niaDescargarArchivoCopia(nombre, datos, zip.ok ? "application/zip" : "application/json");
+        anotarDiarioLoteControl(control, "Ningún destino respondió: dejé una copia descargada en el navegador como último recurso.");
+      }
+    } catch (e) {
+      anotarDiarioLoteControl(control, "La copia de reserva también falló: " + String(e && e.message || e).slice(0, 120));
+    }
+    return false;
+  } catch (e) {
+    anotarDiarioLoteControl(control, "No pude comprobar el guardado: " + String(e && e.message || e).slice(0, 120));
+    return false;
   }
-  while (specs.length < total) specs.push({ gen: generos[g++ % generos.length], grupo: null, parte: 0 });
-  return specs.map((sp, i) => ({ ...sp, orient: LOTE_ORIENT[i % LOTE_ORIENT.length], formato: LOTE_FORMATOS[i % LOTE_FORMATOS.length], intens: LOTE_INTENS[i % LOTE_INTENS.length], pov: LOTE_POV[i % LOTE_POV.length] }));
+}
+// Solo se para de generar si NINGÚN destino puede guardar: se
+// reintenta cada minuto y se reanuda solo al recuperar uno.
+async function esperarGuardadoLote(control) {
+  let intentos = 0;
+  while (!loteParado(control)) {
+    if (await comprobarGuardadoLote(control)) return true;
+    intentos++;
+    anotarDiarioLoteControl(control, "Sin ningún sitio donde guardar: pauso la generación (no escribo en el vacío) y reintento en 1 minuto.");
+    mostrarEnBarra("📚 " + LOTE_TITULO + ": sin sitio donde guardar, reintento cada minuto…");
+    await new Promise(r => setTimeout(r, Math.min(60000, esperaReintentoDestino(0))));
+  }
+  return false;
+}
+function pintarEstadoLote() {
+  const control = loteControlMasReciente();
+  const caja = $("#loteEstado"), creados = $("#loteCreados");
+  const btnPausa = $("#btnLotePausa"), btnCancelar = $("#btnLoteCancelar");
+  if (!control) {
+    if (caja) caja.textContent = "";
+    if (btnPausa) btnPausa.style.display = "none";
+    if (btnCancelar) btnCancelar.style.display = "none";
+    return;
+  }
+  const s = estadoLote(control.loteAutomatizado);
+  if (caja) caja.textContent = textoEstadoLote(s) + " " + ritmoLote(s, Date.now(), s.fechaVuelta).texto;
+  const diario = $("#loteDiario");
+  if (diario) {
+    const texto = textoDiarioLote(s.diario, 12);
+    diario.textContent = texto ? "📓 Diario de a bordo:\n" + texto : "";
+  }
+  if (creados) {
+    const lista = s.creados.slice(-12).map(c => "«" + c.titulo + "»").join(", ");
+    creados.textContent = s.creados.length
+      ? "Creados en este lote (" + s.creados.length + "): " + (s.creados.length > 12 ? "… " : "") + lista
+      : "";
+  }
+  const vivo = !s.terminado && !s.cancelado;
+  if (btnPausa) { btnPausa.style.display = vivo ? "" : "none"; btnPausa.textContent = s.pausado ? "▶ Reanudar lote" : "⏸ Pausar lote"; }
+  if (btnCancelar) btnCancelar.style.display = vivo ? "" : "none";
+}
+function loteParado(control) {
+  const s = estadoLote(control.loteAutomatizado);
+  return s.pausado || s.cancelado;
+}
+// Espera a que terminen los trabajos en cola de un libro, pintando
+// la fase actual en el estado del lote. Si David pausa o cancela
+// el lote, sale sin tocar la cola (lo encolado sigue su curso o se
+// queda en Pendientes; al reanudar se continúa desde ahí).
+async function esperarTrabajosLibroLote(control, libro) {
+  let firmaVista = "", desdeFirma = Date.now(), reiniciado = false;
+  for (;;) {
+    const enMarcha = (typeof JOB_RUNNING !== "undefined" && JOB_RUNNING && JOB_RUNNING.bookId === libro.id) ? JOB_RUNNING : null;
+    const enCola = (typeof JOB_QUEUE !== "undefined" ? JOB_QUEUE : []).filter(j => j.bookId === libro.id);
+    if (!enMarcha && !enCola.length) return true;
+    const btn = enMarcha ? enMarcha.btnId : enCola[0].btnId;
+    const fase = faseDeBtnLote(btn) || (enMarcha ? enMarcha.label : enCola[0].label);
+    const s = estadoLote(control.loteAutomatizado);
+    if (s.actual && s.actual.fase !== fase) {
+      control.loteAutomatizado = { ...s, actual: { ...s.actual, fase } };
+      guardarEstadoLote(control);
+      mostrarEnBarra("📚 " + textoEstadoLote(control.loteAutomatizado));
+    }
+    if (loteParado(control)) return false;
+    // Vigilante desatendido: si la tarea en curso lleva 45 minutos
+    // sin ningún progreso visible, se reinicia desde la última
+    // parte guardada en vez de quemar días en el mismo atasco.
+    const firma = (enMarcha ? enMarcha.label : "") + "|" +
+      (libro.capitulos || []).filter(c => c && c.texto && c.texto.trim()).length + "|" +
+      faltasLibro(libro).map(f => f.btn).join(",");
+    if (firma !== firmaVista) { firmaVista = firma; desdeFirma = Date.now(); reiniciado = false; }
+    else if (enMarcha && !reiniciado && Date.now() - desdeFirma > 45 * 60000) {
+      reiniciado = true;
+      anotarDiarioLoteControl(control, "Vigilante: «" + enMarcha.label + "» llevaba 45 minutos sin progreso; reinicio la tarea desde la última parte guardada.");
+      try { pausarTrabajoActual(); } catch (e) {}
+      setTimeout(() => {
+        try {
+          JOB_QUEUE.forEach(j => { if (j.bookId === libro.id && j.hold && !j.autoHold) j.hold = false; });
+          CANCEL_REQUESTED = false;
+          saveQueue(); processJobs();
+        } catch (e) {}
+      }, 5000);
+    }
+    await new Promise(r => setTimeout(r, 3000));
+  }
+}
+// Completa un libro del lote: Biblia y personajes, escaleta,
+// escribir y revisión (lo que le falte, en orden, guardando tras
+// cada parte como siempre) y al final la carátula.
+async function completarLibroLote(control, libro) {
+  let firmaPrevia = "", rondasSinAvance = 0;
+  for (let ronda = 0; ronda < 8; ronda++) {
+    if (loteParado(control)) return false;
+    const faltan = faltasLibro(libro);
+    if (!faltan.length) break;
+    const firma = faltan.map(f => f.btn).join(",") + "|" +
+      (libro.capitulos || []).filter(c => c && c.texto && c.texto.trim()).length;
+    if (firma === firmaPrevia) {
+      rondasSinAvance++;
+      if (rondasSinAvance >= 2) return "resistente";
+    } else { firmaPrevia = firma; rondasSinAvance = 0; }
+    // Solo lo que no esté ya en cola (al reanudar tras recarga, la
+    // cola guardada ya trae las fases del libro en curso).
+    const yaEnCola = new Set([
+      ...((typeof JOB_QUEUE !== "undefined" ? JOB_QUEUE : []).filter(j => j.bookId === libro.id).map(j => j.btnId)),
+      ...((typeof JOB_RUNNING !== "undefined" && JOB_RUNNING && JOB_RUNNING.bookId === libro.id) ? [JOB_RUNNING.btnId] : []),
+    ]);
+    faltan.filter(f => !yaEnCola.has(f.btn)).forEach(f => {
+      const fn = (typeof JOB_HANDLERS !== "undefined" && JOB_HANDLERS[f.btn])
+        ? () => JOB_HANDLERS[f.btn]()
+        : () => { const el = document.getElementById(f.btn); if (el) el.click(); };
+      enqueueJob(f.label + " · " + libro.titulo + " (" + LOTE_TITULO + ")", fn, f.btn, libro.id);
+    });
+    if (!await esperarTrabajosLibroLote(control, libro)) return false;
+    saveStore(); scheduleDiskSave([libro.id, control.id]);
+  }
+  if (loteParado(control)) return false;
+  // Carátula: prompt con título y autor impresos (V519) guardado en
+  // la ficha; si hay motor de imagen conectado lo genera, y si no,
+  // la app deja su carátula editorial y el prompt listo, sin bloquear.
+  const s = estadoLote(control.loteAutomatizado);
+  if (s.actual) { control.loteAutomatizado = { ...s, actual: { ...s.actual, fase: "Carátula" } }; guardarEstadoLote(control); }
+  try { libro.caratulaPrompt = buildEditorialCoverPromptText(libro); } catch (e) {}
+  const hayMotorImagen = !!((AI_CFG.geminiKeys || []).find(x => /^AIza/.test(x)));
+  libro.caratulaEstado = hayMotorImagen ? "generando con motor de imagen" : "prompt listo";
+  saveStore(); scheduleDiskSave([libro.id]);
+  const fn = (typeof JOB_HANDLERS !== "undefined" && JOB_HANDLERS.btnGenCoverArt)
+    ? () => JOB_HANDLERS.btnGenCoverArt()
+    : () => { const el = document.getElementById("btnGenCoverArt"); if (el) el.click(); };
+  const caratulaYaEnCola = ((typeof JOB_QUEUE !== "undefined" ? JOB_QUEUE : []).some(j => j.bookId === libro.id && j.btnId === "btnGenCoverArt"))
+    || (typeof JOB_RUNNING !== "undefined" && JOB_RUNNING && JOB_RUNNING.bookId === libro.id && JOB_RUNNING.btnId === "btnGenCoverArt");
+  if (!caratulaYaEnCola) enqueueJob("Carátula · " + libro.titulo + " (" + LOTE_TITULO + ")", fn, "btnGenCoverArt", libro.id);
+  if (!await esperarTrabajosLibroLote(control, libro)) return false;
+  libro.caratulaEstado = libro.caratulaDataUrl
+    ? (hayMotorImagen ? "generada con motor de imagen" : "generada en la app · prompt listo en la ficha")
+    : "prompt listo";
+  saveStore(); scheduleDiskSave([libro.id]);
+  return true;
+}
+async function ejecutarLoteAutomatizado(control) {
+  if (LOTE_EN_MARCHA || !control) return;
+  LOTE_EN_MARCHA = true;
+  const msg = $("#loteMsg");
+  const SIS = "Eres un editor de novelas. Devuelves solo JSON válido en español, sin texto fuera del JSON.";
+  try {
+    for (;;) {
+      let s = estadoLote(control.loteAutomatizado);
+      if (s.cancelado || s.terminado || s.pausado) break;
+      let libro = null;
+      if (s.actual) {
+        // Reanudar el libro en curso (recarga/actualización/pausa):
+        // se continúa ese, no se crea otro ni se duplica.
+        libro = DB_BOOKS.libros.find(b => b.id === s.actual.bookId) || null;
+        if (!libro) {
+          control.loteAutomatizado = { ...s, actual: null, fallos: s.fallos + 1 };
+          guardarEstadoLote(control);
+          continue;
+        }
+      } else {
+        if (s.siguiente >= s.total) {
+          // Al final del lote se reintentan una vez los saltados.
+          if (s.saltados.length && !s.reintentoFinal) {
+            const saltado = s.saltados[0];
+            const libroSaltado = DB_BOOKS.libros.find(b => b.id === saltado.id);
+            control.loteAutomatizado = {
+              ...s, reintentoFinal: true,
+              saltados: s.saltados.slice(1),
+              intentos: { ...s.intentos, [saltado.id]: 0 },
+              actual: libroSaltado ? { indice: s.total - 1, bookId: saltado.id, titulo: saltado.titulo, fase: "Reintento final" } : null,
+            };
+            anotarDiarioLoteControl(control, "Reintento final de los libros saltados: empiezo por «" + saltado.titulo + "».");
+            continue;
+          }
+          break;
+        }
+        if (!await esperarGuardadoLote(control)) break;
+        const i = s.siguiente;
+        const sp = specLoteEn(i, s.total, Object.keys(GENEROS_MAP));
+        control.loteAutomatizado = { ...s, actual: { indice: i, bookId: "", titulo: "creando la idea…", fase: "Idea" } };
+        // actual sin bookId no se guarda como actual (estadoLote lo
+        // descarta): solo se pinta; el estado guardado sigue en i.
+        if (msg) msg.textContent = "📚 " + LOTE_TITULO + ": creando la idea del libro " + (i + 1) + " de " + s.total + "…";
+        mostrarEnBarra("📚 " + LOTE_TITULO + ": idea del libro " + (i + 1) + " de " + s.total + "…");
+        const saga = (s.saga || {})[sp.grupo] || {};
+        const ctx = sp.parte > 1 ? " Es la parte " + sp.parte + " de 3 de la trilogía «" + (saga.titulo || "") + "». Continúa esta premisa: " + (saga.premisa || "") : (sp.parte === 1 ? " Es la parte 1 de una trilogía." : "");
+        const prompt = "Inventa una " + sp.formato + " original en español del género " + sp.gen + ". Orientación: " + sp.orient + ". Intensidad: " + sp.intens + ". Punto de vista: " + sp.pov + "." + ctx +
+          " Sin personas reales ni marcas. Devuelve {\"titulo\":\"...\",\"premisa\":\"4 a 6 frases con protagonista, conflicto, tono y final abierto\"}.";
+        let raw = "";
+        try { raw = await runPrompt(prompt, "default", SIS, { maxTokens: 800 }); } catch (e) { raw = ""; }
+        if (loteParado(control)) break;
+        const obj = extraerJsonIA(raw);
+        s = estadoLote(control.loteAutomatizado);
+        if (!obj || !obj.premisa) {
+          control.loteAutomatizado = { ...s, siguiente: i + 1, fallos: s.fallos + 1, actual: null };
+          guardarEstadoLote(control);
+          anotarDiarioLoteControl(control, "La idea del libro " + (i + 1) + " no salió (motor caído o respuesta inválida): la salto y sigo con el siguiente.");
+          continue;
+        }
+        const tituloBase = String(obj.titulo || "").trim() || ("Libro " + (i + 1) + " del lote");
+        const titulo = tituloUnicoLote(
+          sp.parte ? tituloBase + " (parte " + sp.parte + " de 3)" : tituloBase,
+          DB_BOOKS.libros.map(b => b.titulo));
+        libro = makeBook(titulo, { numCaps: 30 });
+        libro.modo = "manual";
+        libro.bible.braindump = obj.premisa;
+        libro.bible.genero = [sp.gen]; libro.bible.subgenero = [];
+        libro.bible.lgbtTipos = [sp.orient]; libro.bible.lgbt = sp.orient !== "Heterosexual";
+        libro.bible.formato = sp.formato; libro.bible.intensidad = sp.intens; libro.bible.pov = sp.pov; libro.bible.tiempo = "pasado";
+        libro.bible.trilogia = sp.parte ? { grupo: sp.grupo, parte: sp.parte, total: 3 } : null;
+        libro.loteOrigen = control.titulo;
+        DB_BOOKS.libros.push(libro);
+        const sagaNueva = { ...(s.saga || {}) };
+        if (sp.parte === 1) sagaNueva[sp.grupo] = { titulo: tituloBase, premisa: obj.premisa };
+        control.loteAutomatizado = {
+          ...s,
+          siguiente: i + 1,
+          saga: sagaNueva,
+          creados: [...s.creados, { id: libro.id, titulo: libro.titulo }],
+          actual: { indice: i, bookId: libro.id, titulo: libro.titulo, fase: "Idea" },
+        };
+        guardarEstadoLote(control);
+        scheduleDiskSave([libro.id]);
+        if (typeof renderSidebar === "function") renderSidebar();
+      }
+      const hecho = await completarLibroLote(control, libro);
+      s = estadoLote(control.loteAutomatizado);
+      if (!hecho) break;   // pausa o cancelación: el estado ya está guardado
+      if (hecho === "resistente") {
+        const reg = registrarFalloLibroLote(s, libro.id, libro.titulo,
+          "se resistió en la fase «" + ((s.actual && s.actual.fase) || "") + "»");
+        control.loteAutomatizado = reg.saltar
+          ? { ...reg.estado, actual: null }
+          : reg.estado;
+        guardarEstadoLote(control);
+        anotarDiarioLoteControl(control, reg.saltar
+          ? "«" + libro.titulo + "» se resistió " + reg.intentos + " veces: lo salto, sigo con el siguiente y lo reintento al final del lote."
+          : "«" + libro.titulo + "» falló (intento " + reg.intentos + " de " + LOTE_MAX_FALLOS_LIBRO + "): lo reintento sin parar el lote.");
+        continue;
+      }
+      control.loteAutomatizado = { ...s, completados: s.completados + 1, actual: null };
+      guardarEstadoLote(control);
+      anotarDiarioLoteControl(control, "Libro terminado: «" + libro.titulo + "» (" +
+        control.loteAutomatizado.completados + " de " + s.total + "). " +
+        ritmoLote(control.loteAutomatizado, Date.now(), s.fechaVuelta).texto);
+      mostrarEnBarra("📚 " + textoEstadoLote(control.loteAutomatizado));
+    }
+  } finally {
+    LOTE_EN_MARCHA = false;
+    pintarEstadoLote();
+    const s = estadoLote(control.loteAutomatizado);
+    if (s.terminado && msg) {
+      const informe = "✓ " + textoEstadoLote(s) + " Títulos: " + s.creados.map(c => "«" + c.titulo + "»").join(", ") + "." +
+        (s.saltados.length ? " Saltados tras reintentarlo al final: " + s.saltados.map(x => "«" + x.titulo + "» (" + x.motivo + ")").join(", ") + "." : "") +
+        " Todo está guardado en tus carpetas de copia y en el correo automático si Drive respondió.";
+      msg.textContent = informe;
+      anotarDiarioLoteControl(control, informe);
+      mostrarEnBarra("✓ " + textoEstadoLote(s));
+    } else if (s.cancelado && msg) {
+      msg.textContent = textoEstadoLote(s);
+    } else if (s.pausado && msg) {
+      msg.textContent = textoEstadoLote(s) + " Pulsa «▶ Reanudar lote» cuando quieras seguir.";
+    }
+  }
 }
 async function prepararLote() {
   const msg = $("#loteMsg");
-  const total = Math.max(1, Math.min(300, parseInt($("#loteTotalInp").value, 10) || 200));
-  if (!window.confirm("Voy a crear " + total + " libros con idea, Biblia y escaleta, en cola. Tardará horas o días. ¿Lo preparo?")) { msg.textContent = "Cancelado."; return; }
-  const specs = loteSpecs(total);
-  const nuevos = [], premisaSaga = {}, sagaTitulo = {};
-  const SIS = "Eres un editor de novelas. Devuelves solo JSON válido en español, sin texto fuera del JSON.";
-  let fallos = 0;
-  for (let i = 0; i < specs.length; i++) {
-    if (CANCEL_REQUESTED) break;
-    const sp = specs[i];
-    msg.textContent = "Creando idea " + (i + 1) + " de " + specs.length + "…";
-    const ctx = sp.parte > 1 ? " Es la parte " + sp.parte + " de 3 de la trilogía «" + (sagaTitulo[sp.grupo] || "") + "». Continúa esta premisa: " + (premisaSaga[sp.grupo] || "") : (sp.parte === 1 ? " Es la parte 1 de una trilogía." : "");
-    const prompt = "Inventa una " + sp.formato + " original en español del género " + sp.gen + ". Orientación: " + sp.orient + ". Intensidad: " + sp.intens + ". Punto de vista: " + sp.pov + "." + ctx +
-      " Sin personas reales ni marcas. Devuelve {\"titulo\":\"...\",\"premisa\":\"4 a 6 frases con protagonista, conflicto, tono y final abierto\"}.";
-    let raw = "";
-    try { raw = await runPrompt(prompt, "default", SIS, { maxTokens: 800 }); } catch (e) { raw = ""; }
-    let obj = null;
-    obj = extraerJsonIA(raw);
-    if (!obj || !obj.premisa) { fallos++; continue; }
-    const titulo = String(obj.titulo || "Libro " + (i + 1)).trim();
-    if (sp.parte === 1) { sagaTitulo[sp.grupo] = titulo; premisaSaga[sp.grupo] = obj.premisa; }
-    const nb = makeBook(sp.parte ? titulo + " (parte " + sp.parte + " de 3)" : titulo, { numCaps: 30 });
-    nb.modo = "manual";
-    nb.bible.braindump = obj.premisa;
-    nb.bible.genero = [sp.gen]; nb.bible.subgenero = [];
-    nb.bible.lgbtTipos = [sp.orient]; nb.bible.lgbt = sp.orient !== "Heterosexual";
-    nb.bible.formato = sp.formato; nb.bible.intensidad = sp.intens; nb.bible.pov = sp.pov; nb.bible.tiempo = "pasado";
-    nb.bible.trilogia = sp.parte ? { grupo: sp.grupo, parte: sp.parte, total: 3 } : null;
-    DB_BOOKS.libros.push(nb);
-    nuevos.push(nb);
+  const v = validarNumeroLote($("#loteTotalInp").value);
+  if (!v.ok) { if (msg) msg.textContent = v.error; return; }
+  if (loteActivo()) {
+    if (msg) msg.textContent = "Ya hay un «" + LOTE_TITULO + "» en marcha (" + textoEstadoLote(loteActivo().loteAutomatizado) + "). Paúsalo o cancélalo antes de empezar otro.";
+    pintarEstadoLote();
+    return;
   }
+  const est = estimacionLote(v.total);
+  if (!window.confirm("Voy a preparar el «" + LOTE_TITULO + "» con " + v.total + " libro(s), cada uno entero solo: idea, Biblia y personajes, escaleta, capítulos, revisión y carátula.\n\n" + est.texto + "\n\nNecesita el ordenador encendido, LM Studio abierto y esta pestaña abierta. ¿Lo preparo?")) {
+    if (msg) msg.textContent = "Cancelado. No he creado nada.";
+    return;
+  }
+  if (v.grande && !window.confirm("Confirmación extra: son " + v.total + " libros, ni uno más ni uno menos. ¿Seguro que no se te ha colado un cero de más?")) {
+    if (msg) msg.textContent = "Cancelado. No he creado nada.";
+    return;
+  }
+  const titulo = nombreLoteAutomatizado(DB_BOOKS.libros.map(b => b.titulo));
+  const control = makeBook(titulo, { numCaps: 1 });
+  control.modo = "manual";
+  control.bible.braindump = "Libro de control del lote: aquí se guarda el estado del «" + LOTE_TITULO + "» (" + v.total + " libros pedidos). Los libros del lote son independientes, con su propio título.";
+  const vueltaTxt = ($("#loteVueltaInp") && $("#loteVueltaInp").value) || "";
+  const fechaVuelta = vueltaTxt ? new Date(vueltaTxt + "T12:00:00").getTime() : 0;
+  control.loteAutomatizado = estadoLote({
+    total: v.total, creadoEl: Date.now(), desatendido: true, fechaVuelta: fechaVuelta,
+    diario: anotarDiarioLote([], "Lote arrancado en modo desatendido: " + v.total +
+      " libro(s) pedidos. No pediré ayuda a mitad; si un destino de guardado falla usaré el siguiente de la cadena, y si un libro se atasca lo saltaré y seguiré."),
+  });
+  DB_BOOKS.libros.push(control);
   saveStore();
-  scheduleDiskSave(nuevos.map(b => b.id));
-  // Se encola el libro entero, en orden: Biblia, escaleta, capítulos y revisión final. Un libro termina antes de empezar el siguiente
-  let pasos = 0;
-  nuevos.forEach(b => { pasos += encolarFaltasDeLibro(b) || 0; });
-  renderSidebar && renderSidebar();
-  msg.textContent = "✓ " + nuevos.length + " libro(s) creados" + (fallos ? " (" + fallos + " idea(s) no salieron bien y se saltaron)" : "") + ". En cola: " + pasos + " paso(s) (Biblia, escaleta, capítulos y revisión).";
+  scheduleDiskSave([control.id]);
+  if (typeof renderSidebar === "function") renderSidebar();
+  switchToBook(control);   // el título que ve David es el del lote
+  pintarEstadoLote();
+  if (msg) msg.textContent = "📚 " + textoEstadoLote(control.loteAutomatizado);
+  mostrarEnBarra("📚 " + LOTE_TITULO + ": " + v.total + " libro(s), uno detrás de otro.");
+  ejecutarLoteAutomatizado(control);
 }
-$("#btnLoteIdeas").onclick = () => { if (bloqueoIncompletos("Lote de libros")) return; prepararLote(); };
+function reanudarLoteAutomatizado() {
+  pintarEstadoLote();
+  const control = loteActivo();
+  if (!control) return;
+  const s = estadoLote(control.loteAutomatizado);
+  if (s.pausado) { mostrarEnBarra("📚 " + textoEstadoLote(s) + " Pulsa «▶ Reanudar lote» en Ideas cuando quieras seguir."); return; }
+  mostrarEnBarra("📚 " + textoEstadoLote(s) + " Continúo donde iba.");
+  ejecutarLoteAutomatizado(control);
+}
+$("#btnLoteIdeas").onclick = () => { if (bloqueoIncompletos(LOTE_TITULO)) return; prepararLote(); };
+$("#btnLotePausa").onclick = () => {
+  const control = loteActivo();
+  if (!control) return;
+  const s = estadoLote(control.loteAutomatizado);
+  control.loteAutomatizado = { ...s, pausado: !s.pausado };
+  guardarEstadoLote(control);
+  mostrarEnBarra("📚 " + textoEstadoLote(control.loteAutomatizado));
+  if (s.pausado) ejecutarLoteAutomatizado(control);   // estaba en pausa: reanudar
+};
+$("#btnLoteCancelar").onclick = () => {
+  const control = loteActivo();
+  if (!control) return;
+  const s = estadoLote(control.loteAutomatizado);
+  if (!window.confirm("¿Cancelar el «" + LOTE_TITULO + "»? Van " + s.completados + " de " + s.total + " terminados. Los libros ya creados quedan en tu biblioteca; no se crean más.")) return;
+  control.loteAutomatizado = { ...s, cancelado: true, pausado: false };
+  guardarEstadoLote(control);
+  mostrarEnBarra("📚 " + textoEstadoLote(control.loteAutomatizado));
+};
+pintarEstadoLote();
+
 // Traducción por bloques de párrafos. Si un bloque sale vacío o demasiado corto, se deja el original y se cuenta.
 const IDIOMAS_TRAD = [["en", "inglés"], ["it", "italiano"]];
 let TRAD_FALLOS = 0;
@@ -7042,13 +7406,13 @@ function partirLibroHumanizado(texto, totalCapitulos) {
   return { ok: true, capitulos: capitulos };
 }
 
-// src/backup.js — V534
+// src/backup.js — V535
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-const BACKUP_VERSION = "V534";
+const BACKUP_VERSION = "V535";
 const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 function snapshotId(fechaIso) {
@@ -7296,7 +7660,7 @@ function informeDestinosCopia(resultados) {
   }).join(" · ");
 }
 
-// V534: borrar un libro exige copia previa buena. David pidió quitar
+// V535: borrar un libro exige copia previa buena. David pidió quitar
 // el botón «Borrar libro» de la cabecera (pegado a Guardar, se podía
 // pulsar por accidente); el borrado vive ahora en la ficha del libro
 // en Biblioteca, con confirmación en dos pasos y esta copia previa
@@ -7852,7 +8216,7 @@ function informeExportadoEnCarpetas(resultados, nombre) {
   return partes.join(". ");
 }
 
-// src/drive.js — V534
+// src/drive.js — V535
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -7862,7 +8226,7 @@ const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 const DRIVE_APP_PROP_KEY = "irisAlcazar";
 const DRIVE_APP_PROP_VALUE = "copia-drive";
-const DRIVE_VERSION = "V534";
+const DRIVE_VERSION = "V535";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json
@@ -8013,7 +8377,7 @@ function clientIdValido(id) {
   return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(id || "").trim());
 }
 
-// src/storage.js — V534
+// src/storage.js — V535
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -9011,7 +9375,7 @@ function resumenTokens(lista) {
   return total;
 }
 
-// src/jsonia.js — V534
+// src/jsonia.js — V535
 // JSON de la IA sin atascos. Fallo real de David (2026-12-11 19:43):
 // en la revisión automática, etapa 2/4 RAE cap. 4, el modelo local
 // respondió pero no como JSON válido; el ciclo entero se paró y la
@@ -9020,7 +9384,7 @@ function resumenTokens(lista) {
 // devuelva el modelo, escalada al momento (reparar → reintento con
 // instrucción correctiva → trozos más pequeños, con tope de
 // intentos) y salto de lo que se resista para seguir con el resto.
-const JSONIA_VERSION = "V534";
+const JSONIA_VERSION = "V535";
 
 // Se añade al prompt cuando la respuesta anterior no era JSON válido.
 // Nunca se reintenta la petición idéntica.
@@ -9314,7 +9678,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
   return { hechos, saltados };
 }
 
-// src/revision.js — V534
+// src/revision.js — V535
 // Revisión automática del libro (continuidad + RAE + lector 0), lógica
 // pura sin DOM: caché por hash, deduplicación y verificación de fallos,
 // correcciones por fragmentos verificados, parada temprana e informe.
@@ -9330,7 +9694,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
 // comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
 // tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
 // no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
-const REVISION_VERSION = "V534";
+const REVISION_VERSION = "V535";
 const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
 
 // Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
@@ -9620,13 +9984,13 @@ function trocearPorParrafos(texto, maxChars) {
   return bloques;
 }
 
-// src/actualizacion.js — V534
+// src/actualizacion.js — V535
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-const ACTUALIZACION_VERSION = "V534";
+const ACTUALIZACION_VERSION = "V535";
 
 function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -9835,7 +10199,7 @@ function debeAvisarFalloActualizacion(ultimoAviso, version, motivo) {
     String(ultimoAviso.motivo || "") === String(motivo || ""));
 }
 
-// src/ordenes.js — V534
+// src/ordenes.js — V535
 // Recuadro «💬 Dile a la IA qué hacer»: David escribe una orden con
 // sus palabras («revísame todos», «continúa con todos los capítulos
 // que faltan», «hazme la carátula de todos») y la app la convierte en
@@ -9846,7 +10210,7 @@ function debeAvisarFalloActualizacion(ultimoAviso, version, motivo) {
 // navegador (recuadro, llamada al motor, confirmación y encolado)
 // vive en src/glue.js. Nada se encola sin que David pulse «Hacerlo»,
 // y ninguna orden puede borrar libros ni texto.
-const ORDENES_VERSION = "V534";
+const ORDENES_VERSION = "V535";
 
 // Acciones reales de la app a las que puede llevar una orden. btnId es
 // el trabajo de la cola existente que la ejecuta sobre cada libro
@@ -10337,7 +10701,7 @@ function parseEstadoMovil(contenido) {
   return [];
 }
 
-// src/onedrive.js — V534
+// src/onedrive.js — V535
 // Copia automática en OneDrive (pura, sin DOM): validación de Client
 // IDs, URL de autorización OAuth con PKCE, nombres, rotación segura y
 // mensajes de error. La conexión (ventana de Microsoft, intercambio
@@ -10351,7 +10715,7 @@ function parseEstadoMovil(contenido) {
 // 10 + 1/hora 24 h + 1/día 14 días borrando solo copias de la app.
 // Ámbito mínimo: Files.ReadWrite.AppFolder (la app solo ve su
 // carpeta de aplicación en OneDrive, «Aplicaciones/Iris Alcázar»).
-const ONEDRIVE_VERSION = "V534";
+const ONEDRIVE_VERSION = "V535";
 const ONEDRIVE_SCOPE =
   "https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access";
 const ONEDRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
@@ -10499,7 +10863,7 @@ function mensajeErrorOneDrive(error) {
   return "No se pudo guardar la copia en OneDrive" + (status ? " (error " + status + ")" : "") + ". Se reintentará solo en el siguiente minuto.";
 }
 
-// src/progreso.js — V534
+// src/progreso.js — V535
 // Progreso visible de la escaleta (orden de David 2026-12-11 20:01:
 // «aqui tiene que poner por que capitulo va creando la escaleta»).
 // La escaleta se genera por bloques (una llamada al motor por bloque
@@ -10511,7 +10875,7 @@ function mensajeErrorOneDrive(error) {
 // guarda en el libro (sobrevive a pausa, guardado de cada minuto y
 // actualización automática con reanudación). La parte de navegador
 // (tarjeta, barra y pintado) vive en index.html.
-const PROGRESO_VERSION = "V534";
+const PROGRESO_VERSION = "V535";
 
 function enteroSeguro(v, defecto) {
   const n = Math.floor(+v);
@@ -10599,7 +10963,7 @@ function debeContinuarEscaleta(marca, total, escenasGuardadas) {
   return enteroSeguro(escenasGuardadas, 0) >= hechas;
 }
 
-// src/partes.js — V534
+// src/partes.js — V535
 // David (2026-12-12): «que se guarde en el ordenador, no en la
 // memoria del explorador, que vaya haciendo de a poco todos los
 // trabajos o los divida por partes las que necesite».
@@ -10616,7 +10980,7 @@ function debeContinuarEscaleta(marca, total, escenasGuardadas) {
 //    Drive/OneDrive, aviso ignorado, perfil) se guarda también en
 //    `_ajustes.json` dentro de las carpetas. Sin claves ni tokens:
 //    solo ajustes. El navegador queda como caché temporal.
-const PARTES_VERSION = "V534";
+const PARTES_VERSION = "V535";
 const AJUSTES_FILE = "_ajustes.json";
 
 // ---------- Trabajos por partes ----------
@@ -10822,7 +11186,318 @@ function textoDondeSeGuarda(hayCarpeta) {
     : "Todavía no hay carpeta de tu ordenador conectada: de momento solo hay caché en este navegador. Conecta tu carpeta y todo pasará a guardarse en tu ordenador, poco a poco y por partes.";
 }
 
-// src/glue.js — V534 (solo navegador, lo inyecta build.mjs en index.html)
+// src/lote.js — V535
+// David (2026-12-12): lote de libros automatizado. Él elige el
+// número de libros («diez, veinte, cien, mil, diez mil, los que
+// sea»), el trabajo se titula «Lote de libros automatizado» (nunca
+// un «Libro 32» opaco) y cada libro se hace entero solo: idea →
+// libro independiente → Biblia y personajes → escaleta → escribir
+// → revisión → carátula. Piezas puras, sin DOM: el orquestador que
+// crea y encola vive en el script principal y guarda el estado del
+// lote en el libro de control, así sobrevive a recargas y a la
+// actualización automática sin duplicar libros ni capítulos.
+const LOTE_VERSION = "V535";
+const LOTE_TITULO = "Lote de libros automatizado";
+// A partir de aquí el lote es «grande»: confirmación extra con el
+// número exacto, para que un cero de más no lance miles sin querer.
+const LOTE_GRANDE = 100;
+
+// Fases de cada libro del lote, en orden. La Biblia incluye los
+// personajes (sinopsis + personajes es lo que exige faltasLibro).
+const LOTE_FASES = [
+  { id: "idea", label: "Idea", btn: null },
+  { id: "biblia", label: "Biblia y personajes", btn: "btnExtractBibleFull" },
+  { id: "escaleta", label: "Escaleta", btn: "btnGenChaptersOutline" },
+  { id: "escribir", label: "Escribiendo capítulos", btn: "btnAutoWriteBook" },
+  { id: "revision", label: "Revisión", btn: "btnRunAllThreeTotal" },
+  { id: "caratula", label: "Carátula", btn: "btnGenCoverArt" },
+];
+
+function faseDeBtnLote(btnId) {
+  const f = LOTE_FASES.find(function (x) { return x.btn === btnId; });
+  return f ? f.label : "";
+}
+
+// Título del libro de control del lote: exactamente «Lote de libros
+// automatizado»; si ya existe otro, «… 2», «… 3», etc.
+function nombreLoteAutomatizado(titulosExistentes) {
+  const usados = new Set((Array.isArray(titulosExistentes) ? titulosExistentes : [])
+    .map(function (t) { return String(t || "").trim().toLowerCase(); }));
+  if (!usados.has(LOTE_TITULO.toLowerCase())) return LOTE_TITULO;
+  let n = 2;
+  while (usados.has((LOTE_TITULO + " " + n).toLowerCase())) n++;
+  return LOTE_TITULO + " " + n;
+}
+
+// Número libre de libros: sin tope artificial. Solo se exige un
+// entero positivo; los lotes grandes piden confirmación extra.
+function validarNumeroLote(valor) {
+  const total = Math.floor(Number(valor));
+  if (!isFinite(total) || total < 1) {
+    return { ok: false, total: 0, grande: false, error: "Escribe cuántos libros quieres hacer: 10, 20, 100, 1000… los que sea." };
+  }
+  return { ok: true, total: total, grande: total >= LOTE_GRANDE, error: "" };
+}
+
+// Estimación honesta antes de empezar: cada libro entero (idea,
+// Biblia, escaleta, 30 capítulos, revisión y carátula con el motor
+// local) lleva horas, no minutos, y ocupa su espacio en el disco.
+function estimacionLote(total) {
+  const n = Math.max(0, Math.floor(Number(total) || 0));
+  const horasMin = n * 1.5, horasMax = n * 4;
+  const mbMin = n * 1, mbMax = n * 5;
+  function tiempo(h) {
+    if (h < 48) return Math.round(h) + " horas";
+    if (h < 24 * 60) return Math.round(h / 24) + " días";
+    if (h < 24 * 365) return Math.round(h / (24 * 30)) + " meses";
+    return (h / (24 * 365)).toFixed(1).replace(".", ",") + " años";
+  }
+  function espacio(mb) {
+    if (mb < 1024) return Math.round(mb) + " MB";
+    return (mb / 1024).toFixed(1).replace(".", ",") + " GB";
+  }
+  return {
+    total: n,
+    texto: n + " libro(s): con el motor local cada uno lleva horas, así que el lote entero puede tardar entre " +
+      tiempo(horasMin) + " y " + tiempo(horasMax) + " de ordenador encendido, y ocupar entre " +
+      espacio(mbMin) + " y " + espacio(mbMax) + " en tus carpetas. Se hacen uno detrás de otro: los primeros salen terminados antes y puedes pausar o cancelar el lote cuando quieras.",
+  };
+}
+
+const LOTE_ORIENT = ["Heterosexual", "Heterosexual", "Heterosexual", "Heterosexual", "Heterosexual", "Heterosexual", "Heterosexual", "Gay (M/M)", "Lesbiana / Sáfica (F/F)", "Bisexual / Pansexual"];
+const LOTE_FORMATOS = ["novela", "novela", "novela", "relatos", "micronovela"];
+const LOTE_INTENS = ["sutil", "moderada", "moderada", "apasionada"];
+const LOTE_POV = ["tercera limitada", "primera", "tercera omnisciente"];
+
+// Especificación del libro número `indice` (0-based) de un lote de
+// `total`, sin construir la lista entera: con 10000 libros no se
+// crea nada de golpe, cada libro nace cuando le toca. ~15 % de los
+// libros van en trilogías de 3, como ya hacía el lote.
+function specLoteEn(indice, total, generos) {
+  const i = Math.max(0, Math.floor(Number(indice) || 0));
+  const n = Math.max(1, Math.floor(Number(total) || 1));
+  const gens = Array.isArray(generos) && generos.length ? generos : ["Ficción"];
+  const nTril = Math.round(n * 0.15 / 3);
+  const enTrilogia = i < nTril * 3;
+  const grupo = enTrilogia ? "T" + (Math.floor(i / 3) + 1) : null;
+  const parte = enTrilogia ? (i % 3) + 1 : 0;
+  // Género rotando por libro (las 3 partes de una trilogía comparten)
+  const gIdx = enTrilogia ? Math.floor(i / 3) : nTril + (i - nTril * 3);
+  return {
+    indice: i,
+    gen: gens[gIdx % gens.length],
+    grupo: grupo,
+    parte: parte,
+    orient: LOTE_ORIENT[i % LOTE_ORIENT.length],
+    formato: LOTE_FORMATOS[i % LOTE_FORMATOS.length],
+    intens: LOTE_INTENS[i % LOTE_INTENS.length],
+    pov: LOTE_POV[i % LOTE_POV.length],
+  };
+}
+
+// Título sin repetir contra la biblioteca y dentro del lote
+// (comparando sin acentos ni mayúsculas). Si choca, «Título (2)».
+function tituloUnicoLote(titulo, existentes) {
+  const base = String(titulo || "").trim() || "Libro sin título";
+  const clave = function (t) {
+    return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
+  };
+  const usados = new Set((Array.isArray(existentes) ? existentes : []).map(clave));
+  if (!usados.has(clave(base))) return base;
+  let n = 2;
+  while (usados.has(clave(base + " (" + n + ")"))) n++;
+  return base + " (" + n + ")";
+}
+
+// Estado del lote, guardable tal cual en el libro de control.
+// `siguiente` es el próximo índice por crear; `actual` el libro en
+// curso (si se recarga a mitad, se continúa ese, no se crea otro).
+function estadoLote(entrada) {
+  const e = entrada && typeof entrada === "object" ? entrada : {};
+  const total = Math.max(0, Math.floor(Number(e.total) || 0));
+  const creados = (Array.isArray(e.creados) ? e.creados : [])
+    .filter(function (c) { return c && c.id; })
+    .map(function (c) { return { id: String(c.id), titulo: String(c.titulo || "") }; });
+  const completados = Math.min(total, Math.max(0, Math.floor(Number(e.completados) || 0)));
+  const actual = e.actual && e.actual.bookId
+    ? {
+        indice: Math.max(0, Math.floor(Number(e.actual.indice) || 0)),
+        bookId: String(e.actual.bookId),
+        titulo: String(e.actual.titulo || ""),
+        fase: String(e.actual.fase || ""),
+      }
+    : null;
+  return {
+    total: total,
+    siguiente: Math.min(total, Math.max(creados.length, Math.floor(Number(e.siguiente) || 0))),
+    completados: completados,
+    fallos: Math.max(0, Math.floor(Number(e.fallos) || 0)),
+    pausado: !!e.pausado,
+    cancelado: !!e.cancelado,
+    terminado: total > 0 && completados + Math.max(0, Math.floor(Number(e.fallos) || 0)) + (e.reintentoFinal ? (Array.isArray(e.saltados) ? e.saltados.length : 0) : 0) >= total,
+    actual: actual,
+    creados: creados,
+    saga: e.saga && typeof e.saga === "object" ? e.saga : {},
+    // Modo desatendido: diario de a bordo, libros saltados por
+    // resistentes, intentos por libro y fecha de vuelta de David.
+    diario: (Array.isArray(e.diario) ? e.diario : []).slice(-200)
+      .map(function (x) { return { hora: Number(x && x.hora) || 0, texto: String((x && x.texto) || "").slice(0, 300) }; })
+      .filter(function (x) { return x.texto; }),
+    saltados: (Array.isArray(e.saltados) ? e.saltados : [])
+      .filter(function (x) { return x && x.id; })
+      .map(function (x) { return { id: String(x.id), titulo: String(x.titulo || ""), motivo: String(x.motivo || "").slice(0, 200) }; }),
+    intentos: e.intentos && typeof e.intentos === "object" ? e.intentos : {},
+    desatendido: e.desatendido !== false,
+    reintentoFinal: !!e.reintentoFinal,
+    fechaVuelta: Number(e.fechaVuelta) || 0,
+    creadoEl: Number(e.creadoEl) || 0,
+    actualizado: Number(e.actualizado) || 0,
+  };
+}
+
+// Texto de estado siempre visible en la tarjeta del lote.
+function textoEstadoLote(entrada) {
+  const s = estadoLote(entrada);
+  if (!s.total) return LOTE_TITULO + ": todavía no hay ningún lote en marcha.";
+  if (s.cancelado) {
+    return LOTE_TITULO + ": cancelado. Terminados " + s.completados + " de " + s.total +
+      " libro(s); los creados quedan en tu biblioteca.";
+  }
+  if (s.terminado) {
+    return LOTE_TITULO + ": terminado ✓ " + s.completados + " de " + s.total + " libro(s)" +
+      (s.fallos ? " (" + s.fallos + " idea(s) fallaron y se saltaron)" : "") + ".";
+  }
+  const enCurso = s.actual
+    ? " · libro " + (s.actual.indice + 1) + " de " + s.total + " «" + s.actual.titulo + "»" +
+      (s.actual.fase ? " — " + s.actual.fase : "")
+    : " · libro " + Math.min(s.total, s.siguiente + 1) + " de " + s.total;
+  return LOTE_TITULO + (s.pausado ? " (en pausa)" : "") + ": " + s.completados + " de " + s.total +
+    " libro(s) terminados" + enCurso + ".";
+}
+
+// ---------- Modo desatendido (V535) ----------
+// David se va de viaje y deja el ordenador trabajando: la app hace
+// todo sola, sin pedirle ayuda a mitad, y al volver no debe
+// encontrarse todo lleno de fallos. Cadena de guardado de reserva,
+// decisiones seguras registradas en un diario de a bordo, libros
+// resistentes que se saltan y se reintentan al final, y parada de
+// generación solo si NINGÚN destino puede guardar.
+
+// Orden de la cadena de reserva: disco principal → demás carpetas
+// (segunda, OneDrive/Drive, extras) → nubes OAuth → «Exportados»
+// de cualquier carpeta que responda → correo listo en Drive (Cuqui
+// lo manda cada 15 min) → descarga automática del navegador.
+const CADENA_RESERVA_GUARDADO = [
+  "disco principal",
+  "demás carpetas de copia (segunda, OneDrive, Drive, extras)",
+  "nubes conectadas en la app (Drive/OneDrive)",
+  "copia en «Exportados» de cualquier carpeta que responda",
+  "archivo listo en Drive para el correo automático de Cuqui",
+  "descarga automática del navegador",
+];
+
+// Con los resultados por destino decide: ¿hay dónde guardar? Un
+// destino que falla no para el lote; solo se para de generar si
+// ninguno puede guardar (no escribir en el vacío).
+function cadenaReservaDestinos(resultados) {
+  const lista = Array.isArray(resultados) ? resultados : [];
+  const okEn = lista.filter(function (r) { return r && (r.ok === true || r.ok === "sin-cambios"); })
+    .map(function (r) { return r.etiqueta || r.id; });
+  const fallidos = lista.filter(function (r) { return r && r.ok !== true && r.ok !== "sin-cambios"; })
+    .map(function (r) { return { id: r.id, etiqueta: r.etiqueta || r.id, motivo: String(r.motivo || "falló") }; });
+  return {
+    hayDondeGuardar: okEn.length > 0,
+    okEn: okEn,
+    fallidos: fallidos,
+    pararGeneracion: okEn.length === 0,
+  };
+}
+
+// Espera creciente para reintentar un destino caído: 1, 2, 5, 15,
+// 30 y 60 minutos como máximo. Sin bucles quemando días.
+function esperaReintentoDestino(intentos) {
+  const pasos = [1, 2, 5, 15, 30, 60];
+  const i = Math.max(0, Math.floor(Number(intentos) || 0));
+  return pasos[Math.min(i, pasos.length - 1)] * 60000;
+}
+
+// Diario de a bordo del lote: qué hizo, qué falló y qué decidió
+// sin David delante. Se guarda en el libro de control (ordenador)
+// y se le enseña al volver. Tope de entradas para no crecer sin fin.
+function anotarDiarioLote(diario, texto, ahora) {
+  const lista = Array.isArray(diario) ? diario.slice() : [];
+  const t = String(texto || "").trim().slice(0, 300);
+  if (t) lista.push({ hora: Number(ahora) || Date.now(), texto: t });
+  return lista.slice(-200);
+}
+
+function textoDiarioLote(diario, maximo) {
+  const lista = Array.isArray(diario) ? diario : [];
+  const n = Math.max(1, Math.floor(Number(maximo) || 12));
+  return lista.slice(-n).map(function (e) {
+    const f = new Date(Number(e.hora) || 0);
+    const hh = String(f.getHours()).padStart(2, "0") + ":" + String(f.getMinutes()).padStart(2, "0");
+    return hh + " · " + e.texto;
+  }).join("\n");
+}
+
+// Decisión segura por defecto en desatendido: nada bloqueante
+// espera un clic. Lo destructivo simplemente no se hace; lo demás
+// sigue por el camino seguro y queda anotado en el diario.
+function decisionDesatendido(situacion) {
+  const s = String(situacion || "");
+  if (/borrar|eliminar|sustituir|sobrescribir/i.test(s)) {
+    return { accion: "no-hacer", texto: "En desatendido no hago acciones destructivas: «" + s + "» queda sin hacer y anotado." };
+  }
+  if (/confirm|diálogo|dialogo|pregunta/i.test(s)) {
+    return { accion: "seguir-seguro", texto: "Sin David delante no espero confirmación: sigo por el camino seguro y lo anoto en el diario." };
+  }
+  return { accion: "seguir", texto: "Sigo trabajando y lo anoto en el diario de a bordo." };
+}
+
+// Libro resistente: tras varios fallos seguidos se salta, se anota
+// y se sigue con el siguiente; se reintenta al final del lote.
+const LOTE_MAX_FALLOS_LIBRO = 3;
+function registrarFalloLibroLote(estado, bookId, titulo, motivo) {
+  const s = estadoLote(estado);
+  const intentos = Object.assign({}, s.intentos || {});
+  intentos[bookId] = (Number(intentos[bookId]) || 0) + 1;
+  const saltar = intentos[bookId] >= LOTE_MAX_FALLOS_LIBRO;
+  const saltados = (s.saltados || []).slice();
+  if (saltar && !saltados.some(function (x) { return x.id === bookId; })) {
+    saltados.push({ id: String(bookId), titulo: String(titulo || ""), motivo: String(motivo || "falló varias veces").slice(0, 200) });
+  }
+  return {
+    estado: Object.assign({}, s, { intentos: intentos, saltados: saltados }),
+    intentos: intentos[bookId],
+    saltar: saltar,
+  };
+}
+
+// Ritmo real y estimación honesta: libros/día desde que empezó y,
+// si David puso fecha de vuelta, cuántos llevará para entonces.
+function ritmoLote(entrada, ahora, fechaVuelta) {
+  const s = estadoLote(entrada);
+  const t = Number(ahora) || Date.now();
+  const desde = s.creadoEl || t;
+  const dias = Math.max(1 / 24, (t - desde) / 86400000);
+  const porDia = s.completados / dias;
+  let alVolver = null;
+  const fv = Number(fechaVuelta) || 0;
+  if (fv > t && porDia > 0) {
+    alVolver = Math.min(s.total, s.completados + Math.floor(porDia * ((fv - t) / 86400000)));
+  }
+  return {
+    librosPorDia: Math.round(porDia * 10) / 10,
+    alVolver: alVolver,
+    texto: s.completados
+      ? "Ritmo real: " + (Math.round(porDia * 10) / 10) + " libro(s)/día" +
+        (alVolver !== null ? " · a este ritmo, al volver llevará unos " + alVolver + " de " + s.total + "." : ".")
+      : "Ritmo real: aún sin libros terminados para calcularlo.",
+  };
+}
+
+// src/glue.js — V535 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -11480,88 +12155,53 @@ async function niaGuardarDestinosCopia(plan, alPaso) {
     extrasPlan.forEach(function (d) { resultados.push(fn(d)); });
   };
   const paso = typeof alPaso === "function" ? alPaso : function () {};
-  // Carpeta principal + segunda espejo: un solo guardado escribe lo
-  // mismo en las dos (writeFileIn). Si la segunda falla, la
-  // principal ya quedó guardada y se dice tal cual.
-  if (!porId.principal.disponible && !porId.segunda.disponible) {
-    resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: false, motivo: porId.principal.motivo });
-    resultados.push({ id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
-    pushExtras(function (d) {
-      return { id: d.id, etiqueta: d.etiqueta, ok: false,
-        motivo: d.disponible ? "sin carpeta principal con permiso no se puede escribir en las demás carpetas" : d.motivo };
-    });
-  } else if (!porId.principal.disponible) {
-    resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: false, motivo: porId.principal.motivo });
-    resultados.push({ id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false,
-      motivo: "sin carpeta principal con permiso no se puede escribir en la segunda" });
-    pushExtras(function (d) {
-      return { id: d.id, etiqueta: d.etiqueta, ok: false,
-        motivo: d.disponible ? "sin carpeta principal con permiso no se puede escribir en las demás carpetas" : d.motivo };
+  // V535 cadena de reserva: principal → segunda → extras, cada
+  // una por su lado. Si la principal no responde se guarda en las
+  // demás; solo se da por fallido si ninguna carpeta puede guardar.
+  const carpetasPlan = [porId.principal, porId.segunda, ...extrasPlan];
+  if (!carpetasPlan.some(function (d) { return d.disponible; })) {
+    carpetasPlan.forEach(function (d) {
+      resultados.push({ id: d.id, etiqueta: d.etiqueta, ok: false, motivo: d.motivo });
     });
   } else {
-    paso("⏳ Guardando en " + porId.principal.etiqueta +
-      (porId.segunda.disponible ? " y en la segunda carpeta…" : "…"));
+    paso("⏳ Guardando en tus carpetas (disco primero, y si un destino falla, el siguiente)…");
     await niaCederFrame();
     const r = await conTimeoutCopia(
-      niaGuardarEsperandoLibre(porId.principal.etiqueta,
+      niaGuardarEsperandoLibre("tus carpetas",
         function () { return niaDiscoGuardar({ forzar: false }); }, paso),
       NIA_TIMEOUT_DESTINO_MS);
     if (r.timeout) {
-      resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: "timeout", motivo: r.motivo });
-      resultados.push(porId.segunda.disponible
-        ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: "timeout", motivo: r.motivo }
-        : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
-      pushExtras(function (d) {
-        return d.disponible
+      carpetasPlan.forEach(function (d) {
+        resultados.push(d.disponible
           ? { id: d.id, etiqueta: d.etiqueta, ok: "timeout", motivo: r.motivo }
-          : { id: d.id, etiqueta: d.etiqueta, ok: false, motivo: d.motivo };
+          : { id: d.id, etiqueta: d.etiqueta, ok: false, motivo: d.motivo });
       });
     } else {
       const disco = r.ok ? r.valor : { ok: false, error: r.error };
       if (disco && disco.ok) {
         const estado = disco.sinCambios ? "sin-cambios" : true;
-        resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: estado });
-        // V530: la segunda y cada extra con su propio ✓/✗; el fallo
-        // de una no bloquea ni tapa a las demás ni al disco.
-        const segRes = disco.segunda || null;
-        resultados.push(!porId.segunda.disponible
-          ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo }
-          : segRes && !segRes.ok
-            ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: segRes.error || "no se pudo escribir en la segunda carpeta" }
-            : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: estado });
-        const extrasRes = {};
-        (Array.isArray(disco.extras) ? disco.extras : []).forEach(function (x) { extrasRes[x.id] = x; });
-        pushExtras(function (d) {
-          if (!d.disponible) return { id: d.id, etiqueta: d.etiqueta, ok: false, motivo: d.motivo };
-          const x = extrasRes[d.id];
-          return x && !x.ok
-            ? { id: d.id, etiqueta: d.etiqueta, ok: false, motivo: x.error || "no se pudo escribir en esta carpeta" }
-            : { id: d.id, etiqueta: d.etiqueta, ok: estado };
+        const porDestino = { principal: disco.principal, segunda: disco.segunda };
+        (Array.isArray(disco.extras) ? disco.extras : []).forEach(function (x) { porDestino[x.id] = x; });
+        carpetasPlan.forEach(function (d) {
+          if (!d.disponible) {
+            resultados.push({ id: d.id, etiqueta: d.etiqueta, ok: false, motivo: d.motivo });
+            return;
+          }
+          const x = porDestino[d.id];
+          resultados.push(x && !x.ok
+            ? { id: d.id, etiqueta: d.etiqueta, ok: false, motivo: x.error || "no se pudo escribir en esta carpeta; se guardó en otra de la cadena" }
+            : { id: d.id, etiqueta: d.etiqueta, ok: estado });
         });
       } else if (disco && disco.motivo === "en-curso") {
-        resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: "en-curso", motivo: disco.motivoTexto });
-        resultados.push(porId.segunda.disponible
-          ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: "en-curso", motivo: disco.motivoTexto }
-          : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
-        pushExtras(function (d) {
-          return d.disponible
+        carpetasPlan.forEach(function (d) {
+          resultados.push(d.disponible
             ? { id: d.id, etiqueta: d.etiqueta, ok: "en-curso", motivo: disco.motivoTexto }
-            : { id: d.id, etiqueta: d.etiqueta, ok: false, motivo: d.motivo };
+            : { id: d.id, etiqueta: d.etiqueta, ok: false, motivo: d.motivo });
         });
       } else {
-        const msg = disco && disco.error ? String(disco.error.message || disco.error) : "";
-        const falloEspejo = /pero NO en la segunda carpeta/.test(msg);
-        resultados.push(falloEspejo
-          ? { id: "principal", etiqueta: porId.principal.etiqueta, ok: true }
-          : { id: "principal", etiqueta: porId.principal.etiqueta, ok: false, motivo: niaMotivoDiscoCopia(disco) });
-        resultados.push(porId.segunda.disponible
-          ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false,
-              motivo: falloEspejo ? (typeof ESPEJO_ERROR !== "undefined" && ESPEJO_ERROR ? ESPEJO_ERROR : msg.slice(0, 160))
-                                   : "no se llegó a guardar porque falló la carpeta principal" }
-          : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
-        pushExtras(function (d) {
-          return { id: d.id, etiqueta: d.etiqueta, ok: false,
-            motivo: d.disponible ? "no se llegó a guardar porque falló la carpeta principal" : d.motivo };
+        carpetasPlan.forEach(function (d) {
+          resultados.push({ id: d.id, etiqueta: d.etiqueta, ok: false,
+            motivo: d.disponible ? niaMotivoDiscoCopia(disco) : d.motivo });
         });
       }
     }
@@ -13781,14 +14421,15 @@ const ESTILOS_PORTADA = {
   manga: "Estilo manga o anime juvenil: líneas limpias, ojos expresivos, fondo con profundidad.",
   cuento: "Ilustración de cuento clásico: trazo a tinta con acuarela, aire de libro de cuentos."
 };
-function buildEditorialCoverPromptText() {
-  const title = (CUR_BOOK && CUR_BOOK.titulo) || "Libro sin título";
-  const author = autorConFirma(($("#pubAuthorInp") && $("#pubAuthorInp").value.trim()) || (CUR_BOOK && CUR_BOOK.pub && CUR_BOOK.pub.autor) || "");
-  const genres = ((CUR_BOOK && CUR_BOOK.bible && CUR_BOOK.bible.genero) || []).join(", ") || "Ficción";
-  const subgenres = ((CUR_BOOK && CUR_BOOK.bible && CUR_BOOK.bible.subgenero) || []).join(", ");
+function buildEditorialCoverPromptText(libroLote) {
+  const LIB = libroLote || CUR_BOOK;
+  const title = (LIB && LIB.titulo) || "Libro sin título";
+  const author = autorConFirma((LIB && LIB.pub && LIB.pub.autor) || ($("#pubAuthorInp") && $("#pubAuthorInp").value.trim()) || "");
+  const genres = ((LIB && LIB.bible && LIB.bible.genero) || []).join(", ") || "Ficción";
+  const subgenres = ((LIB && LIB.bible && LIB.bible.subgenero) || []).join(", ");
   const styleVal = ($("#pubStyleSel") && $("#pubStyleSel").value) || "editorial";
   const ratioVal = ($("#pubRatioSel") && $("#pubRatioSel").value) || "3:4";
-  const ideaVal = (($("#pubCoverIdeaTa") && $("#pubCoverIdeaTa").value.trim()) || (CUR_BOOK && CUR_BOOK.bible && (CUR_BOOK.bible.sinopsis || CUR_BOOK.bible.braindump)) || "").slice(0, 450);
+  const ideaVal = ((libroLote ? "" : ($("#pubCoverIdeaTa") && $("#pubCoverIdeaTa").value.trim())) || (LIB && LIB.bible && (LIB.bible.sinopsis || LIB.bible.braindump)) || "").slice(0, 450);
 
   const sinPunto = t => String(t || "").trim().replace(/[.\s]+$/, "");
   const limpio = t => String(t || "").replace(/[\r\n«»"]/g, " ").replace(/\s+/g, " ").trim();
@@ -16876,29 +17517,37 @@ async function writeFileInHandle(handle, name, text) {
   });
 }
 async function writeFileIn(name, text) {
-  // V530: el disco principal primero, sí o sí. Después la segunda y
-  // cada carpeta extra, cada una por su lado: el fallo de una NO
-  // bloquea a las demás ni convierte en fallo el guardado bueno del
-  // disco; queda registrado en su estado para el informe ✓/✗.
-  await writeFileInHandle(DIR_HANDLE, name, text);
-  if (DIR_HANDLE_2 && ESPEJO_OK) {
-    try {
-      await writeFileInHandle(DIR_HANDLE_2, name, text);
-      ESPEJO_ERROR = "";
-    } catch (e) {
-      ESPEJO_ERROR = "guardado en «" + DIR_HANDLE.name + "» pero NO en la segunda carpeta «" +
-        DIR_HANDLE_2.name + "» (OneDrive/Drive): " + String(e && e.message || e).slice(0, 160);
-    }
-  }
+  // V535 modo desatendido — cadena de reserva: disco principal →
+  // segunda → cada carpeta extra, cada una por su lado. Si la
+  // principal falla se sigue con las demás (antes se paraba todo);
+  // solo se da por fallido si NINGUNA carpeta puede guardar.
+  // Devuelve dónde quedó guardado y un handle para verificar.
+  const destinos = [];
+  if (DIR_HANDLE && (typeof FILE_PENDING === "undefined" || !FILE_PENDING)) destinos.push({ handle: DIR_HANDLE, nombre: DIR_HANDLE.name, rol: "principal" });
+  if (DIR_HANDLE_2 && ESPEJO_OK) destinos.push({ handle: DIR_HANDLE_2, nombre: DIR_HANDLE_2.name, rol: "segunda" });
   for (const extra of CARPETAS_EXTRA) {
-    if (!extra.handle || extra.permiso !== "granted") continue;
+    if (extra.handle && extra.permiso === "granted") destinos.push({ handle: extra.handle, nombre: extra.nombre, rol: "extra", extra });
+  }
+  if (!destinos.length) throw new Error("ninguna carpeta de copia disponible para guardar");
+  const okEn = [];
+  let ultimoError = null;
+  for (const d of destinos) {
     try {
-      await writeFileInHandle(extra.handle, name, text);
-      extra.error = "";
+      await writeFileInHandle(d.handle, name, text);
+      okEn.push(d.nombre);
+      if (d.rol === "segunda") ESPEJO_ERROR = "";
+      if (d.extra) d.extra.error = "";
     } catch (e) {
-      extra.error = String(e && e.message || e).slice(0, 160);
+      ultimoError = e;
+      const msg = String(e && e.message || e).slice(0, 160);
+      if (d.rol === "principal") DISCO_ULTIMO_ERROR = msg;
+      if (d.rol === "segunda") ESPEJO_ERROR = "guardado en otra carpeta de la cadena pero NO en la segunda carpeta «" + d.nombre + "»: " + msg;
+      if (d.extra) d.extra.error = msg;
     }
   }
+  if (!okEn.length) throw ultimoError || new Error("no se pudo guardar en ninguna carpeta");
+  const verificacion = destinos.find(d => okEn.includes(d.nombre));
+  return { okEn, handle: verificacion && verificacion.handle, principalOk: okEn.includes(DIR_HANDLE && DIR_HANDLE.name) };
 }
 async function removeEntryEspejo(name) {
   if (DIR_HANDLE_2 && ESPEJO_OK && name) {
@@ -16917,14 +17566,15 @@ async function writeOneBookFile(b) {
   const name = bookFileName(b);
   const prev = BOOK_FILE_NAMES[b.id];
   const texto = diskBookPayload(b);
-  await writeFileIn(name, texto);
-  // Verificación: se relee el archivo y se comprueba que es este libro
+  const guardadoEn = await writeFileIn(name, texto);
+  // Verificación: se relee el archivo de la carpeta que sí guardó
+  // (cadena de reserva V535) y se comprueba que es este libro
   // completo. Un archivo a medias ya no se da por bueno en silencio.
-  const fh = await DIR_HANDLE.getFileHandle(name);
+  const fh = await (guardadoEn.handle || DIR_HANDLE).getFileHandle(name);
   const releido = await (await fh.getFile()).text();
   const d = JSON.parse(releido);
   if (!d || !d.libro || d.libro.id !== b.id) throw new Error("el archivo de «" + (b.titulo || "Sin título") + "» no se escribió completo");
-  if (prev && prev !== name) { try { await DIR_HANDLE.removeEntry(prev); } catch (e) {} await removeEntryEspejo(prev); }
+  if (prev && prev !== name) { try { if (DIR_HANDLE) await DIR_HANDLE.removeEntry(prev); } catch (e) {} await removeEntryEspejo(prev); }
   BOOK_FILE_NAMES[b.id] = name;
   DISCO_HASH_LIBROS[b.id] = hashLibroDisco(b);
 }
@@ -16936,12 +17586,18 @@ function writeToDisk() {
   DISK_QUEUE = job.catch(() => {});
   return job;
 }
+function hayDestinoCarpeta() {
+  // V535: basta UNA carpeta que responda (principal, segunda o
+  // extra) para guardar; la cadena de reserva hace el resto.
+  return !!((DIR_HANDLE && !FILE_PENDING) || (DIR_HANDLE_2 && ESPEJO_OK) ||
+    CARPETAS_EXTRA.some(x => x.handle && x.permiso === "granted"));
+}
 async function writeDirtyNow() {
   // V532: en rescate con 0 palabras, el vacío no pisa el disco.
   if (typeof debeBloquearGuardadoPorRescate === "function" &&
       debeBloquearGuardadoPorRescate(window.NIA_RESCATE_PENDIENTE, DB_BOOKS.libros)) return;
-  if (!DIR_HANDLE || FILE_PENDING) return;
-  if (!DISCO_CARGADO) return;   // V512: primero leer y fusionar la carpeta, luego escribir
+  if (!hayDestinoCarpeta()) return;
+  if (DIR_HANDLE && !FILE_PENDING && !DISCO_CARGADO) return;   // V512: primero leer y fusionar la carpeta, luego escribir
   if (window.NIA_RESCATE_PENDIENTE && window.NIA_RESCATE_PENDIENTE.bloquearEscrituraDisco) return;   // V516: perfil vacío en rescate, no pisar el disco
   const ids = [...DIRTY_IDS];
   if (!ids.length) return;
@@ -16988,10 +17644,10 @@ setInterval(async () => {
 function scheduleDiskSave(ids) {
   if (typeof debeBloquearGuardadoPorRescate === "function" &&
       debeBloquearGuardadoPorRescate(window.NIA_RESCATE_PENDIENTE, DB_BOOKS.libros)) return;
-  if (!DIR_HANDLE) return;
+  if (!hayDestinoCarpeta()) return;
   const list = ids && ids.length ? ids : DB_BOOKS.libros.map(x => x.id);
   list.forEach(id => DIRTY_IDS.add(id));
-  if (FILE_PENDING) { DIRTY = true; return; }
+  if (DIR_HANDLE && FILE_PENDING && !hayDestinoCarpeta()) { DIRTY = true; return; }
   clearTimeout(DISK_TIMER);
   DISK_TIMER = setTimeout(async () => {
     try { await writeToDisk(); marcarCarpetaOk(); }
@@ -17159,8 +17815,10 @@ function niaDiscoPintar() {
 async function niaDiscoGuardar(opts) {
   opts = opts || {};
   if (DISCO_EN_CURSO) return { ok: false, motivo: "en-curso" };
-  if (!DIR_HANDLE || FILE_PENDING) { niaDiscoPintar(); return { ok: false, motivo: DIR_HANDLE ? "pendiente-permiso" : "sin-carpeta" }; }
-  if (!DISCO_CARGADO) return { ok: false, motivo: "cargando-carpeta" };   // V512: nunca pisar el disco con un estado sin fusionar
+  // V535 cadena de reserva: si la principal no responde pero otra
+  // carpeta sí, se guarda ahí; solo se para si ninguna puede.
+  if (!hayDestinoCarpeta()) { niaDiscoPintar(); return { ok: false, motivo: DIR_HANDLE ? "pendiente-permiso" : "sin-carpeta" }; }
+  if (DIR_HANDLE && !FILE_PENDING && !DISCO_CARGADO) return { ok: false, motivo: "cargando-carpeta" };   // V512: nunca pisar el disco con un estado sin fusionar
   if (window.NIA_RESCATE_PENDIENTE && window.NIA_RESCATE_PENDIENTE.bloquearEscrituraDisco) return { ok: false, motivo: "rescate-perfil-vacio" };   // V516
   // V532: rescate por historial con 0 palabras: tampoco se guarda.
   if (typeof debeBloquearGuardadoPorRescate === "function" &&
@@ -17170,6 +17828,7 @@ async function niaDiscoGuardar(opts) {
   DISCO_EN_CURSO = true;
   // V530: estado por carpeta secundaria en este guardado.
   const estadoSecundarias = () => ({
+    principal: { ok: !!(DIR_HANDLE && !FILE_PENDING && !DISCO_ULTIMO_ERROR), error: DISCO_ULTIMO_ERROR || (DIR_HANDLE ? (FILE_PENDING ? "pendiente de permiso" : "") : "sin carpeta principal") },
     segunda: DIR_HANDLE_2 ? { ok: ESPEJO_OK && !ESPEJO_ERROR, error: ESPEJO_OK ? ESPEJO_ERROR : "pendiente de permiso" } : null,
     extras: CARPETAS_EXTRA.map(x => ({
       id: x.id, nombre: x.nombre, etiqueta: x.etiqueta,
@@ -17216,7 +17875,7 @@ async function niaDiscoGuardar(opts) {
       catch (e) { fallidos.push((b.titulo || "Sin título") + ": " + String(e && e.message || e).slice(0, 120)); }
       await new Promise(r => setTimeout(r, 0)); // V531: ceder entre libros
     }
-    await writeFileIn(archivoIndicePerfil(), JSON.stringify({ version: 4, guardado: new Date().toISOString(), activo: payload.activo, orden: payload.libros.map(x => x.id) }, null, 1));
+    const indiceGuardado = await writeFileIn(archivoIndicePerfil(), JSON.stringify({ version: 4, guardado: new Date().toISOString(), activo: payload.activo, orden: payload.libros.map(x => x.id) }, null, 1));
     await writeFileIn(archivoEstadoPerfil(), JSON.stringify({
       version: 1, guardado: new Date().toISOString(), activo: payload.activo,
       cola: payload.cola, config: payload.config, configSinClaves: true,
@@ -17230,7 +17889,7 @@ async function niaDiscoGuardar(opts) {
     // V530: verificación releyendo el disco principal antes de darlo
     // por bueno (índice con todos los libros + estado con la cola).
     const leerJsonDisco = async (nombre) => {
-      const fh = await DIR_HANDLE.getFileHandle(nombre);
+      const fh = await (indiceGuardado.handle || DIR_HANDLE).getFileHandle(nombre);
       return JSON.parse(await (await fh.getFile()).text());
     };
     // V533: verificar contra la foto exacta escrita (libros y cola
@@ -17277,7 +17936,7 @@ async function niaDiscoGuardar(opts) {
     DISCO_VERIFICADO = false;
     DISCO_COLA_DESFASADA = false;
     niaDiscoPintar();
-    if (opts.interactivo) showBannerError("⚠ No se pudo guardar en el disco (carpeta «" + DIR_HANDLE.name + "»): " + DISCO_ULTIMO_ERROR + ". Se reintenta solo cada minuto; no cierres la pestaña hasta ver el ✓ del disco.");
+    if (opts.interactivo) showBannerError("⚠ No se pudo guardar en ninguna carpeta: " + DISCO_ULTIMO_ERROR + ". Se reintenta solo cada minuto; no cierres la pestaña hasta ver el ✓ del disco.");
     return { ok: false, error: e, ...estadoSecundarias() };
   } finally { DISCO_EN_CURSO = false; niaDiscoPintar(); }
 }
@@ -18054,7 +18713,7 @@ async function esperarArranqueDisco() {
     new Promise(r => setTimeout(r, 20000)),
   ]);
 }
-setTimeout(async () => { await esperarArranqueDisco(); resumeSavedQueue(); }, 1200);
+setTimeout(async () => { await esperarArranqueDisco(); resumeSavedQueue(); if (typeof reanudarLoteAutomatizado === "function") reanudarLoteAutomatizado(); }, 1200);
 setTimeout(async () => { await esperarArranqueDisco(); revisarCoherenciaInicio(); }, 2500);
 
 // Avisos de confirmación en los botones de Biblia e ideas

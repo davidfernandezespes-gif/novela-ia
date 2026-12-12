@@ -1,10 +1,10 @@
-// src/backup.js — V534
+// src/backup.js — V535
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-export const BACKUP_VERSION = "V534";
+export const BACKUP_VERSION = "V535";
 export const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 export function snapshotId(fechaIso) {
@@ -252,7 +252,7 @@ export function informeDestinosCopia(resultados) {
   }).join(" · ");
 }
 
-// V534: borrar un libro exige copia previa buena. David pidió quitar
+// V535: borrar un libro exige copia previa buena. David pidió quitar
 // el botón «Borrar libro» de la cabecera (pegado a Guardar, se podía
 // pulsar por accidente); el borrado vive ahora en la ficha del libro
 // en Biblioteca, con confirmación en dos pasos y esta copia previa

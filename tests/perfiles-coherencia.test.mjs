@@ -138,8 +138,8 @@ test("V512 reinicio: el perfil recuerda quién era y carga todos sus libros del 
 test("V512 nunca pisar el disco con un estado sin fusionar; rescate visible", () => {
   // Hasta leer y fusionar la carpeta, no se escribe en disco.
   assert.match(html, /let DISCO_CARGADO = false;/);
-  assert.match(html, /if \(!DISCO_CARGADO\) return; {3}\/\/ V512: primero leer y fusionar/);
-  assert.match(html, /if \(!DISCO_CARGADO\) return \{ ok: false, motivo: "cargando-carpeta" \};/);
+  assert.match(html, /if \(DIR_HANDLE && !FILE_PENDING && !DISCO_CARGADO\) return; {3}\/\/ V512: primero leer y fusionar/);
+  assert.match(html, /if \(DIR_HANDLE && !FILE_PENDING && !DISCO_CARGADO\) return \{ ok: false, motivo: "cargando-carpeta" \};/);
   // Libros de otro perfil en la carpeta: aviso de rescate, no silencio.
   assert.match(html, /DISCO_LIBROS_OTROS_PERFILES/);
   assert.match(html, /niaMostrarRescate/); // V516: banner grande de rescate, no el aviso cerrable

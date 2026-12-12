@@ -10,8 +10,8 @@ const html = readFileSync(new URL("../index.html", import.meta.url), "utf-8");
 test("V525 segunda carpeta espejo: todo se escribe en las dos", () => {
   assert.match(html, /let DIR_HANDLE_2 = null;/);
   assert.match(html, /async function writeFileInHandle\(handle, name, text\)/);
-  assert.match(html, /await writeFileInHandle\(DIR_HANDLE, name, text\);/);
-  assert.match(html, /await writeFileInHandle\(DIR_HANDLE_2, name, text\);/);
+  assert.match(html, /destinos\.push\(\{ handle: DIR_HANDLE, nombre: DIR_HANDLE\.name, rol: "principal" \}\)/);
+  assert.match(html, /destinos\.push\(\{ handle: DIR_HANDLE_2, nombre: DIR_HANDLE_2\.name, rol: "segunda" \}\)/);
   assert.match(html, /pero NO en la segunda carpeta/);
   assert.match(html, /idbSet\("dirHandle2", dir\)/);
   assert.match(html, /idbGet\("dirHandle2"\)/);

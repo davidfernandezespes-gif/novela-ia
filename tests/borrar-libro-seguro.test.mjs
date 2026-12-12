@@ -1,4 +1,4 @@
-// V534 — Fuera el botón «Borrar libro» de la cabecera. David
+// V535 — Fuera el botón «Borrar libro» de la cabecera. David
 // (2026-12-12, captura junto a «Guardando todo…»): «quita ese boton
 // de quitar libro de alli». Estaba pegado a Guardar y se podía pulsar
 // por accidente; también había una ✕ en cada tarjeta de la lista
@@ -14,9 +14,9 @@ import { BACKUP_VERSION, decisionBorradoTrasCopia } from "../src/backup.js";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf-8");
 
-test("V534: versión", () => {
-  assert.equal(BACKUP_VERSION, "V534");
-  assert.match(html, /id="niaVersionBadge"[^>]*>V534<\/span>/);
+test("V535: versión", () => {
+  assert.equal(BACKUP_VERSION, "V535");
+  assert.match(html, /id="niaVersionBadge"[^>]*>V535<\/span>/);
 });
 
 test("cabecera sin botón Borrar libro: ni creado ni recolocado", () => {

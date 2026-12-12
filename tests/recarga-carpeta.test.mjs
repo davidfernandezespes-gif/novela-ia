@@ -61,7 +61,7 @@ test("V514 arranque sin permiso: pide el clic claramente, sin quedarse en silenc
 
 test("V514 seguridad: no se escribe en disco antes de leer y fusionar", () => {
   assert.match(html, /DISCO_CARGADO = false;\s*\n\s*try \{ saveStore\(\); saveQueue\(\); \}/);
-  assert.match(html, /if \(!DISCO_CARGADO\) return \{ ok: false, motivo: "cargando-carpeta" \}/);
+  assert.match(html, /if \(DIR_HANDLE && !FILE_PENDING && !DISCO_CARGADO\) return \{ ok: false, motivo: "cargando-carpeta" \}/);
   assert.match(html, /carpetaOcupadaParaRecargar\(\)/);
   assert.match(html, /RECARGA_CARPETA_PENDIENTE = true/);
 });

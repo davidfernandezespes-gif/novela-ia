@@ -71,8 +71,8 @@ test("V529 bundle real: ninguna declaración top-level duplicada", () => {
 
 test("V529 correo en contexto bundle: sin carátulas -> zip -> leer -> restaurar conservando carátulas", async () => {
   // Bloque de backup tal como va inyectado en el bundle…
-  const ini = html.indexOf("// src/backup.js — V534");
-  const fin = html.indexOf("// src/drive.js — V534");
+  const ini = html.indexOf("// src/backup.js — V535");
+  const fin = html.indexOf("// src/drive.js — V535");
   assert.ok(ini >= 0 && fin > ini, "bloque backup localizable en el bundle");
   const bloqueBackup = html.slice(ini, fin);
   // …más el MiniZip del script principal (la otra crc32Bytes y su
@@ -176,7 +176,7 @@ test("V529 destino en curso: espera, reintenta y guarda; si vence, ✗ en claro"
   assert.doesNotMatch(informe, /⏳/);
 
   // El glue pinta la espera y usa el helper en disco y nubes.
-  assert.match(glue, /niaGuardarEsperandoLibre\(porId\.principal\.etiqueta/);
+  assert.match(glue, /niaGuardarEsperandoLibre\("tus carpetas"/);
   assert.match(glue, /niaGuardarEsperandoLibre\(destino\.etiqueta, nube\.copiar, paso\)/);
   assert.match(glue, /⏳ esperando a que termine el guardado en curso en /);
 });
