@@ -1,10 +1,10 @@
-// src/backup.js — V533
+// src/backup.js — V534
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-export const BACKUP_VERSION = "V533";
+export const BACKUP_VERSION = "V534";
 export const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 export function snapshotId(fechaIso) {
@@ -252,6 +252,39 @@ export function informeDestinosCopia(resultados) {
   }).join(" · ");
 }
 
+// V534: borrar un libro exige copia previa buena. David pidió quitar
+// el botón «Borrar libro» de la cabecera (pegado a Guardar, se podía
+// pulsar por accidente); el borrado vive ahora en la ficha del libro
+// en Biblioteca, con confirmación en dos pasos y esta copia previa
+// automática en todas las carpetas. Decisión pura: solo se borra si
+// la copia local existe y ningún destino que David tenga conectado
+// falló. Un destino nunca elegido o una cuenta OAuth no conectada no
+// bloquean (no hay nada que copiar ahí); una carpeta elegida pero
+// pendiente de permiso sí bloquea, porque esa copia no llegaría.
+export function decisionBorradoTrasCopia(resultados, hayCopiaLocal) {
+  if (!hayCopiaLocal) {
+    return { borrar: false,
+      motivo: "la copia de seguridad previa no se pudo hacer; no borro nada" };
+  }
+  const lista = Array.isArray(resultados) ? resultados : [];
+  const noBloquea = function (r) {
+    const m = String((r && r.motivo) || "");
+    return /no elegida|no conectado|cuenta no conectada/.test(m);
+  };
+  const fallos = lista.filter(function (r) {
+    return r && r.ok !== true && r.ok !== "sin-cambios" && !noBloquea(r);
+  });
+  if (fallos.length) {
+    return { borrar: false,
+      motivo: "la copia previa falló en " +
+        fallos.map(function (r) { return r.etiqueta; }).join(", ") +
+        "; no borro nada hasta que la copia quede en todas tus carpetas" };
+  }
+  const guardados = lista.filter(function (r) {
+    return r && (r.ok === true || r.ok === "sin-cambios");
+  }).length;
+  return { borrar: true, guardados: guardados, motivo: "" };
+}
 // V528: un destino lento o colgado (carpeta en el Drive virtual,
 // permiso, OAuth) no puede bloquear todo el flujo en silencio. Se
 // espera como mucho `ms`; si tarda más, se informa como timeout y

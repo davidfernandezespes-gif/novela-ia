@@ -1,5 +1,35 @@
 # CHANGELOG
 
+## V534 — 2026-12-12
+
+### Fuera el botón «Borrar libro» de la cabecera
+
+David, con captura del botón junto a «Guardando todo…»: «quita ese
+boton de quitar libro de alli». El botón «🗑 Borrar libro» vivía en
+la cabecera pegado a Guardar y se podía pulsar por accidente;
+también había una ✕ de eliminar en cada tarjeta de la lista
+lateral. Las dos cosas desaparecen.
+
+- Borrar un libro queda en sitio seguro y deliberado: **Biblioteca →
+  ficha del libro → zona apartada al final** («🗑 Borrar este
+  libro…»). Un único camino de borrado en toda la app.
+- Confirmación **en dos pasos dentro de la app** (sin diálogos del
+  navegador): el primer paso nombra el libro, sus palabras y
+  capítulos; el segundo es la última confirmación.
+- Antes de borrar, **copia de seguridad previa automática en todas
+  las carpetas** (disco, OneDrive y Drive, con el informe por
+  destino de siempre) y la foto de esa copia queda también como
+  archivo en «Exportados» de cada carpeta, para poder restaurarla
+  desde Manual → Copias de seguridad.
+- Si la copia previa falla en alguna carpeta que David tenga
+  conectada (o una carpeta elegida está pendiente de permiso), **no
+  se borra nada** y se dice el motivo. Destinos nunca elegidos o
+  cuentas no conectadas no bloquean.
+- Tests 242/242 (10 nuevos en `tests/borrar-libro-seguro.test.mjs`:
+  cabecera sin botón en el index construido, lista lateral sin ✕,
+  borrado solo desde la ficha con doble confirmación y copia previa
+  antes de quitar el libro, decisión pura de copia previa).
+
 ## V533 — 2026-12-12
 
 ### Verificación de disco sin falsos rojos (la cola no es un array)
