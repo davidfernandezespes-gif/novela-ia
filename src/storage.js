@@ -1,4 +1,4 @@
-// src/storage.js — V523
+// src/storage.js — V524
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -405,6 +405,70 @@ export function librosDelPerfil(libros, perfil) {
 // Perfiles creados con «Crear vacío» (id np_…): empiezan sin libros,
 // sin cola y sin avisos de otros perfiles. Los perfiles antiguos con
 // nombre siguen viendo lo suyo (sus libros llevan su id de dueño).
+// V524 (David, 2026-12-12): «dejame un solo perfil, yo me apaño,
+// pero quiero todos los libros que se hayan guardado, que revise cual
+// es la mejor version, mas terminada y los junte todos, no quiero que
+// se borren». Se juntan los libros de TODOS los perfiles en una sola
+// lista: si el mismo libro (mismo título) está guardado en varios
+// perfiles, se enseña la versión más terminada (más capítulos con
+// texto, más palabras, revisión hecha, más reciente) y las demás
+// quedan en la carpeta tal cual, sin borrarse ni tocarse: solo no se
+// enseñan duplicadas. Nada se elimina en la fusión.
+export function claveTituloLibro(titulo) {
+  return String(titulo || "").normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+export function puntuacionVersionLibro(libro) {
+  const c = contenidoLibro(libro);
+  const revisado = (libro && (libro.revisionFirma ||
+    (libro.pipelineJob && libro.pipelineJob.status === "completed"))) ? 1 : 0;
+  const escenas = libro && Array.isArray(libro.escenas) ? libro.escenas.length : 0;
+  return [c.conTexto, c.palabras, revisado, escenas,
+    Number(libro && libro.actualizado) || 0];
+}
+export function esMejorVersionLibro(a, b) {
+  const pa = puntuacionVersionLibro(a), pb = puntuacionVersionLibro(b);
+  for (let i = 0; i < pa.length; i++) {
+    if (pa[i] !== pb[i]) return pa[i] > pb[i];
+  }
+  return false;
+}
+export function fusionarTodosLosPerfiles(libros) {
+  const lista = (Array.isArray(libros) ? libros : []).filter(Boolean);
+  const porTitulo = new Map();
+  const sinTitulo = [];
+  lista.forEach(function (b) {
+    const clave = claveTituloLibro(b.titulo);
+    if (!clave) { sinTitulo.push(b); return; }
+    if (!porTitulo.has(clave)) porTitulo.set(clave, []);
+    porTitulo.get(clave).push(b);
+  });
+  const elegidos = [], duplicados = [];
+  porTitulo.forEach(function (versiones) {
+    let mejor = versiones[0];
+    versiones.forEach(function (b) { if (esMejorVersionLibro(b, mejor)) mejor = b; });
+    elegidos.push(mejor);
+    if (versiones.length > 1) {
+      duplicados.push({
+        titulo: mejor.titulo || "",
+        elegidoId: mejor.id || "",
+        elegidoPerfil: duenoLibro(mejor),
+        palabras: contenidoLibro(mejor).palabras,
+        descartados: versiones.filter(function (b) { return b !== mejor; })
+          .map(function (b) {
+            return { id: b.id || "", perfil: duenoLibro(b),
+              palabras: contenidoLibro(b).palabras };
+          }),
+      });
+    }
+  });
+  return {
+    libros: elegidos.concat(sinTitulo),
+    duplicados: duplicados,
+    totalGuardados: lista.length,
+    perfiles: resumenLibrosPorPerfil(lista).map(function (r) { return r.perfil; }),
+  };
+}
 export function esPerfilNuevoVacio(perfil) {
   return typeof perfil === "string" && perfil.indexOf("np_") === 0;
 }

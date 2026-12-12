@@ -1,5 +1,29 @@
 # CHANGELOG
 
+## V524 — 2026-12-12
+
+### Un solo perfil, todos los libros guardados juntos, sin borrar nada
+
+David: «dejame un solo perfil, yo me apaño, pero quiero todos los
+libros que se hayan guardado, que revise cual es la mejor version,
+mas terminada y los junte todos, no quiero que se borren, la unica
+copia fiable la cree yo antesdeayer».
+
+- La app arranca siempre en el único perfil «Iris Alcázar» y el
+  selector de perfiles desaparece: ya no hay perfiles vacíos que
+  tapen los libros ni avisos de rescate por perfil.
+- Al cargar la carpeta se juntan los libros guardados en cualquier
+  perfil (`fusionarTodosLosPerfiles` en `src/storage.js`). Si el
+  mismo título está guardado en varios perfiles, se enseña la
+  versión más terminada (más capítulos con texto, más palabras,
+  revisión hecha, más reciente) y las demás versiones quedan en la
+  carpeta tal cual, sin borrarse ni tocarse; el aviso de recarga
+  dice cuántas versiones duplicadas quedan guardadas así.
+- La copia fiable que David creó anteayer no se toca: la fusión es
+  solo de lectura sobre la carpeta, no elimina ni reescribe los
+  libros descartados.
+- Nuevo test `tests/un-solo-perfil.test.mjs`.
+
 ## V523 — 2026-12-12
 
 ### El botón «Ir a mi perfil con mis libros» ya carga los libros

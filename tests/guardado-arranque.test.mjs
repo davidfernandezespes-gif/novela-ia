@@ -80,7 +80,7 @@ test("V520 integración: banner grande con botones y cableado al arrancar", () =
   assert.match(glue, /Conectar carpeta NOVELAIA \(guardar en disco\)/);
   assert.match(glue, /Seguir así \(no avisar de esto\)/);
   assert.match(glue, /guardadoArranqueIgnorado/);
-  assert.match(html, /niaComprobarGuardadoArranque\(todosCarpeta, "granted"/);
+  assert.match(html, /niaComprobarGuardadoArranque\(DB_BOOKS\.libros, "granted"/); // V524: lista ya fusionada, un solo perfil
   assert.match(html, /niaComprobarGuardadoArranque\(\[\], "sin-carpeta"/);
   assert.match(html, /niaComprobarGuardadoArranque\(\[\], "prompt"/);
   assert.match(html, /decisionGuardadoArranque/);

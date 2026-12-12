@@ -39,6 +39,16 @@
   var normalizarPerfil = function (id) { return id === "Iris Alcázar" ? "Ares Iriarte" : id; };
   var eleccionExplicita = !!perfil;
   perfil = normalizarPerfil(perfil);
+  // V524 (David, 2026-12-12): «dejame un solo perfil». Siempre el
+  // mismo perfil («Iris Alcázar»), sin selector ni perfiles vacíos
+  // que tapen los libros; al cargar la carpeta se juntan los libros
+  // guardados en cualquier perfil (ver fusionarTodosLosPerfiles),
+  // eligiendo la versión más terminada de cada título y sin borrar
+  // ninguna copia de la carpeta.
+  perfil = "Ares Iriarte";
+  eleccionExplicita = true;
+  try { sessionStorage.setItem("nIA_perfil", perfil); } catch (e) {}
+  try { localStorage.setItem("nIA_perfil_activo", perfil); } catch (e) {}
   // V512 (urgente): al reiniciar, sessionStorage se pierde y la app
   // arrancaba en «Principal», que no ve los libros del perfil de David
   // (dueño «Ares Iriarte»): cargaba solo los dos de ejemplo y guardaba
@@ -858,7 +868,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V523</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V524</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -898,7 +908,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
   <aside class="sidebar">
     <div class="sidebar-top">
       <div class="sidebar-section-hdr">
-        <span>Tus libros <span style="font-size:0.78em;font-weight:800;color:#1e3a8a">· V523</span></span>
+        <span>Tus libros <span style="font-size:0.78em;font-weight:800;color:#1e3a8a">· V524</span></span>
         <span id="sidebarBookTotal">0</span>
       </div>
       <div class="book-stack" id="sidebarBookStack"></div>
@@ -1327,7 +1337,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
             <button type="button" class="btn sm primary" id="btnHumAplicarLibro">📖 Aplicar resultado a todo el libro</button>
           </div>
           <div id="niaHumanizadorStatus" style="font-size:0.85rem;margin:8px 0;color:var(--muted)">Carga el capítulo o el libro completo, humaniza (o cambia los nombres de los protagonistas) en el panel de abajo y aplica el resultado. Antes de aplicar se hace copia de seguridad del libro.</div>
-          <iframe id="niaHumanizadorFrame" src="humanizador.html?v=V523" title="Humanizador" style="width:100%;height:1500px;border:0;border-radius:12px;background:#101613"></iframe>
+          <iframe id="niaHumanizadorFrame" src="humanizador.html?v=V524" title="Humanizador" style="width:100%;height:1500px;border:0;border-radius:12px;background:#101613"></iframe>
         </div>
         <div class="next-step-link">
           <button type="button" id="goToEscribirPublicarBtn">Continuar a Publicar →</button>
@@ -6888,13 +6898,13 @@ function partirLibroHumanizado(texto, totalCapitulos) {
   return { ok: true, capitulos: capitulos };
 }
 
-// src/backup.js — V523
+// src/backup.js — V524
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-const BACKUP_VERSION = "V523";
+const BACKUP_VERSION = "V524";
 const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 function snapshotId(fechaIso) {
@@ -7003,7 +7013,7 @@ function crearArmadorRestaurar(opts = {}) {
   };
 }
 
-// src/drive.js — V523
+// src/drive.js — V524
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -7013,7 +7023,7 @@ const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 const DRIVE_APP_PROP_KEY = "irisAlcazar";
 const DRIVE_APP_PROP_VALUE = "copia-drive";
-const DRIVE_VERSION = "V523";
+const DRIVE_VERSION = "V524";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json
@@ -7164,7 +7174,7 @@ function clientIdValido(id) {
   return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(id || "").trim());
 }
 
-// src/storage.js — V523
+// src/storage.js — V524
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -7571,6 +7581,70 @@ function librosDelPerfil(libros, perfil) {
 // Perfiles creados con «Crear vacío» (id np_…): empiezan sin libros,
 // sin cola y sin avisos de otros perfiles. Los perfiles antiguos con
 // nombre siguen viendo lo suyo (sus libros llevan su id de dueño).
+// V524 (David, 2026-12-12): «dejame un solo perfil, yo me apaño,
+// pero quiero todos los libros que se hayan guardado, que revise cual
+// es la mejor version, mas terminada y los junte todos, no quiero que
+// se borren». Se juntan los libros de TODOS los perfiles en una sola
+// lista: si el mismo libro (mismo título) está guardado en varios
+// perfiles, se enseña la versión más terminada (más capítulos con
+// texto, más palabras, revisión hecha, más reciente) y las demás
+// quedan en la carpeta tal cual, sin borrarse ni tocarse: solo no se
+// enseñan duplicadas. Nada se elimina en la fusión.
+function claveTituloLibro(titulo) {
+  return String(titulo || "").normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+function puntuacionVersionLibro(libro) {
+  const c = contenidoLibro(libro);
+  const revisado = (libro && (libro.revisionFirma ||
+    (libro.pipelineJob && libro.pipelineJob.status === "completed"))) ? 1 : 0;
+  const escenas = libro && Array.isArray(libro.escenas) ? libro.escenas.length : 0;
+  return [c.conTexto, c.palabras, revisado, escenas,
+    Number(libro && libro.actualizado) || 0];
+}
+function esMejorVersionLibro(a, b) {
+  const pa = puntuacionVersionLibro(a), pb = puntuacionVersionLibro(b);
+  for (let i = 0; i < pa.length; i++) {
+    if (pa[i] !== pb[i]) return pa[i] > pb[i];
+  }
+  return false;
+}
+function fusionarTodosLosPerfiles(libros) {
+  const lista = (Array.isArray(libros) ? libros : []).filter(Boolean);
+  const porTitulo = new Map();
+  const sinTitulo = [];
+  lista.forEach(function (b) {
+    const clave = claveTituloLibro(b.titulo);
+    if (!clave) { sinTitulo.push(b); return; }
+    if (!porTitulo.has(clave)) porTitulo.set(clave, []);
+    porTitulo.get(clave).push(b);
+  });
+  const elegidos = [], duplicados = [];
+  porTitulo.forEach(function (versiones) {
+    let mejor = versiones[0];
+    versiones.forEach(function (b) { if (esMejorVersionLibro(b, mejor)) mejor = b; });
+    elegidos.push(mejor);
+    if (versiones.length > 1) {
+      duplicados.push({
+        titulo: mejor.titulo || "",
+        elegidoId: mejor.id || "",
+        elegidoPerfil: duenoLibro(mejor),
+        palabras: contenidoLibro(mejor).palabras,
+        descartados: versiones.filter(function (b) { return b !== mejor; })
+          .map(function (b) {
+            return { id: b.id || "", perfil: duenoLibro(b),
+              palabras: contenidoLibro(b).palabras };
+          }),
+      });
+    }
+  });
+  return {
+    libros: elegidos.concat(sinTitulo),
+    duplicados: duplicados,
+    totalGuardados: lista.length,
+    perfiles: resumenLibrosPorPerfil(lista).map(function (r) { return r.perfil; }),
+  };
+}
 function esPerfilNuevoVacio(perfil) {
   return typeof perfil === "string" && perfil.indexOf("np_") === 0;
 }
@@ -7865,7 +7939,7 @@ function decisionGuardadoArranque(o) {
   });
 }
 
-// src/jsonia.js — V523
+// src/jsonia.js — V524
 // JSON de la IA sin atascos. Fallo real de David (2026-12-11 19:43):
 // en la revisión automática, etapa 2/4 RAE cap. 4, el modelo local
 // respondió pero no como JSON válido; el ciclo entero se paró y la
@@ -7874,7 +7948,7 @@ function decisionGuardadoArranque(o) {
 // devuelva el modelo, escalada al momento (reparar → reintento con
 // instrucción correctiva → trozos más pequeños, con tope de
 // intentos) y salto de lo que se resista para seguir con el resto.
-const JSONIA_VERSION = "V523";
+const JSONIA_VERSION = "V524";
 
 // Se añade al prompt cuando la respuesta anterior no era JSON válido.
 // Nunca se reintenta la petición idéntica.
@@ -8168,7 +8242,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
   return { hechos, saltados };
 }
 
-// src/revision.js — V523
+// src/revision.js — V524
 // Revisión automática del libro (continuidad + RAE + lector 0), lógica
 // pura sin DOM: caché por hash, deduplicación y verificación de fallos,
 // correcciones por fragmentos verificados, parada temprana e informe.
@@ -8184,7 +8258,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
 // comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
 // tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
 // no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
-const REVISION_VERSION = "V523";
+const REVISION_VERSION = "V524";
 const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
 
 // Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
@@ -8474,13 +8548,13 @@ function trocearPorParrafos(texto, maxChars) {
   return bloques;
 }
 
-// src/actualizacion.js — V523
+// src/actualizacion.js — V524
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-const ACTUALIZACION_VERSION = "V523";
+const ACTUALIZACION_VERSION = "V524";
 
 function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -8568,7 +8642,7 @@ function trabajosReanudablesTrasActualizacion(marca, trabajosGuardados) {
   return (Array.isArray(trabajosGuardados) ? trabajosGuardados : []).filter(t => permitidos.has(claveTrabajo(t)));
 }
 
-// src/ordenes.js — V523
+// src/ordenes.js — V524
 // Recuadro «💬 Dile a la IA qué hacer»: David escribe una orden con
 // sus palabras («revísame todos», «continúa con todos los capítulos
 // que faltan», «hazme la carátula de todos») y la app la convierte en
@@ -8579,7 +8653,7 @@ function trabajosReanudablesTrasActualizacion(marca, trabajosGuardados) {
 // navegador (recuadro, llamada al motor, confirmación y encolado)
 // vive en src/glue.js. Nada se encola sin que David pulse «Hacerlo»,
 // y ninguna orden puede borrar libros ni texto.
-const ORDENES_VERSION = "V523";
+const ORDENES_VERSION = "V524";
 
 // Acciones reales de la app a las que puede llevar una orden. btnId es
 // el trabajo de la cola existente que la ejecuta sobre cada libro
@@ -8880,7 +8954,7 @@ function textoPlan(plan, trabajos, libros, activoId) {
        : "Pero no hay ningún trabajo que encolar: eso ya está hecho o no falta en ningún libro.");
 }
 
-// src/onedrive.js — V523
+// src/onedrive.js — V524
 // Copia automática en OneDrive (pura, sin DOM): validación de Client
 // IDs, URL de autorización OAuth con PKCE, nombres, rotación segura y
 // mensajes de error. La conexión (ventana de Microsoft, intercambio
@@ -8894,7 +8968,7 @@ function textoPlan(plan, trabajos, libros, activoId) {
 // 10 + 1/hora 24 h + 1/día 14 días borrando solo copias de la app.
 // Ámbito mínimo: Files.ReadWrite.AppFolder (la app solo ve su
 // carpeta de aplicación en OneDrive, «Aplicaciones/Iris Alcázar»).
-const ONEDRIVE_VERSION = "V523";
+const ONEDRIVE_VERSION = "V524";
 const ONEDRIVE_SCOPE =
   "https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access";
 const ONEDRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
@@ -9042,7 +9116,7 @@ function mensajeErrorOneDrive(error) {
   return "No se pudo guardar la copia en OneDrive" + (status ? " (error " + status + ")" : "") + ". Se reintentará solo en el siguiente minuto.";
 }
 
-// src/progreso.js — V523
+// src/progreso.js — V524
 // Progreso visible de la escaleta (orden de David 2026-12-11 20:01:
 // «aqui tiene que poner por que capitulo va creando la escaleta»).
 // La escaleta se genera por bloques (una llamada al motor por bloque
@@ -9054,7 +9128,7 @@ function mensajeErrorOneDrive(error) {
 // guarda en el libro (sobrevive a pausa, guardado de cada minuto y
 // actualización automática con reanudación). La parte de navegador
 // (tarjeta, barra y pintado) vive en index.html.
-const PROGRESO_VERSION = "V523";
+const PROGRESO_VERSION = "V524";
 
 function enteroSeguro(v, defecto) {
   const n = Math.floor(+v);
@@ -9142,7 +9216,7 @@ function debeContinuarEscaleta(marca, total, escenasGuardadas) {
   return enteroSeguro(escenasGuardadas, 0) >= hechas;
 }
 
-// src/glue.js — V523 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V524 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -14123,16 +14197,17 @@ async function conectarCarpetaInterna(legacyLibros = null, opciones = {}) {
     try { const b = await readBookFileHandle(fh, name); libros.push(b); nombres[b.id] = name; }
     catch (e) { archivosDanados.push(name); console.warn("Archivo ignorado: " + name + " (" + e.message + ")"); }
   }
-  // Cada perfil solo ve los libros que creó (dueño = perfil). V512: los
-  // de otros perfiles NO se ignoran en silencio: se cuentan y, si este
-  // perfil tiene pocos o ninguno, se avisa para cambiar al perfil dueño
-  // (era el caso de David al reiniciar: sus libros seguían en la
-  // carpeta, pero el perfil activo no era el suyo).
+  // V524 (David, 2026-12-12): un solo perfil y todos los libros
+  // guardados juntos. Ya no se filtra por dueño: se juntan los
+  // libros de todos los perfiles y, si un título está guardado en
+  // varios, se enseña la versión más terminada. Las demás versiones
+  // quedan en la carpeta tal cual, sin borrarse ni tocarse.
   const yo = window.NIA_PERFIL || "Principal";
-  const deOtros = libros.filter(b => duenoDe(b) !== yo);
-  const todosCarpeta = libros.slice();   // V516: para el rescate al arrancar
-  DISCO_LIBROS_OTROS_PERFILES = deOtros.length;
-  libros = libros.filter(b => duenoDe(b) === yo);
+  const todosCarpeta = libros.slice();
+  const fusionPerfiles = fusionarTodosLosPerfiles(libros);
+  window.NIA_FUSION_PERFILES = fusionPerfiles;
+  DISCO_LIBROS_OTROS_PERFILES = 0;
+  libros = fusionPerfiles.libros;
   BOOK_FILE_NAMES = {};
   libros.forEach(b => { if (nombres[b.id]) BOOK_FILE_NAMES[b.id] = nombres[b.id]; });
   FILE_PENDING = false; DIRTY = false;
@@ -14145,7 +14220,7 @@ async function conectarCarpetaInterna(legacyLibros = null, opciones = {}) {
     // libro a libro, y gana el más nuevo; lo que solo está en memoria
     // se conserva y se vuelca a disco. Antes el disco pisaba la memoria
     // tal cual y se perdía lo guardado solo en el navegador.
-    const enMemoria = (DB_BOOKS.libros || []).filter(b => duenoDe(b) === yo);
+    const enMemoria = DB_BOOKS.libros || [];   // V524: un solo perfil, todo junto
     const fusion = fusionarLibros(enMemoria, libros);
     fusionRecarga = fusion;
     libros = fusion.libros;
@@ -14181,7 +14256,7 @@ async function conectarCarpetaInterna(legacyLibros = null, opciones = {}) {
     // al perfil con sus libros.
     const rescatePrevio = decisionRescateArranque({
       perfilActivo: yo, librosActivos: DB_BOOKS.libros,
-      librosCarpeta: todosCarpeta, permiso: "granted",
+      librosCarpeta: DB_BOOKS.libros, permiso: "granted",
     });
     if (rescatePrevio.mostrar && rescatePrevio.bloquearEscrituraDisco) {
       DISCO_CARGADO = false;   // este perfil vacío no pisa el disco
@@ -14200,7 +14275,7 @@ async function conectarCarpetaInterna(legacyLibros = null, opciones = {}) {
   // carpeta (banner grande, no el aviso cerrable de antes).
   const rescate = decisionRescateArranque({
     perfilActivo: yo, librosActivos: DB_BOOKS.libros,
-    librosCarpeta: todosCarpeta, permiso: "granted",
+    librosCarpeta: DB_BOOKS.libros, permiso: "granted",
   });
   if (rescate.mostrar) {
     if (typeof niaMostrarRescate === "function") niaMostrarRescate(rescate, { carpeta: DIR_HANDLE.name });
@@ -14211,11 +14286,13 @@ async function conectarCarpetaInterna(legacyLibros = null, opciones = {}) {
   // libros con texto de otro perfil pesan más que lo visible aquí,
   // se avisa en grande (captura de David: 1 libro en «Principal» y
   // 31 libros, 1,44 millones de palabras, en «Iris Alcázar»).
-  if (!rescate.mostrar) niaComprobarGuardadoArranque(todosCarpeta, "granted", DIR_HANDLE.name);
+  if (!rescate.mostrar) niaComprobarGuardadoArranque(DB_BOOKS.libros, "granted", DIR_HANDLE.name);
   const resumenRecarga = resumenRecargaCarpeta(antesDeRecargar, DB_BOOKS.libros, fusionRecarga ? fusionRecarga.deDisco : []);
-  const otrosResumen = resumenLibrosPorPerfil(todosCarpeta)
-    .filter(r => r.perfil !== yo && r.palabras > 0);
-  const detalleRecarga = "✓ Carpeta «" + DIR_HANDLE.name + "» recargada: " + resumenRecarga.total + " libro(s) en este perfil" +
+  const otrosResumen = [];   // V524: un solo perfil, nada oculto
+  const duplicadosOcultos = (window.NIA_FUSION_PERFILES && window.NIA_FUSION_PERFILES.duplicados || [])
+    .reduce((s, d) => s + d.descartados.length, 0);
+  const detalleRecarga = "✓ Carpeta «" + DIR_HANDLE.name + "» recargada: " + resumenRecarga.total + " libro(s), todos los perfiles juntos en uno" +
+    (duplicadosOcultos ? " · " + duplicadosOcultos + " versión(es) duplicada(s) quedan en la carpeta sin borrarse (se enseña la más terminada de cada título)" : "") +
     (resumenRecarga.nuevos.length ? " · nuevo(s): " + resumenRecarga.nuevos.map(t => "«" + t + "»").join(", ") : " · sin libros nuevos") +
     (resumenRecarga.actualizados.length ? " · actualizado(s) desde el disco: " + resumenRecarga.actualizados.map(t => "«" + t + "»").join(", ") : " · sin actualizaciones desde el disco") +
     (otrosResumen.length
@@ -17570,6 +17647,7 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
     fondo.addEventListener("click", function (e) { if (e.target === fondo) fondo.remove(); });
   }
   function boton() {
+    return;   // V524: un solo perfil, sin selector (David, 2026-12-12)
     var b = document.createElement("button");
     b.id = "btnPerfil"; b.type = "button";
     b.textContent = "👤 " + nombreDe(window.NIA_PERFIL || "Principal");
