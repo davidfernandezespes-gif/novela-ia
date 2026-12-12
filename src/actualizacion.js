@@ -1,10 +1,10 @@
-// src/actualizacion.js — V527
+// src/actualizacion.js — V528
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-export const ACTUALIZACION_VERSION = "V527";
+export const ACTUALIZACION_VERSION = "V528";
 
 export function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -64,6 +64,9 @@ export function crearMarcaActualizacion(datos) {
     trabajos: (Array.isArray(d.trabajos) ? d.trabajos : []).map(trabajoSeguro).filter(Boolean),
     colaPausada: d.colaPausada === true,
     programadaPara: Number(d.programadaPara) || 0,
+    // V528: recuento verificado antes de recargar, para anunciarlo al volver.
+    libros: Number(d.libros) || 0,
+    palabras: Number(d.palabras) || 0,
   };
 }
 
@@ -90,4 +93,122 @@ function claveTrabajo(t) {
 export function trabajosReanudablesTrasActualizacion(marca, trabajosGuardados) {
   const permitidos = new Set((marca && Array.isArray(marca.trabajos) ? marca.trabajos : []).map(claveTrabajo));
   return (Array.isArray(trabajosGuardados) ? trabajosGuardados : []).filter(t => permitidos.has(claveTrabajo(t)));
+}
+
+// ===== V528: flujo completo pedido por David =====
+// «cuando vaya a haber una actualización, quiero que se pausen todas
+// las tareas, se guarde extremadamente fiable, se actualice y
+// continúe todo, saliendo un mensaje de aviso, con una cuenta atrás,
+// pero que sea todo automático».
+// Máquina de estados pura: detectada -> cuenta atrás -> pausa ->
+// guardado -> verificación (releer lo guardado) -> recarga ->
+// reanudar. Si el guardado o la verificación fallan: NO se recarga,
+// se avisa una vez por versión/fallo y las tareas se reanudan como
+// estaban; se reintenta en la siguiente comprobación (cada minuto).
+export const CUENTA_ATRAS_ACTUALIZACION_S = 15;
+
+export function flujoActualizacion(fase, evento) {
+  const f = String(fase || "sin-version");
+  const e = String(evento || "");
+  if (e === "misma-version") return { fase: "sin-version", acciones: [] };
+  switch (f) {
+    case "sin-version":
+      if (e === "version-detectada") return { fase: "cuenta-atras", acciones: ["avisar", "cuenta-atras"] };
+      break;
+    case "cuenta-atras":
+      if (e === "cuenta-terminada" || e === "actualizar-ahora") return { fase: "pausando", acciones: ["pausar-todo"] };
+      if (e === "ocupado-no-reanudable") return { fase: "esperando", acciones: ["avisar-espera"] };
+      break;
+    case "esperando":
+      if (e === "libre") return { fase: "cuenta-atras", acciones: ["avisar", "cuenta-atras"] };
+      break;
+    case "pausando":
+      if (e === "pausado") return { fase: "guardando", acciones: ["guardar-todo"] };
+      break;
+    case "guardando":
+      if (e === "guardado-ok") return { fase: "verificando", acciones: ["verificar"] };
+      if (e === "guardado-fallo") return { fase: "fallo", acciones: ["avisar-fallo-una-vez", "reanudar-tareas"] };
+      break;
+    case "verificando":
+      if (e === "verificacion-ok") return { fase: "recargando", acciones: ["dejar-marca", "recargar"] };
+      if (e === "verificacion-fallo") return { fase: "fallo", acciones: ["avisar-fallo-una-vez", "reanudar-tareas"] };
+      break;
+    case "fallo":
+      // Reintento en la siguiente comprobación, con cuenta atrás otra
+      // vez pero sin repetir el aviso si el fallo es el mismo.
+      if (e === "reintento") return { fase: "cuenta-atras", acciones: ["cuenta-atras"] };
+      break;
+    case "recargando":
+      if (e === "actualizada") return { fase: "actualizada", acciones: ["reanudar-tareas", "avisar-actualizada"] };
+      break;
+  }
+  return { fase: f, acciones: [] };
+}
+
+export function textoCuentaAtrasActualizacion(version, segundos) {
+  const s = Math.max(0, Math.round(Number(segundos) || 0));
+  return "🔄 Nueva versión " + String(version || "").toUpperCase() +
+    ". Actualizando en " + s + "… Se pausarán todas las tareas, se guardará todo de forma fiable (libros, capítulo en curso, cola y configuración), se comprobará lo guardado y todo continuará solo donde iba. No tienes que hacer nada.";
+}
+
+// Huella de la biblioteca para verificar el guardado releyéndolo:
+// número de libros, capítulos con texto, palabras y una huella del
+// contenido (id, título, capítulos y tamaño de carátula). Si lo
+// releído no coincide, no se recarga.
+export function huellaBiblioteca(libros) {
+  const lista = Array.isArray(libros) ? libros : [];
+  let capitulosConTexto = 0;
+  let palabras = 0;
+  let h = 0x811c9dc5;
+  const mezcla = texto => {
+    const t = String(texto || "");
+    for (let i = 0; i < t.length; i++) {
+      h ^= t.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    h ^= 0x2f;
+    h = Math.imul(h, 0x01000193) >>> 0;
+  };
+  for (const b of lista) {
+    if (!b || typeof b !== "object") continue;
+    mezcla(b.id);
+    mezcla(b.titulo);
+    mezcla(String((b.caratulaDataUrl || "").length));
+    const caps = Array.isArray(b.capitulos) ? b.capitulos : [];
+    mezcla(String(caps.length));
+    for (const c of caps) {
+      const texto = c && typeof c.texto === "string" ? c.texto : "";
+      if (texto.trim()) {
+        capitulosConTexto++;
+        palabras += texto.trim().split(/\s+/).length;
+      }
+      mezcla(c && c.titulo);
+      mezcla(texto);
+    }
+  }
+  return {
+    libros: lista.filter(b => b && typeof b === "object").length,
+    capitulosConTexto,
+    palabras,
+    huella: ("0000000" + h.toString(16)).slice(-8),
+  };
+}
+
+export function compararHuellaBiblioteca(esperada, releida) {
+  const a = esperada || {};
+  const b = releida || {};
+  const diferencias = [];
+  if (a.libros !== b.libros) diferencias.push("libros: había " + a.libros + " y se releyeron " + b.libros);
+  if (a.capitulosConTexto !== b.capitulosConTexto) diferencias.push("capítulos con texto: había " + a.capitulosConTexto + " y se releyeron " + b.capitulosConTexto);
+  if (a.palabras !== b.palabras) diferencias.push("palabras: había " + a.palabras + " y se releyeron " + b.palabras);
+  if (a.huella !== b.huella) diferencias.push("la huella del contenido no coincide");
+  return { ok: diferencias.length === 0, diferencias };
+}
+
+// Avisar del fallo una sola vez por versión y motivo: el reintento
+// de cada minuto no debe machacar a David con el mismo aviso.
+export function debeAvisarFalloActualizacion(ultimoAviso, version, motivo) {
+  if (!ultimoAviso || typeof ultimoAviso !== "object") return true;
+  return !(String(ultimoAviso.version || "") === String(version || "") &&
+    String(ultimoAviso.motivo || "") === String(motivo || ""));
 }

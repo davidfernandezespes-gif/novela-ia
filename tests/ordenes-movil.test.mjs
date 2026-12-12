@@ -19,7 +19,7 @@ const html = readFileSync(new URL("../index.html", import.meta.url), "utf-8");
 const glue = readFileSync(new URL("../src/glue.js", import.meta.url), "utf-8");
 
 test("V527 buzón: formato canónico y variantes razonables", () => {
-  assert.equal(ORDENES_VERSION, "V527");
+  assert.equal(ORDENES_VERSION, "V528");
   assert.equal(ORDENES_MOVIL_FILE, "_ordenes_movil.json");
   assert.equal(ORDENES_MOVIL_ESTADO_FILE, "_ordenes_movil_estado.json");
   assert.equal(ORDENES_MOVIL_INTERVAL_MS, 60000);
@@ -146,6 +146,6 @@ test("V527 navegador: revisión cada minuto en principal y espejo, sin tocar el 
   assert.match(html, /PC encendido con Iris abierta y LM Studio/);
   // La carga de carpeta no trata el buzón como libros dañados.
   assert.match(html, /name === "_ordenes_movil\.json" \|\| name === "_ordenes_movil_estado\.json"/);
-  // Versión visible V527.
-  assert.match(html, /id="niaVersionBadge"[^>]*>V527<\/span>/);
+  // Versión visible V528.
+  assert.match(html, /id="niaVersionBadge"[^>]*>V528<\/span>/);
 });

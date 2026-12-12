@@ -1,4 +1,4 @@
-# Iris Alcázar — V527
+# Iris Alcázar — V528
 
 App de un solo archivo para escribir novelas con IA local: idea → Biblia y
 canon → escaleta → manuscrito → revisión editorial (continuidad, RAE,
@@ -65,14 +65,34 @@ servidor estático).
    app como principal o segunda; para que trabaje durante un viaje,
    el PC debe quedar encendido con Iris abierta y LM Studio en
    marcha (si está apagado, las órdenes esperan en Drive).
-10. **Copia en los tres sitios y por correo (V527):** «Hacer copia
-    ahora» y «Exportar todo (.json)» guardan a la vez en la carpeta
-    principal, la segunda carpeta (la otra nube) y las cuentas
-    OAuth conectadas, con informe ✓/✗ por destino. «✉ Enviarme la
-    copia por correo» guarda en los tres sitios, comprime la copia
-    a .zip dentro de la app (sin WinRAR; lo abre Windows) y abre tu
-    correo con destinatario y asunto puestos para adjuntar y
-    enviar; «Importar / restaurar» acepta ese .zip directamente.
+10. **Copia en los tres sitios y por correo (V527, arreglada en
+    V528):** «Hacer copia ahora» y «Exportar todo (.json)» reaccionan
+    al instante (etiqueta ⏳ y progreso por destino), guardan a la vez
+    en la carpeta principal, la segunda carpeta (la otra nube) y las
+    cuentas OAuth conectadas —completas, con carátulas; sin reescribir
+    si ya estaban al día— con informe ✓/✗/⏳ por destino y ningún
+    error en silencio. «✉ Enviarme la copia por correo» va en dos
+    pasos: primero guarda la copia completa con carátulas en los tres
+    sitios y prepara/descarga un .zip ligero **sin carátulas** (las
+    carátulas quedan en tu carpeta local y en OneDrive/Drive); después
+    aparecen los botones grandes «Abrir Gmail con destinatario y
+    asunto puestos» y «Compartir el archivo» para adjuntar y enviar.
+    Junto al campo de correo hay una casilla «✓ Confirmo este correo,
+    guárdalo en memoria»: solo se envía a un correo confirmado, y al
+    abrir la app sale relleno y marcado. «Importar / restaurar»
+    acepta ese .zip y conserva las carátulas que ya tengas.
+11. **Actualización automática con cuenta atrás (V528):** la app
+    comprueba si hay versión nueva al arrancar y cada minuto. Si la
+    hay, aviso grande con cuenta atrás de 15 segundos (botón
+    «Actualizar ahora» opcional, ningún paso obligatorio): se pausan
+    todas las tareas, se guarda todo de forma fiable en navegador,
+    carpeta principal, segunda carpeta y nubes conectadas, se
+    verifica releyendo lo guardado (libros, palabras y huella) y
+    solo entonces se actualiza; al volver, «✓ Actualizada a V….
+    Todo continúa donde iba» y la cola/tarea interrumpida/piloto
+    siguen como estaban. Si el guardado o la verificación fallan, no
+    se actualiza: aviso con el motivo (una vez por versión/fallo),
+    tareas reanudadas y reintento al minuto siguiente.
 
 ## Desarrollo
 
@@ -102,7 +122,8 @@ node --check src/humanizador.js src/backup.js src/drive.js src/storage.js src/re
 - `src/drive.js` — copia en Google Drive pura (nombres, hash de
   cambios, rotación segura, payload sin claves, mensajes de error).
 - `src/actualizacion.js` — actualización automática segura (detección
-  de versión, decisión de esperar/guardar/recargar y marca de
+  de versión, máquina de estados cuenta atrás/pausa/guardado/
+  verificación/recarga, huella de la biblioteca y marca de
   reanudación de la cola).
 - `src/ordenes.js` — órdenes en lenguaje natural y buzón del móvil
   V527 (parseo, fusión sin duplicar, crear libro, estado) puros.
@@ -111,13 +132,17 @@ node --check src/humanizador.js src/backup.js src/drive.js src/storage.js src/re
 
 Las versiones se suben a GitHub directamente, sin pedir permiso cada
 vez, por autorización permanente de David (2026-12-11). La app instalada
-se actualiza sola: comprueba `version.json` al arrancar y cada 5 minutos,
-guarda todo en NOVELAIA (y en Drive si está conectado) —libros,
-capítulo en curso y cola pendiente y en ejecución— y solo recarga si
-el guardado fue bien; al volver anuncia «Actualizada a V…, todo
-guardado y reanudado» y sigue donde estaba. Si algo no se puede
-reanudar con seguridad, espera. Si no puede
-guardar, no recarga y enseña un botón «Guardar y actualizar».
+se actualiza sola (V528): comprueba `version.json` al arrancar y cada
+minuto; si hay versión nueva, aviso grande con cuenta atrás de 15 s,
+pausa de todas las tareas, guardado fiable en navegador, carpeta
+principal, segunda carpeta y nubes conectadas —libros, capítulo en
+curso, cola y configuración—, verificación releyendo lo guardado
+(libros, palabras y huella) y solo entonces recarga; al volver anuncia
+«✓ Actualizada a V…. Todo continúa donde iba» con el recuento
+verificado y sigue donde estaba. Si algo no se puede reanudar con
+seguridad, espera. Si el guardado o la verificación fallan, no
+recarga: avisa del motivo una vez por versión/fallo, reanuda las
+tareas como estaban y reintenta al minuto siguiente.
 
 En la barra lateral, **↻ Recargar desde la carpeta** vuelve a leer
 NOVELAIA y fusiona los libros del perfil activo sin perder lo más nuevo

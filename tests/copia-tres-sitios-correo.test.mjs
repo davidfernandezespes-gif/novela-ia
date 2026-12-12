@@ -127,16 +127,16 @@ test("V527 compresor sin CompressionStream: respaldo honesto con el .json", asyn
 });
 
 test("V527 navegador: ambos botones a los tres sitios y botón de correo visible", () => {
-  assert.match(glue, /bNow\.onclick = function \(\) \{ niaCopiaEnTresSitios\(/);
-  assert.match(glue, /bExp\.onclick = function \(\) \{ niaCopiaEnTresSitios\(\{ motivo: "Exportar todo", descargar: true \}\)/);
-  assert.match(glue, /niaDiscoGuardar\(\{ forzar: true \}\)/);
-  assert.match(glue, /niaDriveCopiar\(\{ forzar: true, interactivo: false \}\)/);
-  assert.match(glue, /niaOneDriveCopiar\(\{ forzar: true, interactivo: false \}\)/);
+  assert.match(glue, /niaCopiaEnTresSitios\(\{ motivo: "Copia manual", descargar: false, botonId: "btnNiaBackupNow" \}\)/);
+  assert.match(glue, /niaCopiaEnTresSitios\(\{ motivo: "Exportar todo", descargar: true, botonId: "btnNiaExportAll" \}\)/);
+  assert.match(glue, /niaDiscoGuardar\(\{ forzar: false \}\)/); // V528: sin reescribir destinos al día
+  assert.match(glue, /niaDriveCopiar\(\{ forzar: false, interactivo: false \}\)/);
+  assert.match(glue, /niaOneDriveCopiar\(\{ forzar: false, interactivo: false \}\)/);
   assert.match(glue, /informeDestinosCopia\(resultados\)/);
   assert.match(html, /id="btnNiaCorreoCopia">✉ Enviarme la copia por correo/);
   assert.match(html, /id="inpNiaCorreoCopia" value="davidfernandezespes@gmail\.com"/);
   assert.match(html, /La app no puede enviar el correo sola/);
-  assert.match(html, /comprime automáticamente a \.zip/);
+  assert.match(html, /comprimida automáticamente a \.zip/);
   assert.match(html, /en los tres sitios a la vez/);
   assert.match(glue, /comprimirCopiaZip\(archivoJson, contenido\)/);
   assert.match(glue, /navigator\.canShare/);

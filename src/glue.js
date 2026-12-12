@@ -1,4 +1,4 @@
-// src/glue.js — V527 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V528 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -275,7 +275,15 @@ function niaBackupsSaveSync(list) {
       function () { niaBackupsIdbOk = false; });
   } catch (e) { niaBackupsIdbOk = false; }
   // Caché mínima en localStorage, con poda y reintento ante cuota.
+  // V528: si la copia no cabe ni de lejos en localStorage (~5 MB;
+  // la de David ronda 80 MB con carátulas), ni se intenta:
+  // serializarla entera para que falle por cuota congelaba la
+  // pestaña al pulsar los botones de copia. El historial completo
+  // ya va a IndexedDB y el guardado de verdad, a disco/nubes.
   let max = maxCopiasNavegador(niaDiscoOk());
+  const bytesCache = historial.slice(-Math.max(1, max))
+    .reduce(function (s, x) { return s + (Number(x && x.bytes) || 0); }, 0);
+  if (bytesCache > 4 * 1024 * 1024) max = 0;
   const res = guardarConPodaYReintento(
     function () { localStorage.setItem(NIA_BACKUP_LS_KEY, JSON.stringify(max > 0 ? historial.slice(-max) : [])); },
     function () { max = max > 1 ? 1 : 0; }
@@ -329,13 +337,23 @@ async function niaBackupsMigrarIdb() {
   } catch (e) {}
   return historial;
 }
+let niaUltimoTextoCopia = null; // { id, texto } de la última copia, para no reserializarla
 function niaCrearCopia(motivo, opts) {
   opts = opts || {};
   if (!DB_BOOKS) return null;
   try {
-    const payload = JSON.parse(JSON.stringify({ libros: DB_BOOKS.libros, activo: DB_BOOKS.activo }));
-    const snap = makeSnapshot(motivo, payload, { libro: CUR_BOOK && CUR_BOOK.titulo, libroId: CUR_BOOK && CUR_BOOK.id });
-    snap.crc32 = crc32Text(JSON.stringify(payload));
+    // V528: el payload se serializa UNA vez y ese texto se reutiliza
+    // para la copia profunda, el crc, el tamaño, la descarga y el
+    // correo. Antes eran tres serializaciones completas (~80 MB con
+    // carátulas) más la descarga con sangría: la pestaña parecía
+    // muerta al pulsar «Hacer copia ahora».
+    const payloadJson = JSON.stringify({ libros: DB_BOOKS.libros, activo: DB_BOOKS.activo });
+    const payload = JSON.parse(payloadJson);
+    const snap = makeSnapshot(motivo, payload, {
+      libro: CUR_BOOK && CUR_BOOK.titulo, libroId: CUR_BOOK && CUR_BOOK.id,
+      payloadJson: payloadJson, crc32: crc32Text(payloadJson),
+    });
+    niaUltimoTextoCopia = { id: snap.id, texto: textoSnapshot(snap, payloadJson) };
     let list = niaBackupsLoadSync();
     list.push(snap);
     // V500: opts.keepId protege de la poda la copia que se va a
@@ -344,32 +362,93 @@ function niaCrearCopia(motivo, opts) {
     list = pruned.keep;
     niaBackupsSaveSync(list); // historial a IndexedDB; caché mínima en localStorage (V510)
     if (opts.descargar) {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(snap, null, 1)], { type: "application/json" }));
-      a.download = "iris-alcazar-copia-" + snap.id + ".json";
-      a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+      niaDescargarArchivoCopia("iris-alcazar-copia-" + snap.id + ".json",
+        niaUltimoTextoCopia.texto, "application/json");
     }
     niaRenderBackups();
-    const st = $("#niaBackupStatus");
-    if (st) st.textContent = "✓ Última copia: " + fechaLegible(snap.fecha) + " · " + snap.motivo + " (" + niaBackupsLoadSync().length + " en el historial, máx. 10; en el navegador solo queda una caché mínima).";
+    if (!opts.silencioso) {
+      const st = $("#niaBackupStatus");
+      if (st) st.textContent = "✓ Última copia: " + fechaLegible(snap.fecha) + " · " + snap.motivo + " (" + niaBackupsLoadSync().length + " en el historial, máx. 10; en el navegador solo queda una caché mínima).";
+    }
     return snap;
   } catch (e) {
     showBannerError("No se pudo hacer la copia de seguridad: " + String(e && e.message || e).slice(0, 140));
     return null;
   }
 }
-// ---------- V527: copia en los tres sitios + por correo ----------
+// ---------- V527/V528: copia en los tres sitios + por correo ----------
 // David (2026-12-12): «cuando le dé a estos botones [«Hacer copia
 // ahora» y «Exportar todo (.json)»], que haga copia en los tres
-// sitios», y la copia por correo a una dirección ya puesta. Ambos
-// botones fuerzan guardado inmediato en todos los destinos
-// conectados: carpeta principal (disco o dentro de OneDrive/Drive),
-// segunda carpeta espejo (la otra nube) y las nubes OAuth (Drive
-// V509 / OneDrive V517) si están conectadas. Informe honesto por
-// destino; si uno falla, los demás se guardan igual. Con rescate de
-// perfil no se toca ningún destino, para no pisar copias buenas.
+// sitios», la copia por correo a una dirección ya puesta y el
+// compresor automático. V528 arregla su «algo falla, no reacciona»
+// al pulsarlos: con ~77 MB en carátulas el trabajo era enorme,
+// repetido y en silencio (el informe solo se pintaba al final, los
+// errores async no se pintaban, y Gmail/compartir se abrían tras
+// esperas largas y el navegador los bloqueaba). Ahora: reacción
+// visible inmediata con el paso actual, errores siempre pintados,
+// timeout por destino, sin reescribir destinos que ya están al día
+// y correo en dos pasos (preparar+descargar, luego enlace real a
+// Gmail / botón Compartir que nacen del clic de David).
+// La copia de CORREO va sin carátulas (David: «en las copias por
+// correo no me pongas las carátulas, ponlas en las carpetas locales
+// o nubes»); disco, OneDrive, Drive e historial local siguen
+// completos, con carátulas.
 const NIA_CORREO_COPIA_KEY = "nIA_studio_v5:correoCopia";
+const NIA_CORREO_CONFIRMADO_KEY = "nIA_studio_v5:correoCopiaConfirmado";
+function niaCorreoConfirmadoGuardado() {
+  try { return String(localStorage.getItem(NIA_CORREO_CONFIRMADO_KEY) || "").trim(); }
+  catch (e) { return ""; }
+}
+function niaPintarConfirmacionCorreo() {
+  const inp = document.getElementById("inpNiaCorreoCopia");
+  const chk = document.getElementById("chkNiaCorreoConfirmado");
+  const estado = document.getElementById("niaCorreoConfirmadoEstado");
+  const res = estadoConfirmacionCorreo(inp && inp.value, niaCorreoConfirmadoGuardado());
+  if (chk) chk.checked = res.confirmado;
+  if (estado) estado.textContent = res.texto;
+  return res;
+}
+const NIA_TIMEOUT_DESTINO_MS = 90000;
 let niaCopiaTresEnCurso = false;
+let niaCorreoArchivoListo = null; // { file, correo, informe } para el botón Compartir
+function niaCederFrame() {
+  return new Promise(function (resolve) {
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(function () { setTimeout(resolve, 0); });
+    } else setTimeout(resolve, 0);
+  });
+}
+function niaPintarEstadoCopia(texto) {
+  const st = document.getElementById("niaBackupStatus");
+  if (st) st.textContent = texto;
+  mostrarEnBarra(texto);
+}
+function niaPintarErrorCopia(paso, error, guardado) {
+  const texto = mensajeErrorCopia(paso, error, guardado);
+  niaPintarEstadoCopia(texto);
+  return texto;
+}
+function niaLimpiarAccionesCorreo() {
+  niaCorreoArchivoListo = null;
+  const box = document.getElementById("niaCorreoAcciones");
+  if (box) box.innerHTML = "";
+}
+// Deshabilita los tres botones y pone la etiqueta de trabajo en el
+// pulsado. Devuelve la función que los restaura (siempre, finally).
+function niaBloquearBotonesCopia(botonId, etiquetaTrabajando) {
+  const botones = ["btnNiaBackupNow", "btnNiaExportAll", "btnNiaCorreoCopia"]
+    .map(function (id) { return document.getElementById(id); }).filter(Boolean);
+  const originales = botones.map(function (b) { return b.textContent; });
+  botones.forEach(function (b) { b.disabled = true; });
+  const pulsado = botonId && document.getElementById(botonId);
+  if (pulsado && etiquetaTrabajando) pulsado.textContent = etiquetaTrabajando;
+  return function (etiquetaNueva) {
+    if (pulsado && etiquetaNueva) pulsado.textContent = etiquetaNueva;
+    return function () {
+      botones.forEach(function (b, i) { b.disabled = false; b.textContent = originales[i]; });
+    };
+  };
+}
 function niaEstadoDestinosCopia() {
   let principal = {}, segunda = {}, principalEsNube = false;
   try {
@@ -397,13 +476,20 @@ function niaMotivoDiscoCopia(resultado) {
   if (resultado.error) return String(resultado.error.message || resultado.error).slice(0, 160);
   return "no se pudo guardar en la carpeta";
 }
-async function niaGuardarDestinosCopia(plan) {
+// Guarda en cada destino disponible con timeout y progreso visible.
+// Sin forzar reescritura: si el destino ya está al día (guardado de
+// hace un minuto), se dice «ya estaba al día» en vez de reescribir
+// decenas de MB idénticos; si algo cambió o el último guardado
+// falló, se escribe/suben solo los cambios. Un destino que tarda
+// demasiado no bloquea a los demás ni al correo.
+async function niaGuardarDestinosCopia(plan, alPaso) {
   const porId = {};
   plan.forEach(function (d) { porId[d.id] = d; });
   const resultados = [];
-  // Carpeta principal + segunda espejo: un solo guardado forzado
-  // escribe lo mismo en las dos (writeFileIn). Si la segunda falla,
-  // la principal ya quedó guardada y se dice tal cual.
+  const paso = typeof alPaso === "function" ? alPaso : function () {};
+  // Carpeta principal + segunda espejo: un solo guardado escribe lo
+  // mismo en las dos (writeFileIn). Si la segunda falla, la
+  // principal ya quedó guardada y se dice tal cual.
   if (!porId.principal.disponible && !porId.segunda.disponible) {
     resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: false, motivo: porId.principal.motivo });
     resultados.push({ id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
@@ -412,37 +498,50 @@ async function niaGuardarDestinosCopia(plan) {
     resultados.push({ id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false,
       motivo: "sin carpeta principal con permiso no se puede escribir en la segunda" });
   } else {
-    let disco = null;
-    try { disco = await niaDiscoGuardar({ forzar: true }); }
-    catch (e) { disco = { ok: false, error: e }; }
-    if (disco && disco.ok) {
-      resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: true });
+    paso("⏳ Guardando en " + porId.principal.etiqueta +
+      (porId.segunda.disponible ? " y en la segunda carpeta…" : "…"));
+    await niaCederFrame();
+    const r = await conTimeoutCopia(
+      Promise.resolve().then(function () { return niaDiscoGuardar({ forzar: false }); }),
+      NIA_TIMEOUT_DESTINO_MS);
+    if (r.timeout) {
+      resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: "timeout", motivo: r.motivo });
       resultados.push(porId.segunda.disponible
-        ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: true }
-        : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
-    } else if (disco && disco.motivo === "en-curso") {
-      resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: "en-curso" });
-      resultados.push(porId.segunda.disponible
-        ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: "en-curso" }
+        ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: "timeout", motivo: r.motivo }
         : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
     } else {
-      const msg = disco && disco.error ? String(disco.error.message || disco.error) : "";
-      const falloEspejo = /pero NO en la segunda carpeta/.test(msg);
-      resultados.push(falloEspejo
-        ? { id: "principal", etiqueta: porId.principal.etiqueta, ok: true }
-        : { id: "principal", etiqueta: porId.principal.etiqueta, ok: false, motivo: niaMotivoDiscoCopia(disco) });
-      resultados.push(porId.segunda.disponible
-        ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false,
-            motivo: falloEspejo ? (typeof ESPEJO_ERROR !== "undefined" && ESPEJO_ERROR ? ESPEJO_ERROR : msg.slice(0, 160))
-                                 : "no se llegó a guardar porque falló la carpeta principal" }
-        : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
+      const disco = r.ok ? r.valor : { ok: false, error: r.error };
+      if (disco && disco.ok) {
+        const estado = disco.sinCambios ? "sin-cambios" : true;
+        resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: estado });
+        resultados.push(porId.segunda.disponible
+          ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: estado }
+          : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
+      } else if (disco && disco.motivo === "en-curso") {
+        resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: "en-curso" });
+        resultados.push(porId.segunda.disponible
+          ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: "en-curso" }
+          : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
+      } else {
+        const msg = disco && disco.error ? String(disco.error.message || disco.error) : "";
+        const falloEspejo = /pero NO en la segunda carpeta/.test(msg);
+        resultados.push(falloEspejo
+          ? { id: "principal", etiqueta: porId.principal.etiqueta, ok: true }
+          : { id: "principal", etiqueta: porId.principal.etiqueta, ok: false, motivo: niaMotivoDiscoCopia(disco) });
+        resultados.push(porId.segunda.disponible
+          ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false,
+              motivo: falloEspejo ? (typeof ESPEJO_ERROR !== "undefined" && ESPEJO_ERROR ? ESPEJO_ERROR : msg.slice(0, 160))
+                                   : "no se llegó a guardar porque falló la carpeta principal" }
+          : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
+      }
     }
   }
-  // Nubes OAuth: cada una por su lado; el fallo de una no impide la otra.
+  // Nubes OAuth: cada una por su lado, con su timeout; el fallo o la
+  // tardanza de una no impide la otra ni bloquea el correo.
   const nubes = [
-    { id: "driveOAuth", copiar: function () { return niaDriveCopiar({ forzar: true, interactivo: false }); },
+    { id: "driveOAuth", copiar: function () { return niaDriveCopiar({ forzar: false, interactivo: false }); },
       error: function () { return typeof niaDriveUltimoError !== "undefined" ? niaDriveUltimoError : ""; } },
-    { id: "oneDriveOAuth", copiar: function () { return niaOneDriveCopiar({ forzar: true, interactivo: false }); },
+    { id: "oneDriveOAuth", copiar: function () { return niaOneDriveCopiar({ forzar: false, interactivo: false }); },
       error: function () { return typeof niaOneDriveUltimoError !== "undefined" ? niaOneDriveUltimoError : ""; } },
   ];
   for (const nube of nubes) {
@@ -451,30 +550,44 @@ async function niaGuardarDestinosCopia(plan) {
       resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: false, motivo: destino.motivo });
       continue;
     }
-    try {
-      const r = await nube.copiar();
-      if (r && r.ok) resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: true });
-      else if (r && r.motivo === "en-curso") resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: "en-curso" });
-      else resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: false,
-        motivo: nube.error() || (r && r.motivo === "sin-conectar" ? "cuenta no conectada en la app" : "no se pudo subir la copia") });
-    } catch (e) {
+    paso("⏳ Guardando en " + destino.etiqueta + "…");
+    await niaCederFrame();
+    const r = await conTimeoutCopia(
+      Promise.resolve().then(function () { return nube.copiar(); }),
+      NIA_TIMEOUT_DESTINO_MS);
+    if (r.timeout) {
+      resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: "timeout", motivo: r.motivo });
+      continue;
+    }
+    if (!r.ok) {
       resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: false,
-        motivo: nube.error() || String(e && e.message || e).slice(0, 160) });
+        motivo: nube.error() || String(r.error && r.error.message || r.error).slice(0, 160) });
+      continue;
+    }
+    const res = r.valor;
+    if (res && res.ok) {
+      resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: res.sinCambios ? "sin-cambios" : true });
+    } else if (res && res.motivo === "en-curso") {
+      resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: "en-curso" });
+    } else {
+      resultados.push({ id: nube.id, etiqueta: destino.etiqueta, ok: false,
+        motivo: nube.error() || (res && res.motivo === "sin-conectar" ? "cuenta no conectada en la app" : "no se pudo subir la copia") });
     }
   }
   return resultados;
 }
 function niaPintarInformeCopia(texto) {
-  const st = document.getElementById("niaBackupStatus");
-  if (st) st.textContent = texto;
-  mostrarEnBarra(texto);
+  niaPintarEstadoCopia(texto);
 }
-// Copia manual completa: snapshot local (+ descarga si se pide) y
-// guardado forzado en los tres sitios, con informe por destino.
+// Copia manual completa: snapshot local completo, con carátulas
+// (+ descarga si se pide) y guardado en los tres sitios, con
+// reacción inmediata, progreso por paso e informe por destino.
+// opts.yaBloqueado: el flujo de correo ya tiene los botones y el
+// candado; aquí no se vuelven a tocar.
 async function niaCopiaEnTresSitios(opts) {
   opts = opts || {};
-  if (niaCopiaTresEnCurso) {
-    mostrarEnBarra("⏳ Ya hay una copia manual en curso; espera a que termine.");
+  if (niaCopiaTresEnCurso && !opts.yaBloqueado) {
+    niaPintarEstadoCopia("⏳ Ya hay una copia manual en curso; espera a que termine y mira aquí el resultado.");
     return null;
   }
   const plan = planDestinosCopia(niaEstadoDestinosCopia());
@@ -487,94 +600,220 @@ async function niaCopiaEnTresSitios(opts) {
     niaPintarInformeCopia(informe);
     return { snap: null, resultados: resultados, informe: informe };
   }
-  niaCopiaTresEnCurso = true;
-  const botones = ["btnNiaBackupNow", "btnNiaExportAll", "btnNiaCorreoCopia"]
-    .map(function (id) { return document.getElementById(id); }).filter(Boolean);
-  botones.forEach(function (b) { b.disabled = true; });
+  let restaurarBotones = null;
+  if (!opts.yaBloqueado) {
+    niaCopiaTresEnCurso = true;
+    niaLimpiarAccionesCorreo();
+    const cambiarEtiqueta = niaBloquearBotonesCopia(
+      opts.botonId || (opts.descargar ? "btnNiaExportAll" : "btnNiaBackupNow"),
+      opts.descargar ? "⏳ Exportando…" : "⏳ Haciendo copia…");
+    restaurarBotones = cambiarEtiqueta();
+  }
+  let pasoActual = "preparando la copia";
+  let snap = null;
   try {
-    const snap = niaCrearCopia(opts.motivo || "Copia manual", { descargar: !!opts.descargar });
-    const resultados = await niaGuardarDestinosCopia(plan);
-    const informe = (snap ? "✓ Copia hecha (" + fechaLegible(snap.fecha) + ")" : "⚠ La copia local falló") +
+    niaPintarEstadoCopia("⏳ Preparando la copia completa, con carátulas… " +
+      "con muchas carátulas puede tardar un poco; no cierres la pestaña.");
+    await niaCederFrame();
+    snap = niaCrearCopia(opts.motivo || "Copia manual",
+      { descargar: !!opts.descargar, silencioso: true });
+    pasoActual = "guardando en los tres sitios";
+    niaPintarEstadoCopia((snap
+      ? "⏳ Copia preparada (" + formatearTamanoCopia(snap.bytes) + "). "
+      : "⚠ La copia local falló; sigo con los destinos. ") +
+      "Guardando en los tres sitios…");
+    await niaCederFrame();
+    const resultados = await niaGuardarDestinosCopia(plan, function (texto) {
+      niaPintarEstadoCopia(texto);
+    });
+    const informe = (snap ? "✓ Copia hecha (" + fechaLegible(snap.fecha) + ", " +
+        formatearTamanoCopia(snap.bytes) + ", con carátulas)" : "⚠ La copia local falló") +
       (opts.descargar && snap ? " y descargada como iris-alcazar-copia-" + snap.id + ".json" : "") +
       ". Guardado en los tres sitios: " + informeDestinosCopia(resultados) + ".";
-    niaPintarInformeCopia(informe);
-    return { snap: snap, resultados: resultados, informe: informe };
+    if (!opts.yaBloqueado) niaPintarInformeCopia(informe);
+    return {
+      snap: snap, resultados: resultados, informe: informe,
+      texto: snap && niaUltimoTextoCopia && niaUltimoTextoCopia.id === snap.id
+        ? niaUltimoTextoCopia.texto : null,
+    };
+  } catch (e) {
+    const informe = niaPintarErrorCopia(pasoActual, e, snap
+      ? "La copia local sí quedó hecha (" + fechaLegible(snap.fecha) + "); revisa el informe de destinos al reintentarlo."
+      : "No se ha borrado nada; tus libros siguen como estaban.");
+    return { snap: snap, resultados: [], informe: informe, error: e };
   } finally {
-    niaCopiaTresEnCurso = false;
-    botones.forEach(function (b) { b.disabled = false; });
+    if (!opts.yaBloqueado) {
+      niaCopiaTresEnCurso = false;
+      if (restaurarBotones) restaurarBotones();
+    }
   }
 }
 function niaDescargarArchivoCopia(nombre, contenido, tipo) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([contenido], { type: tipo || "application/json" }));
   a.download = nombre;
+  document.body.appendChild(a);
   a.click();
+  a.remove();
   setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
 }
-// «✉ Enviarme la copia por correo»: guarda en los tres sitios y abre
-// el correo de David con destinatario y asunto puestos. La app no
-// puede enviarlo sola (web estática sin servicio detrás, y su copia
-// no debe pasar por un tercero desconocido): adjuntar y Enviar es su
-// único toque manual, o elegir su correo en el panel de compartir.
-async function niaEnviarCopiaPorCorreo() {
-  const inp = document.getElementById("inpNiaCorreoCopia");
-  const destinatario = String((inp && inp.value) || "").trim() || CORREO_COPIA_DEFECTO;
-  try { localStorage.setItem(NIA_CORREO_COPIA_KEY, destinatario); } catch (e) {}
-  const r = await niaCopiaEnTresSitios({ motivo: "Copia para enviar por correo", descargar: false });
-  if (!r || !r.snap) return; // rescate o copia en curso: ya se informó
-  const contenido = JSON.stringify(r.snap, null, 1);
-  const archivoJson = "iris-alcazar-copia-" + r.snap.id + ".json";
-  // Compresor automático dentro de la app: .json → .zip (lo abre
-  // Windows y WinRAR), sin programas externos. Si este navegador no
-  // deja comprimir, se entrega el .json tal cual y se dice.
-  const zip = await comprimirCopiaZip(archivoJson, contenido);
-  const archivo = zip.ok ? zip.nombreZip : archivoJson;
-  const datosArchivo = zip.ok ? zip.datos : contenido;
-  const tipoArchivo = zip.ok ? "application/zip" : "application/json";
-  const informeZip = zip.ok
-    ? " " + informeCompresionCopia(zip.bytesOriginal, zip.bytesZip) + "."
-    : " " + zip.motivo + ".";
-  const resumen = typeof contenidoLibros === "function"
-    ? contenidoLibros(r.snap.payload.libros || []) : { libros: (r.snap.payload.libros || []).length, palabras: 0 };
-  const correo = construirCorreoCopia({
-    destinatario: destinatario,
-    fechaTexto: fechaLegible(r.snap.fecha),
-    archivo: archivo,
-    libros: resumen.libros, palabras: resumen.palabras,
-    bytes: zip.ok ? zip.bytesZip : new Blob([contenido]).size,
-    bytesOriginal: zip.bytesOriginal,
-  });
-  const aviso = correo.avisoTamano ? " " + correo.avisoTamano : "";
-  let canShareFiles = false, file = null;
-  try {
-    file = new File([datosArchivo], archivo, { type: tipoArchivo });
-    canShareFiles = !!(navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share);
-  } catch (e) { canShareFiles = false; }
-  if (decidirViaCorreo({ canShareFiles: canShareFiles }) === "compartir") {
-    try {
-      await navigator.share({ files: [file], title: correo.asunto, text: correo.cuerpo });
-      niaPintarInformeCopia(r.informe + informeZip + " Se abrió el panel de compartir con la copia adjunta: " +
-        "elige tu correo, pon " + correo.destinatario + " y pulsa Enviar." + aviso);
-    } catch (e) {
-      if (e && e.name === "AbortError") {
-        niaPintarInformeCopia(r.informe + informeZip + " Panel de compartir cancelado: no se ha enviado nada. " +
-          "La copia sí quedó guardada en los destinos marcados ✓.");
-      } else {
-        niaDescargarArchivoCopia(archivo, datosArchivo, tipoArchivo);
-        window.open(correo.gmailUrl, "_blank");
-        niaPintarInformeCopia(r.informe + informeZip + " El panel de compartir falló, así que descargué «" + archivo +
-          "» y abrí Gmail con destinatario y asunto puestos: adjunta ese archivo y pulsa Enviar." + aviso);
+// Segundo paso del correo: acciones grandes que nacen del clic de
+// David (enlace real a Gmail con target _blank y, si el navegador
+// acepta compartir archivos, botón Compartir). Nada de abrir
+// ventanas tras esperas largas: el navegador las bloqueaba y el
+// informe decía «abrí Gmail» sin haber abierto nada.
+function niaPintarAccionesCorreo(correo, puedeCompartir) {
+  let box = document.getElementById("niaCorreoAcciones");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "niaCorreoAcciones";
+    const st = document.getElementById("niaBackupStatus");
+    if (st && st.parentNode) st.parentNode.insertBefore(box, st.nextSibling);
+    else document.body.appendChild(box);
+  }
+  box.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center";
+  box.innerHTML =
+    "<a class=\"btn primary\" id=\"lnkNiaAbrirGmail\" target=\"_blank\" rel=\"noopener\" " +
+      "style=\"padding:12px 18px;font-size:1rem;font-weight:800;text-decoration:none\">" +
+      "✉ Abrir Gmail con destinatario y asunto puestos</a>" +
+    (puedeCompartir
+      ? "<button type=\"button\" class=\"btn\" id=\"btnNiaCompartirCopia\" " +
+        "style=\"padding:12px 18px;font-size:1rem;font-weight:700\">Compartir el archivo</button>"
+      : "") +
+    "<a id=\"lnkNiaCorreoMailto2\" style=\"font-size:0.9rem\">Abrir en mi programa de correo</a>";
+  const lnkGmail = document.getElementById("lnkNiaAbrirGmail");
+  if (lnkGmail) lnkGmail.href = correo.gmailUrl;
+  const lnkMailto = document.getElementById("lnkNiaCorreoMailto2");
+  if (lnkMailto) lnkMailto.href = correo.mailtoUrl;
+  const lnkViejo = document.getElementById("lnkNiaCorreoMailto");
+  if (lnkViejo) lnkViejo.href = correo.mailtoUrl;
+  const btnCompartir = document.getElementById("btnNiaCompartirCopia");
+  if (btnCompartir) {
+    btnCompartir.onclick = async function () {
+      const listo = niaCorreoArchivoListo;
+      if (!listo) {
+        niaPintarEstadoCopia("⚠ La copia preparada ya no está en memoria; pulsa otra vez «Enviarme la copia por correo».");
+        return;
       }
-    }
+      try {
+        await navigator.share({ files: [listo.file], title: listo.correo.asunto, text: listo.correo.cuerpo });
+        niaPintarEstadoCopia(listo.informe + " Se abrió el panel de compartir con la copia adjunta: " +
+          "elige tu correo, pon " + listo.correo.destinatario + " y pulsa Enviar.");
+      } catch (e) {
+        if (e && e.name === "AbortError") {
+          niaPintarEstadoCopia(listo.informe + " Panel de compartir cancelado: no se ha enviado nada. " +
+            "La copia sí quedó descargada y guardada en los destinos marcados ✓.");
+        } else {
+          niaPintarErrorCopia("abriendo el panel de compartir", e,
+            "La copia sí quedó descargada («" + listo.correo.archivo + "»): usa el botón «Abrir Gmail» y adjúntala a mano.");
+        }
+      }
+    };
+  }
+}
+// «✉ Enviarme la copia por correo» en dos pasos fiables. Primer
+// clic: guarda la copia COMPLETA en los tres sitios y prepara la
+// copia de correo SIN carátulas, comprimida a .zip y descargada.
+// Después quedan visibles el enlace a Gmail y el botón Compartir
+// para su clic. La app no puede enviarlo sola (web estática sin
+// servicio detrás, y su copia no debe pasar por un tercero
+// desconocido): adjuntar y Enviar es su único toque manual.
+async function niaEnviarCopiaPorCorreo() {
+  if (niaCopiaTresEnCurso) {
+    niaPintarEstadoCopia("⏳ Ya hay una copia manual en curso; espera a que termine y mira aquí el resultado.");
     return;
   }
-  niaDescargarArchivoCopia(archivo, datosArchivo, tipoArchivo);
-  window.open(correo.gmailUrl, "_blank");
-  const lnk = document.getElementById("lnkNiaCorreoMailto");
-  if (lnk) lnk.href = correo.mailtoUrl;
-  niaPintarInformeCopia(r.informe + informeZip + " Descargué «" + archivo + "» y abrí Gmail con destinatario (" +
-    correo.destinatario + ") y asunto puestos: adjunta ese archivo y pulsa Enviar. " +
-    "Si no usas Gmail en este navegador, usa el enlace «abrir en mi programa de correo»." + aviso);
+  const inp = document.getElementById("inpNiaCorreoCopia");
+  const chk = document.getElementById("chkNiaCorreoConfirmado");
+  const destinatario = niaCorreoConfirmadoGuardado();
+  const campo = String((inp && inp.value) || "").trim();
+  // V528: solo se envía a un correo confirmado con la casilla y
+  // guardado en memoria. Sin confirmar (o inválido) no se prepara
+  // nada y se dice en el estado, con el foco en la casilla.
+  if (!chk || !chk.checked || campo !== destinatario || !esCorreoCopiaValido(destinatario)) {
+    niaPintarConfirmacionCorreo();
+    niaPintarEstadoCopia(campo && !esCorreoCopiaValido(campo)
+      ? "⚠ Ese correo no parece válido; corrígelo y marca la casilla de confirmación para guardarlo en memoria. No he preparado ningún envío."
+      : "⚠ Marca primero la casilla de confirmación para guardar el correo en memoria. No he preparado ningún envío a una dirección sin confirmar.");
+    if (chk) chk.focus();
+    return;
+  }
+  niaCopiaTresEnCurso = true;
+  niaLimpiarAccionesCorreo();
+  const cambiarEtiqueta = niaBloquearBotonesCopia("btnNiaCorreoCopia",
+    "⏳ Preparando la copia para el correo…");
+  let restaurarBotones = cambiarEtiqueta();
+  let pasoActual = "guardando la copia completa en los tres sitios";
+  let guardadoTexto = "No se ha borrado nada; tus libros siguen como estaban.";
+  try {
+    niaPintarEstadoCopia("⏳ Preparando tu copia para el correo: primero guardo la copia completa, " +
+      "con carátulas, en los tres sitios…");
+    await niaCederFrame();
+    const r = await niaCopiaEnTresSitios({
+      motivo: "Copia para enviar por correo", descargar: false, yaBloqueado: true,
+    });
+    if (!r || !r.snap) return; // rescate o copia en curso: ya se informó
+    guardadoTexto = "La copia completa sí quedó guardada en los destinos marcados ✓ de este informe: " + r.informe;
+    // Copia de correo sin carátulas, construida sin duplicarlas.
+    pasoActual = "preparando la copia de correo sin carátulas";
+    cambiarEtiqueta("⏳ Comprimiendo…");
+    niaPintarEstadoCopia("⏳ Copia completa guardada. Ahora preparo la de correo sin carátulas " +
+      "(las carátulas quedan en tu carpeta local y en OneDrive/Drive) y la comprimo…");
+    await niaCederFrame();
+    const sinCar = payloadCopiaCorreo(r.snap.payload);
+    const payloadCorreoJson = JSON.stringify(sinCar.payload);
+    const snapCorreo = makeSnapshot("Copia para enviar por correo (sin carátulas)",
+      sinCar.payload, {
+        libro: CUR_BOOK && CUR_BOOK.titulo, libroId: CUR_BOOK && CUR_BOOK.id,
+        payloadJson: payloadCorreoJson, crc32: crc32Text(payloadCorreoJson),
+      });
+    snapCorreo.sinCaratulas = true;
+    const contenido = textoSnapshot(snapCorreo, payloadCorreoJson);
+    const archivoJson = "iris-alcazar-copia-" + snapCorreo.id + ".json";
+    const zip = await comprimirCopiaZip(archivoJson, contenido);
+    const archivo = zip.ok ? zip.nombreZip : archivoJson;
+    const datosArchivo = zip.ok ? zip.datos : contenido;
+    const tipoArchivo = zip.ok ? "application/zip" : "application/json";
+    pasoActual = "descargando la copia de correo";
+    niaDescargarArchivoCopia(archivo, datosArchivo, tipoArchivo);
+    const resumen = typeof contenidoLibros === "function"
+      ? contenidoLibros(sinCar.payload.libros || [])
+      : { libros: (sinCar.payload.libros || []).length, palabras: 0 };
+    const correo = construirCorreoCopia({
+      destinatario: destinatario,
+      fechaTexto: fechaLegible(snapCorreo.fecha),
+      archivo: archivo,
+      libros: resumen.libros, palabras: resumen.palabras,
+      bytes: zip.ok ? zip.bytesZip : zip.bytesOriginal,
+      bytesOriginal: zip.bytesOriginal,
+      sinCaratulas: true,
+    });
+    let canShareFiles = false, file = null;
+    try {
+      file = new File([datosArchivo], archivo, { type: tipoArchivo });
+      canShareFiles = !!(navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share);
+    } catch (e) { canShareFiles = false; }
+    const informeZip = zip.ok
+      ? " " + informeCompresionCopia(zip.bytesOriginal, zip.bytesZip) + "."
+      : " " + zip.motivo + ".";
+    const informe = r.informe + " Copia de correo sin carátulas" +
+      (sinCar.caratulasQuitadas
+        ? " (fuera " + sinCar.caratulasQuitadas + " carátula(s), " +
+          formatearTamanoCopia(sinCar.bytesCaratulas) + "; quedan en tu carpeta local y en OneDrive/Drive)"
+        : "") + ":" + informeZip +
+      " Descargué «" + archivo + "». Ahora pulsa «Abrir Gmail con destinatario y asunto puestos»" +
+      (canShareFiles ? " o «Compartir el archivo»" : "") +
+      ", adjunta ese archivo y pulsa Enviar." +
+      (correo.avisoTamano ? " " + correo.avisoTamano : "");
+    niaCorreoArchivoListo = { file: file, correo: correo, informe: informe };
+    niaPintarInformeCopia(informe);
+    niaPintarAccionesCorreo(correo, canShareFiles);
+  } catch (e) {
+    niaPintarErrorCopia(pasoActual, e, guardadoTexto);
+  } finally {
+    niaCopiaTresEnCurso = false;
+    if (restaurarBotones) restaurarBotones();
+  }
 }
 
 // V503: Restaurar se confirma en dos clics dentro de la app (ver
@@ -614,12 +853,17 @@ function niaRestaurarCopia(id, opts) {
   // de este perfil, que es lo que David está pidiendo al pulsar.
   const yoPerfil = (typeof window !== "undefined" && window.NIA_PERFIL) || "Principal";
   const propios = librosDelPerfil(payload.libros, yoPerfil);
-  DB_BOOKS.libros = propios.length ? propios : payload.libros.map(function (b) { return Object.assign({}, b, { perfil: yoPerfil }); });
+  const entrantes = propios.length ? propios : payload.libros.map(function (b) { return Object.assign({}, b, { perfil: yoPerfil }); });
+  // V528: restaurar la copia de correo (sin carátulas) no borra las
+  // carátulas que ya están en la app: se conservan por id.
+  const conCaratulas = conservarCaratulasAlRestaurar(entrantes, DB_BOOKS.libros);
+  DB_BOOKS.libros = conCaratulas.libros;
   DB_BOOKS.activo = payload.activo;
   CUR_BOOK = DB_BOOKS.libros.find(function (x) { return x.id === DB_BOOKS.activo; }) || DB_BOOKS.libros[0];
   if (!CUR_BOOK) { showBannerError("La copia se restauró pero no trae ningún libro; revisa la lista de copias."); niaRenderBackups(); return false; }
   saveStore(); renderAll(); niaRenderBackups();
-  mostrarEnBarra("✓ Copia restaurada: " + (CUR_BOOK.titulo || "sin título") + " · " + fechaLegible(snap.fecha) + " (" + snap.motivo + ").");
+  mostrarEnBarra("✓ Copia restaurada: " + (CUR_BOOK.titulo || "sin título") + " · " + fechaLegible(snap.fecha) + " (" + snap.motivo + ")." +
+    informeCaratulasRestauradas(conCaratulas, !!(snap.sinCaratulas || payload.sinCaratulas)));
   return true;
 }
 function niaRenderBackups() {
@@ -674,32 +918,80 @@ function niaVerificarArranque() {
     } else {
       const yoPerfil = (typeof window !== "undefined" && window.NIA_PERFIL) || "Principal";
       const propios = librosDelPerfil(ultima.payload.libros, yoPerfil);
-      DB_BOOKS.libros = propios.length ? propios : ultima.payload.libros.map(function (b) { return Object.assign({}, b, { perfil: yoPerfil }); });
+      const entrantes = propios.length ? propios : ultima.payload.libros.map(function (b) { return Object.assign({}, b, { perfil: yoPerfil }); });
+      const conCaratulas = conservarCaratulasAlRestaurar(entrantes, DB_BOOKS.libros);
+      DB_BOOKS.libros = conCaratulas.libros;
       DB_BOOKS.activo = ultima.payload.activo;
       CUR_BOOK = DB_BOOKS.libros.find(function (x) { return x.id === DB_BOOKS.activo; }) || DB_BOOKS.libros[0];
       if (!CUR_BOOK) {
         showBannerError("La última copia buena no trae ningún libro; no se ha restaurado nada.");
       } else {
         saveStore();
-        mostrarEnBarra("✓ Restaurada la última copia buena: " + (CUR_BOOK.titulo || "sin título") + " · " + fechaLegible(ultima.fecha) + ".");
+        mostrarEnBarra("✓ Restaurada la última copia buena: " + (CUR_BOOK.titulo || "sin título") + " · " + fechaLegible(ultima.fecha) + "." +
+          informeCaratulasRestauradas(conCaratulas, !!(ultima.sinCaratulas || ultima.payload.sinCaratulas)));
       }
     }
   }
   niaRenderBackups();
 }
 if (typeof document !== "undefined") {
+  // V528: ningún clic de copia sin catch: si algo lanza fuera de los
+  // try internos, se pinta el error en vez de «no reacciona».
   const bNow = document.getElementById("btnNiaBackupNow");
-  if (bNow) bNow.onclick = function () { niaCopiaEnTresSitios({ motivo: "Copia manual", descargar: false }); };
+  if (bNow) bNow.onclick = function () {
+    Promise.resolve(niaCopiaEnTresSitios({ motivo: "Copia manual", descargar: false, botonId: "btnNiaBackupNow" }))
+      .catch(function (e) { niaPintarErrorCopia("haciendo la copia", e); });
+  };
   const bExp = document.getElementById("btnNiaExportAll");
-  if (bExp) bExp.onclick = function () { niaCopiaEnTresSitios({ motivo: "Exportar todo", descargar: true }); };
+  if (bExp) bExp.onclick = function () {
+    Promise.resolve(niaCopiaEnTresSitios({ motivo: "Exportar todo", descargar: true, botonId: "btnNiaExportAll" }))
+      .catch(function (e) { niaPintarErrorCopia("exportando la copia", e); });
+  };
   const bCorreo = document.getElementById("btnNiaCorreoCopia");
-  if (bCorreo) bCorreo.onclick = function () { niaEnviarCopiaPorCorreo(); };
+  if (bCorreo) bCorreo.onclick = function () {
+    Promise.resolve(niaEnviarCopiaPorCorreo())
+      .catch(function (e) { niaPintarErrorCopia("preparando la copia para el correo", e); });
+  };
   const inpCorreo = document.getElementById("inpNiaCorreoCopia");
+  const chkCorreo = document.getElementById("chkNiaCorreoConfirmado");
   if (inpCorreo) {
-    try { inpCorreo.value = localStorage.getItem(NIA_CORREO_COPIA_KEY) || CORREO_COPIA_DEFECTO; }
-    catch (e) { inpCorreo.value = CORREO_COPIA_DEFECTO; }
-    inpCorreo.addEventListener("change", function () {
-      try { localStorage.setItem(NIA_CORREO_COPIA_KEY, String(inpCorreo.value || "").trim() || CORREO_COPIA_DEFECTO); } catch (e) {}
+    // Al abrir: el correo confirmado guardado manda; si no hay, el
+    // último escrito o el de defecto, sin confirmar.
+    try {
+      inpCorreo.value = niaCorreoConfirmadoGuardado() ||
+        localStorage.getItem(NIA_CORREO_COPIA_KEY) || CORREO_COPIA_DEFECTO;
+    } catch (e) { inpCorreo.value = CORREO_COPIA_DEFECTO; }
+    // Editar desmarca sola la casilla; el confirmado anterior no se
+    // pisa hasta que David confirme el nuevo marcándola.
+    inpCorreo.addEventListener("input", function () { niaPintarConfirmacionCorreo(); });
+    niaPintarConfirmacionCorreo();
+  }
+  if (chkCorreo) {
+    chkCorreo.addEventListener("change", function () {
+      const campo = String((inpCorreo && inpCorreo.value) || "").trim();
+      if (chkCorreo.checked) {
+        if (!esCorreoCopiaValido(campo)) {
+          chkCorreo.checked = false;
+          niaPintarConfirmacionCorreo();
+          niaPintarEstadoCopia("⚠ Ese correo no parece válido; corrígelo y marca la casilla para guardarlo en memoria.");
+          if (inpCorreo) inpCorreo.focus();
+          return;
+        }
+        try {
+          localStorage.setItem(NIA_CORREO_CONFIRMADO_KEY, campo);
+          localStorage.setItem(NIA_CORREO_COPIA_KEY, campo);
+        } catch (e) {}
+        niaPintarConfirmacionCorreo();
+        niaPintarEstadoCopia("✓ Guardado en memoria: " + campo +
+          ". La copia por correo irá a esa dirección.");
+      } else {
+        // Desmarcar a mano quita la confirmación; el texto del
+        // campo se queda.
+        try { localStorage.removeItem(NIA_CORREO_CONFIRMADO_KEY); } catch (e) {}
+        niaPintarConfirmacionCorreo();
+        niaPintarEstadoCopia("Correo sin confirmar: marca la casilla para guardarlo en memoria. " +
+          "Sin confirmar no preparo ningún envío.");
+      }
     });
   }
   const bImp = document.getElementById("btnNiaImportBackup");

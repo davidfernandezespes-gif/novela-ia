@@ -1,10 +1,10 @@
-// src/backup.js — V527
+// src/backup.js — V528
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-export const BACKUP_VERSION = "V527";
+export const BACKUP_VERSION = "V528";
 export const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 export function snapshotId(fechaIso) {
@@ -12,7 +12,10 @@ export function snapshotId(fechaIso) {
 }
 export function makeSnapshot(reason, payload, opts = {}) {
   const fecha = opts.fecha || new Date().toISOString();
-  const json = JSON.stringify(payload ?? null);
+  // V528: si quien llama ya calculó el JSON del payload (copia de
+  // ~80 MB con las carátulas de David), se reutiliza tal cual para el
+  // tamaño en vez de volver a serializar todo el payload.
+  const json = typeof opts.payloadJson === "string" ? opts.payloadJson : JSON.stringify(payload ?? null);
   return {
     id: snapshotId(fecha),
     fecha,
@@ -24,6 +27,21 @@ export function makeSnapshot(reason, payload, opts = {}) {
     bytes: json.length,
     payload,
   };
+}
+// V528: texto JSON completo de una copia reutilizando el JSON del
+// payload ya calculado. Serializar el snapshot entero otra vez (y
+// encima con sangría, como hacía la descarga) duplicaba en memoria
+// una copia que con las carátulas de David ronda los 80 MB: la
+// pestaña parecía muerta. Sin payloadJson, serializa como siempre.
+export function textoSnapshot(snap, payloadJson) {
+  if (!snap || typeof payloadJson !== "string") return JSON.stringify(snap);
+  const meta = {
+    id: snap.id, fecha: snap.fecha, version: snap.version,
+    motivo: snap.motivo, libro: snap.libro, libroId: snap.libroId,
+    crc32: snap.crc32, bytes: snap.bytes,
+    ...(snap.sinCaratulas ? { sinCaratulas: true } : {}),
+  };
+  return JSON.stringify(meta).slice(0, -1) + ",\"payload\":" + payloadJson + "}";
 }
 // crc32 (mismo algoritmo que ya usa la app para EPUB) sobre texto UTF-8.
 export function crc32Text(str) {
@@ -126,6 +144,29 @@ export function crearArmadorRestaurar(opts = {}) {
 // copia, guarda en los tres sitios y abre su correo con destinatario
 // y asunto puestos; adjuntar y Enviar es su único toque manual.
 export const CORREO_COPIA_DEFECTO = "davidfernandezespes@gmail.com";
+// V528: casilla de confirmación del correo de la copia (David, con
+// captura de irisalcazarescritora@gmail.com: «que aquí haya un check
+// de confirmación que lo guarde en memoria»). Solo se prepara el
+// correo a una dirección confirmada y guardada; editar el campo
+// desmarca y el confirmado anterior no se pisa hasta confirmar el
+// nuevo.
+export function esCorreoCopiaValido(correo) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(correo || "").trim());
+}
+export function estadoConfirmacionCorreo(campo, confirmado) {
+  const c = String(campo || "").trim();
+  const g = String(confirmado || "").trim();
+  if (g && c === g && esCorreoCopiaValido(g)) {
+    return { confirmado: true, texto: "✓ Guardado en memoria: " + g };
+  }
+  if (c && !esCorreoCopiaValido(c)) {
+    return { confirmado: false,
+      texto: "⚠ Ese correo no parece válido; corrígelo y marca la casilla para guardarlo en memoria." };
+  }
+  return { confirmado: false,
+    texto: "Sin confirmar: marca la casilla para guardarlo en memoria." +
+      (g ? " Confirmado anterior: " + g + " (no se pisa hasta que confirmes el nuevo)." : "") };
+}
 export const CORREO_COPIA_AVISO_BYTES = 20 * 1024 * 1024; // Gmail admite adjuntos hasta 25 MB
 
 // Destinos de la copia manual según el estado real de la app:
@@ -175,9 +216,116 @@ export function planDestinosCopia(estado) {
 export function informeDestinosCopia(resultados) {
   return (Array.isArray(resultados) ? resultados : []).map(function (r) {
     if (r.ok === true) return "✓ " + r.etiqueta;
+    if (r.ok === "sin-cambios") return "✓ " + r.etiqueta + " (ya estaba al día, sin cambios)";
     if (r.ok === "en-curso") return "⏳ " + r.etiqueta + ": ya hay una copia en curso en este destino";
+    if (r.ok === "timeout") return "⏳ " + r.etiqueta + ": " + (r.motivo || "tardó demasiado; puede seguir en segundo plano, no lo doy por guardado");
     return "✗ " + r.etiqueta + (r.motivo ? ": " + r.motivo : "");
   }).join(" · ");
+}
+
+// V528: un destino lento o colgado (carpeta en el Drive virtual,
+// permiso, OAuth) no puede bloquear todo el flujo en silencio. Se
+// espera como mucho `ms`; si tarda más, se informa como timeout y
+// el trabajo de fondo, si termina, lo recogerá el guardado de cada
+// minuto. Nunca se finge éxito.
+export function conTimeoutCopia(promesa, ms) {
+  const limite = Math.max(1, Number(ms) || 90000);
+  let timer = null;
+  const timeout = new Promise(function (resolve) {
+    timer = setTimeout(function () {
+      resolve({ ok: false, timeout: true,
+        motivo: "tardó más de " + Math.round(limite / 1000) +
+          " s; puede seguir en segundo plano, no lo doy por guardado" });
+    }, limite);
+  });
+  return Promise.race([
+    Promise.resolve(promesa).then(
+      function (valor) { return { ok: true, valor: valor }; },
+      function (error) { return { ok: false, error: error }; }),
+    timeout,
+  ]).then(function (r) { if (timer) clearTimeout(timer); return r; });
+}
+
+// V528: ningún error de los botones de copia en silencio. Mensaje en
+// español claro con el paso donde falló y qué sí quedó guardado.
+export function mensajeErrorCopia(paso, error, guardado) {
+  const detalle = String((error && error.message) || error || "error desconocido").slice(0, 200);
+  return "⚠ Falló " + (paso || "la copia") + ": " + detalle + ". " +
+    (guardado || "No se ha borrado nada; tus libros siguen como estaban.");
+}
+
+// V528: la copia de CORREO va sin carátulas (David: «en las copias
+// por correo no me pongas las carátulas, ponlas en las carpetas
+// locales o nubes»). Solo se quita caratulaDataUrl, el único campo
+// de imagen de portada del libro; texto, capítulos, Biblia,
+// escaleta y configuración van igual. Las copias de carpeta local,
+// OneDrive, Drive e historial local siguen completas, con
+// carátulas. El payload de correo se construye sin esos campos
+// desde el principio (copia superficial por libro, sin duplicar los
+// ~77 MB de carátulas para borrarlos después).
+export const CAMPOS_CARATULA = ["caratulaDataUrl"];
+export function libroSinCaratula(libro) {
+  if (!libro || typeof libro !== "object") return libro;
+  const copia = {};
+  Object.keys(libro).forEach(function (k) {
+    if (CAMPOS_CARATULA.indexOf(k) < 0) copia[k] = libro[k];
+  });
+  return copia;
+}
+export function payloadCopiaCorreo(payload) {
+  const p = payload || {};
+  let quitadas = 0, bytesCaratulas = 0;
+  const libros = (Array.isArray(p.libros) ? p.libros : []).map(function (b) {
+    if (b && typeof b.caratulaDataUrl === "string" && b.caratulaDataUrl) {
+      quitadas++; bytesCaratulas += b.caratulaDataUrl.length;
+    }
+    return libroSinCaratula(b);
+  });
+  return {
+    payload: { libros: libros, activo: p.activo, sinCaratulas: true },
+    caratulasQuitadas: quitadas,
+    bytesCaratulas: bytesCaratulas,
+  };
+}
+// V528: restaurar una copia sin carátulas (la del correo) no debe
+// borrar las carátulas que David ya tiene: cada libro entrante sin
+// caratulaDataUrl conserva la actual del libro con el mismo id. Si
+// el libro no existe aún, entra sin carátula y se nombra en el
+// informe. No muta ni los entrantes ni los actuales.
+export function conservarCaratulasAlRestaurar(librosEntrantes, librosActuales) {
+  const actuales = new Map();
+  (Array.isArray(librosActuales) ? librosActuales : []).forEach(function (b) {
+    if (b && b.id && typeof b.caratulaDataUrl === "string" && b.caratulaDataUrl) {
+      actuales.set(b.id, b.caratulaDataUrl);
+    }
+  });
+  let conservadas = 0;
+  const sinCaratula = [];
+  const libros = (Array.isArray(librosEntrantes) ? librosEntrantes : []).map(function (b) {
+    if (!b || (typeof b.caratulaDataUrl === "string" && b.caratulaDataUrl)) return b;
+    const actual = b.id ? actuales.get(b.id) : null;
+    if (actual) {
+      conservadas++;
+      return Object.assign({}, b, { caratulaDataUrl: actual });
+    }
+    sinCaratula.push(b.titulo || "Sin título");
+    return b;
+  });
+  return { libros: libros, conservadas: conservadas, sinCaratula: sinCaratula };
+}
+export function informeCaratulasRestauradas(res, eraSinCaratulas) {
+  if (!res || (!eraSinCaratulas && !res.conservadas)) return "";
+  const partes = [];
+  if (res.conservadas) {
+    partes.push("conservadas " + res.conservadas + " carátula(s) de tu biblioteca actual");
+  }
+  if (res.sinCaratula && res.sinCaratula.length) {
+    const nombres = res.sinCaratula.slice(0, 3).join(", ") +
+      (res.sinCaratula.length > 3 ? "…" : "");
+    partes.push(res.sinCaratula.length + " libro(s) entraron sin carátula (" + nombres +
+      "); las carátulas completas quedan en tu carpeta local y en OneDrive/Drive");
+  }
+  return partes.length ? " Carátulas: " + partes.join("; ") + "." : "";
 }
 
 export function formatearTamanoCopia(bytes) {
@@ -209,13 +357,21 @@ export function construirCorreoCopia(opts) {
       (Number(o.bytesOriginal) > bytes
         ? " (comprimido desde " + formatearTamanoCopia(Number(o.bytesOriginal)) + "; dentro va el .json de siempre)"
         : "") + ".",
+    ...(o.sinCaratulas
+      ? ["Copia sin carátulas: las carátulas quedan en tu carpeta local y en OneDrive/Drive. " +
+         "Al restaurarla, las carátulas que ya tengas en la app se conservan."]
+      : []),
     "",
     "Para restaurarla: Manual → Copias de seguridad → Importar / restaurar (.json).",
   ].join("\n");
-  const avisoTamano = bytes > CORREO_COPIA_AVISO_BYTES
-    ? "Ojo: la copia pesa " + formatearTamanoCopia(bytes) +
-      " y Gmail admite adjuntos de hasta 25 MB; si el correo la rechaza, guarda la copia en Drive/OneDrive."
-    : "";
+  const avisoTamano = bytes > 25 * 1024 * 1024
+    ? "Ojo: la copia comprimida pesa " + formatearTamanoCopia(bytes) +
+      " y supera los 25 MB que admite Gmail como adjunto: no intentes adjuntarla, el correo la rechazará. " +
+      "La descarga sí quedó hecha y la copia completa sigue en tu carpeta local y en OneDrive/Drive."
+    : bytes > CORREO_COPIA_AVISO_BYTES
+      ? "Ojo: la copia pesa " + formatearTamanoCopia(bytes) +
+        " y Gmail admite adjuntos de hasta 25 MB; si el correo la rechaza, guarda la copia en Drive/OneDrive."
+      : "";
   return {
     destinatario: destinatario,
     asunto: asunto,
@@ -258,9 +414,31 @@ export function crc32Bytes(bytes) {
   for (let i = 0; i < bytes.length; i++) crc = table[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
   return (crc ^ 0xFFFFFFFF) >>> 0;
 }
+// V528: mismo CRC cediendo el hilo cada 8 MB, para que el cálculo
+// sobre una copia grande no congele la pestaña ni el botón pulsado.
+export async function crc32BytesAsync(bytes) {
+  crc32Bytes(new Uint8Array(0)); // asegura la tabla
+  const table = crc32Bytes._t;
+  const TROZO = 8 * 1024 * 1024;
+  let crc = 0xFFFFFFFF;
+  for (let base = 0; base < bytes.length; base += TROZO) {
+    const fin = Math.min(bytes.length, base + TROZO);
+    for (let i = base; i < fin; i++) crc = table[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+    if (fin < bytes.length) await new Promise(function (r) { setTimeout(r, 0); });
+  }
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
 async function transformarStreamZip(bytes, stream) {
+  // V528: por trozos, para que el navegador respire mientras
+  // comprime/descomprime en vez de tragar decenas de MB de golpe.
+  const TROZO = 4 * 1024 * 1024;
   const source = new ReadableStream({
-    start: function (controller) { controller.enqueue(bytes); controller.close(); },
+    start: function (controller) {
+      for (let i = 0; i < bytes.length; i += TROZO) {
+        controller.enqueue(bytes.subarray(i, Math.min(bytes.length, i + TROZO)));
+      }
+      controller.close();
+    },
   });
   const piped = source.pipeThrough(stream);
   if (typeof Response !== "undefined") {
@@ -306,7 +484,7 @@ export async function comprimirCopiaZip(nombreInterno, contenido, opts) {
   const stored = useDeflate ? comprimidos : bytes;
   const method = useDeflate ? 8 : 0;
   const nameBytes = new TextEncoder().encode(nombre);
-  const crc = crc32Bytes(bytes);
+  const crc = await crc32BytesAsync(bytes);
   const now = o.fecha ? new Date(o.fecha) : new Date();
   const dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) |
     ((Math.floor(now.getSeconds() / 2)) & 31);

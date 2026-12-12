@@ -14,7 +14,7 @@ import {
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf-8");
 
 test("V518 texto: el momento de la captura de David (bloque 21 a 30, van 20)", () => {
-  assert.equal(PROGRESO_VERSION, "V527");
+  assert.equal(PROGRESO_VERSION, "V528");
   assert.equal(
     textoProgresoEscaleta({ total: 30, desde: 21, hasta: 30, hechas: 20 }),
     "Creando la escaleta del capítulo 21 de 30… (bloque 21 a 30) · van 20 de 30 planificadas");
@@ -139,6 +139,6 @@ test("V518 integración: tarjeta, avance en vivo, pausa/cancelar y reanudación"
   assert.match(html, /if \(e && e\.name === "AbortError"\) throw e; \/\/ cancelar\/pausar no rellena huecos/);
   // Al terminar se limpia y se anuncia en claro.
   assert.match(html, /Escaleta completa: " \+ totalCaps \+ " de " \+ totalCaps/);
-  // Versión visible V527.
-  assert.match(html, /id="niaVersionBadge"[^>]*>V527<\/span>/);
+  // Versión visible V528.
+  assert.match(html, /id="niaVersionBadge"[^>]*>V528<\/span>/);
 });

@@ -1,5 +1,76 @@
 # CHANGELOG
 
+## V528 — 2026-12-12
+
+### Los botones de copia reaccionan, correo ligero sin carátulas, casilla de confirmación y actualización con cuenta atrás
+
+David pulsó los botones de copia de la V527 y «algo falla, no
+reacciona» (su copia real: 77,23 MB solo en carátulas). Causas:
+trabajo enorme y repetido en silencio (serializar la copia completa
+varias veces y reescribir todos los libros en cada destino), errores
+sin pintar en pantalla, y Gmail/compartir abiertos tras esperas
+largas, que el navegador bloquea. Además pidió: correo sin
+carátulas, casilla de confirmación del correo guardada en memoria,
+comprobación de versión cada minuto y actualización automática con
+aviso, cuenta atrás, pausa total, guardado extremadamente fiable
+verificado y continuación de todo.
+
+- **Reacción inmediata y ningún error en silencio:** al pulsar
+  «Hacer copia ahora», «Exportar todo (.json)» o «✉ Enviarme la copia
+  por correo», el botón cambia a «⏳ …» y la línea de estado pinta el
+  paso actual antes del trabajo pesado, con progreso por destino y
+  botones restaurados siempre. Catch global: cualquier fallo se
+  pinta en español claro con el paso y qué sí quedó guardado.
+- **Trabajo aligerado sin perder integridad:** el payload se
+  serializa una vez y se reutiliza para crc, tamaño, descarga y
+  compresión; los destinos ya al día no se reescriben («✓ ya estaba
+  al día, sin cambios»); timeout de 90 s por destino con informe
+  honesto, sin bloquear los demás ni el correo.
+- **Correo en dos pasos fiables y sin carátulas:** primer clic
+  guarda la copia completa **con carátulas** en carpeta local,
+  OneDrive y Drive, y prepara/descarga el .zip de correo **sin
+  carátulas** (marcado `sinCaratulas`, con tamaños antes/después y
+  aviso si supera los 25 MB de Gmail). Después aparecen acciones
+  grandes listas para su clic: enlace real «✉ Abrir Gmail con
+  destinatario y asunto puestos» y, si el navegador lo acepta,
+  «Compartir el archivo». Nada de `window.open` tras esperas ni
+  afirmar que Gmail se abrió sin abrirse.
+- **Restaurar no borra carátulas:** al importar/restaurar una copia
+  de correo sin carátulas, cada libro conserva la carátula que ya
+  tuviera en la app (mismo id); los libros nuevos entran sin
+  carátula y se nombran en el informe.
+- **Casilla de confirmación del correo:** «✓ Confirmo este correo,
+  guárdalo en memoria» bajo el campo. Al marcarla valida y guarda la
+  dirección confirmada («✓ Guardado en memoria: …»); al abrir la app
+  sale rellena y marcada; editar el campo desmarca sin pisar la
+  confirmada anterior; sin confirmación no se prepara ni envía nada
+  y lo dice, llevando el foco a la casilla.
+- **Actualización automática cada minuto con cuenta atrás:** al
+  detectar versión nueva, aviso grande «🔄 Nueva versión Vxxx.
+  Actualizando en 15… 14… 13…» (botón «Actualizar ahora» opcional,
+  ningún paso obligatorio). Al llegar a cero se pausan todas las
+  tareas —cola, piloto automático y tarea en ejecución, volcando
+  antes el texto ya recibido del capítulo en curso y lo tecleado a
+  mano—, se guarda todo en navegador, carpeta principal, segunda
+  carpeta y nubes OAuth conectadas (todo destino conectado debe
+  guardar bien), se **verifica releyendo** índice, estado y cada
+  libro de la carpeta (y la segunda) comparando libros, capítulos,
+  palabras y huella, y solo entonces se recarga. Al volver: «✓
+  Actualizada a Vxxx. Todo continúa donde iba» con el recuento
+  verificado; cola, tarea interrumpida y piloto siguen como
+  estaban. Si el guardado o la verificación fallan: no se actualiza,
+  aviso con el motivo una vez por versión/fallo, tareas reanudadas
+  como estaban y reintento en la siguiente comprobación, sin bucle
+  de recargas ni de avisos. Misma versión: silencio.
+- Tests: nuevo `tests/copia-reacciona.test.mjs` (feedback inmediato,
+  catch que pinta, Gmail por enlace, timeout, correo sin carátulas
+  con fixture grande sintético y zip restaurable que conserva
+  carátulas, casilla de confirmación) y flujo de actualización en
+  `tests/actualizacion.test.mjs` (máquina de estados, cuenta atrás,
+  huella/verificación, aviso de fallo una vez). Suite completa:
+  **193/193**. Sin navegador disponible en este entorno: la prueba
+  de clics en el PC de David queda pendiente de su confirmación.
+
 ## V527 — 2026-12-12
 
 ### Control desde el móvil con Muse: buzón de órdenes en Drive
