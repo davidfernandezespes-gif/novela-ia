@@ -18,7 +18,7 @@ test("V522 el Humanizador tal cual vive en humanizador.html y se incrusta en Esc
   assert.match(hum, /id="chk-repeat"/);
   assert.match(hum, /id="btn-apply-names"/);
   assert.match(hum, /Repetir hasta 0/);
-  assert.match(html, /<iframe id="niaHumanizadorFrame" src="humanizador\.html\?v=V529"/);
+  assert.match(html, /<iframe id="niaHumanizadorFrame" src="humanizador\.html\?v=V530"/);
   // Al final de Escribir: después de «Cambiar un dato en todo el libro»
   // y antes de «Continuar a Publicar».
   const cambiar = html.indexOf('id="cardSustituirLibro"');

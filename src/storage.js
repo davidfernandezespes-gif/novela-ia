@@ -1,4 +1,4 @@
-// src/storage.js — V529
+// src/storage.js — V530
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -140,6 +140,107 @@ export function debeGuardarEnDisco(hashActual, ultimoHash, forzar) {
   if (!hashActual) return false;
   return hashActual !== ultimoHash;
 }
+// V530: el disco sí o sí (David, 2026-12-12: «que sí o sí se haga
+// copia al disco duro» y «poder crear varias carpetas en disco y en
+// OneDrive por si acaso»). La carpeta principal es el destino
+// prioritario: se escribe primero y se verifica releyendo antes de
+// darla por buena; si falta carpeta/permiso o la verificación
+// falla, aviso grande persistente con botón directo y reintento
+// cada minuto, nunca «guardado» si solo quedó en el navegador.
+export function estadoDiscoPrioritario(e) {
+  const d = e || {};
+  const libros = Math.max(0, Number(d.libros) || 0);
+  const palabras = Math.max(0, Number(d.palabras) || 0);
+  const recuento = "(" + libros + " libros, " + palabras.toLocaleString("es-ES") + " palabras)";
+  const limiteNavegador = "La app no puede escribir en tu disco sin que elijas la carpeta y des permiso: es un límite del navegador, no de Iris.";
+  if (!d.soportado) {
+    return { nivel: "error", persistente: true, boton: "",
+      texto: "💾 Disco ✗ NO guardado: este navegador no permite guardar en carpeta. Abre la app con Chrome o Edge. " +
+        limiteNavegador + " Mientras tanto NO doy tus libros por guardados en el disco." };
+  }
+  if (!d.carpeta) {
+    return { nivel: "aviso", persistente: true, boton: "💾 Elegir carpeta de libros",
+      texto: "💾 Disco ✗ sin carpeta elegida: tus libros NO se están guardando en el disco duro. " +
+        limiteNavegador + " Pulsa el botón, elige tu carpeta (NOVELAIA, o una dentro de OneDrive/Drive) y desde ahí se guarda sola cada minuto." };
+  }
+  if (d.permiso && d.permiso !== "granted") {
+    return { nivel: "aviso", persistente: true, boton: "💾 Reconectar carpeta",
+      texto: "💾 Disco ✗ la carpeta «" + d.carpeta + "» perdió el permiso: NO se está guardando en el disco. " +
+        limiteNavegador + " Pulsa «Reconectar carpeta» y concede el permiso; se reintenta solo cada minuto." +
+        (d.hora ? " Último guardado bueno en disco: " + d.hora + " " + recuento + "." : "") };
+  }
+  if (d.ultimoError) {
+    return { nivel: "error", persistente: true, boton: "💾 Reconectar carpeta",
+      texto: "💾 Disco ✗ NO guardado en «" + d.carpeta + "»: " + d.ultimoError +
+        ". Se reintenta solo cada minuto; no cierres la pestaña hasta ver el ✓." +
+        (d.hora ? " Último guardado bueno en disco: " + d.hora + " " + recuento + "." : "") };
+  }
+  if (d.hora) {
+    return { nivel: "ok", persistente: false, boton: "",
+      texto: "💾 Disco ✓ guardado a las " + d.hora + " " + recuento +
+        " en «" + d.carpeta + "»" + (d.verificada ? ", verificado releyendo la carpeta" : "") +
+        ". Se revisa cada minuto y solo escribe si algo cambió." };
+  }
+  return { nivel: "aviso", persistente: false, boton: "",
+    texto: "💾 Disco: carpeta «" + d.carpeta + "» conectada; primer guardado verificado en camino (cada minuto si algo cambió)." };
+}
+// Verificación tras escribir en el disco: el índice releído debe
+// listar exactamente los libros esperados y el estado releído debe
+// traer la cola. Si no, NO se da por guardado.
+export function verificarIndiceEstadoDisco(indice, estado, idsEsperados) {
+  const orden = indice && Array.isArray(indice.orden) ? indice.orden.slice().sort() : null;
+  const esperados = (Array.isArray(idsEsperados) ? idsEsperados : []).slice().sort();
+  if (!orden || JSON.stringify(orden) !== JSON.stringify(esperados)) {
+    return { ok: false, motivo: "al releer la carpeta el índice no coincide con tus libros" };
+  }
+  if (!estado || !Array.isArray(estado.cola)) {
+    return { ok: false, motivo: "al releer la carpeta no se pudo comprobar la cola guardada" };
+  }
+  return { ok: true, motivo: "" };
+}
+// Lista de carpetas de copia en orden de escritura: principal del
+// disco primero, segunda y extras después (disco, OneDrive o Drive,
+// las que David añada). Migración sin pérdida: principal y segunda
+// actuales entran solas tal cual.
+export function listaCarpetasCopia(e) {
+  const d = e || {};
+  const lista = [];
+  const principal = d.principal || {};
+  lista.push({
+    id: "principal", rol: "principal",
+    etiqueta: principal.nombre ? "💾 Disco (principal): " + principal.nombre : "💾 Disco (principal): sin carpeta elegida",
+    nombre: principal.nombre || "", disponible: !!principal.nombre && principal.permiso === "granted",
+    motivo: !principal.nombre ? "sin carpeta elegida" : (principal.permiso !== "granted" ? "pendiente de permiso" : ""),
+    hora: principal.hora || "", error: principal.error || "",
+  });
+  const segunda = d.segunda || {};
+  if (segunda.nombre) {
+    lista.push({
+      id: "segunda", rol: "segunda",
+      etiqueta: "☁☁ Segunda carpeta: " + segunda.nombre,
+      nombre: segunda.nombre, disponible: segunda.permiso === "granted",
+      motivo: segunda.permiso !== "granted" ? "pendiente de permiso" : "",
+      hora: segunda.hora || "", error: segunda.error || "",
+    });
+  }
+  (Array.isArray(d.extras) ? d.extras : []).forEach(function (x) {
+    if (!x || !x.id) return;
+    lista.push({
+      id: x.id, rol: "extra",
+      etiqueta: "📁 Carpeta de copia: " + (x.etiqueta || x.nombre || "sin nombre"),
+      nombre: x.nombre || "", disponible: x.permiso === "granted",
+      motivo: x.permiso !== "granted" ? "pendiente de permiso" : "",
+      hora: x.hora || "", error: x.error || "",
+    });
+  });
+  return lista;
+}
+// Quitar una carpeta de la lista SOLO deja de escribir ahí: no borra
+// ni toca su contenido (queda como copia congelada, por si acaso).
+export function quitarCarpetaCopia(lista, id) {
+  return (Array.isArray(lista) ? lista : []).filter(function (c) { return c && c.id !== id; });
+}
+
 // Intenta guardar con una función; si falla por cuota, intenta una
 // versión ligera (sin carátula) y dice qué pasó. Devuelve { ok, ligero }.
 export function trySaveWithFallback(saveFn, saveLightFn) {

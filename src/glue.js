@@ -1,4 +1,4 @@
-// src/glue.js — V529 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V530 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -451,7 +451,7 @@ function niaBloquearBotonesCopia(botonId, etiquetaTrabajando) {
   };
 }
 function niaEstadoDestinosCopia() {
-  let principal = {}, segunda = {}, principalEsNube = false;
+  let principal = {}, segunda = {}, principalEsNube = false, extras = [];
   try {
     if (typeof DIR_HANDLE !== "undefined" && DIR_HANDLE) {
       principal = { nombre: DIR_HANDLE.name, permiso: FILE_PENDING ? "prompt" : "granted" };
@@ -460,10 +460,17 @@ function niaEstadoDestinosCopia() {
       segunda = { nombre: DIR_HANDLE_2.name, permiso: ESPEJO_OK ? "granted" : "prompt" };
     }
     principalEsNube = typeof niaCarpetaEsNubeSincronizada === "function" && niaCarpetaEsNubeSincronizada();
+    // V530: carpetas de copia extra (disco/OneDrive/Drive por si acaso).
+    if (typeof CARPETAS_EXTRA !== "undefined" && Array.isArray(CARPETAS_EXTRA)) {
+      extras = CARPETAS_EXTRA.map(function (x) {
+        return { id: x.id, nombre: x.nombre, etiqueta: x.etiqueta || x.nombre,
+          permiso: x.permiso === "granted" ? "granted" : "prompt" };
+      });
+    }
   } catch (e) { /* carpetas aún no declaradas en el arranque */ }
   return {
     rescate: !!(typeof window !== "undefined" && window.NIA_RESCATE_PENDIENTE),
-    principal: principal, segunda: segunda, principalEsNube: principalEsNube,
+    principal: principal, segunda: segunda, principalEsNube: principalEsNube, extras: extras,
     driveOAuth: { conectado: typeof niaDriveEstado === "function" && !!(niaDriveEstado().connected && niaDriveEstado().clientId) },
     oneDriveOAuth: { conectado: typeof niaOneDriveEstado === "function" && !!(niaOneDriveEstado().connected && niaOneDriveEstado().clientId) },
   };
@@ -513,6 +520,14 @@ async function niaGuardarDestinosCopia(plan, alPaso) {
   const porId = {};
   plan.forEach(function (d) { porId[d.id] = d; });
   const resultados = [];
+  // V530: carpetas extra del plan, en su orden tras la segunda.
+  const extrasPlan = plan.filter(function (d) {
+    return d.id !== "principal" && d.id !== "segunda" &&
+      d.id !== "driveOAuth" && d.id !== "oneDriveOAuth";
+  });
+  const pushExtras = function (fn) {
+    extrasPlan.forEach(function (d) { resultados.push(fn(d)); });
+  };
   const paso = typeof alPaso === "function" ? alPaso : function () {};
   // Carpeta principal + segunda espejo: un solo guardado escribe lo
   // mismo en las dos (writeFileIn). Si la segunda falla, la
@@ -520,10 +535,18 @@ async function niaGuardarDestinosCopia(plan, alPaso) {
   if (!porId.principal.disponible && !porId.segunda.disponible) {
     resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: false, motivo: porId.principal.motivo });
     resultados.push({ id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
+    pushExtras(function (d) {
+      return { id: d.id, etiqueta: d.etiqueta, ok: false,
+        motivo: d.disponible ? "sin carpeta principal con permiso no se puede escribir en las demás carpetas" : d.motivo };
+    });
   } else if (!porId.principal.disponible) {
     resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: false, motivo: porId.principal.motivo });
     resultados.push({ id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false,
       motivo: "sin carpeta principal con permiso no se puede escribir en la segunda" });
+    pushExtras(function (d) {
+      return { id: d.id, etiqueta: d.etiqueta, ok: false,
+        motivo: d.disponible ? "sin carpeta principal con permiso no se puede escribir en las demás carpetas" : d.motivo };
+    });
   } else {
     paso("⏳ Guardando en " + porId.principal.etiqueta +
       (porId.segunda.disponible ? " y en la segunda carpeta…" : "…"));
@@ -537,19 +560,43 @@ async function niaGuardarDestinosCopia(plan, alPaso) {
       resultados.push(porId.segunda.disponible
         ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: "timeout", motivo: r.motivo }
         : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
+      pushExtras(function (d) {
+        return d.disponible
+          ? { id: d.id, etiqueta: d.etiqueta, ok: "timeout", motivo: r.motivo }
+          : { id: d.id, etiqueta: d.etiqueta, ok: false, motivo: d.motivo };
+      });
     } else {
       const disco = r.ok ? r.valor : { ok: false, error: r.error };
       if (disco && disco.ok) {
         const estado = disco.sinCambios ? "sin-cambios" : true;
         resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: estado });
-        resultados.push(porId.segunda.disponible
-          ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: estado }
-          : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
+        // V530: la segunda y cada extra con su propio ✓/✗; el fallo
+        // de una no bloquea ni tapa a las demás ni al disco.
+        const segRes = disco.segunda || null;
+        resultados.push(!porId.segunda.disponible
+          ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo }
+          : segRes && !segRes.ok
+            ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: segRes.error || "no se pudo escribir en la segunda carpeta" }
+            : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: estado });
+        const extrasRes = {};
+        (Array.isArray(disco.extras) ? disco.extras : []).forEach(function (x) { extrasRes[x.id] = x; });
+        pushExtras(function (d) {
+          if (!d.disponible) return { id: d.id, etiqueta: d.etiqueta, ok: false, motivo: d.motivo };
+          const x = extrasRes[d.id];
+          return x && !x.ok
+            ? { id: d.id, etiqueta: d.etiqueta, ok: false, motivo: x.error || "no se pudo escribir en esta carpeta" }
+            : { id: d.id, etiqueta: d.etiqueta, ok: estado };
+        });
       } else if (disco && disco.motivo === "en-curso") {
         resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: "en-curso", motivo: disco.motivoTexto });
         resultados.push(porId.segunda.disponible
           ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: "en-curso", motivo: disco.motivoTexto }
           : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
+        pushExtras(function (d) {
+          return d.disponible
+            ? { id: d.id, etiqueta: d.etiqueta, ok: "en-curso", motivo: disco.motivoTexto }
+            : { id: d.id, etiqueta: d.etiqueta, ok: false, motivo: d.motivo };
+        });
       } else {
         const msg = disco && disco.error ? String(disco.error.message || disco.error) : "";
         const falloEspejo = /pero NO en la segunda carpeta/.test(msg);
@@ -561,6 +608,10 @@ async function niaGuardarDestinosCopia(plan, alPaso) {
               motivo: falloEspejo ? (typeof ESPEJO_ERROR !== "undefined" && ESPEJO_ERROR ? ESPEJO_ERROR : msg.slice(0, 160))
                                    : "no se llegó a guardar porque falló la carpeta principal" }
           : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
+        pushExtras(function (d) {
+          return { id: d.id, etiqueta: d.etiqueta, ok: false,
+            motivo: d.disponible ? "no se llegó a guardar porque falló la carpeta principal" : d.motivo };
+        });
       }
     }
   }

@@ -1,10 +1,10 @@
-// src/backup.js — V529
+// src/backup.js — V530
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-export const BACKUP_VERSION = "V529";
+export const BACKUP_VERSION = "V530";
 export const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 export function snapshotId(fechaIso) {
@@ -202,9 +202,17 @@ export function planDestinosCopia(estado) {
     }
     return { id: id, etiqueta: etiqueta, disponible: true, motivo: "" };
   };
+  // V530: carpetas de copia extra que David añada (disco, OneDrive
+  // o Drive, por si acaso), tras la principal y la segunda.
+  const extras = (Array.isArray(e.extras) ? e.extras : []).filter(Boolean).map(function (x) {
+    return destinoCarpeta(x.id,
+      "Carpeta de copia «" + (x.etiqueta || x.nombre || "sin nombre") + "»",
+      x, "carpeta de copia no elegida todavía");
+  });
   return [
     destinoCarpeta("principal", etiquetaPrincipal, principal, "carpeta del disco no elegida todavía"),
     destinoCarpeta("segunda", etiquetaSegunda, segunda, "segunda carpeta no elegida todavía"),
+    ...extras,
     destinoOAuth("driveOAuth", "Google Drive (cuenta conectada)", e.driveOAuth),
     destinoOAuth("oneDriveOAuth", "OneDrive (cuenta conectada)", e.oneDriveOAuth),
   ];
@@ -213,8 +221,23 @@ export function planDestinosCopia(estado) {
 // Informe honesto por destino: «✓ Disco (NOVELAIA) · ✓ Segunda
 // carpeta… · ✗ Google Drive…: cuenta no conectada». Un destino en
 // curso se dice como tal, nunca como éxito fingido.
+// V530: el disco primero en el informe, siempre; después segunda,
+// carpetas extra y cuentas OAuth, en el orden en que se guardó.
+export function ordenarResultadosCopia(resultados) {
+  const rango = function (r) {
+    if (!r) return 9;
+    if (r.id === "principal") return 0;
+    if (r.id === "segunda") return 1;
+    if (r.id === "driveOAuth" || r.id === "oneDriveOAuth") return 3;
+    return 2; // carpetas de copia extra
+  };
+  return (Array.isArray(resultados) ? resultados : [])
+    .map(function (r, i) { return { r: r, i: i }; })
+    .sort(function (a, b) { return rango(a.r) - rango(b.r) || a.i - b.i; })
+    .map(function (x) { return x.r; });
+}
 export function informeDestinosCopia(resultados) {
-  return (Array.isArray(resultados) ? resultados : []).map(function (r) {
+  return ordenarResultadosCopia(resultados).map(function (r) {
     if (r.ok === true) return "✓ " + r.etiqueta;
     if (r.ok === "sin-cambios") return "✓ " + r.etiqueta + " (ya estaba al día, sin cambios)";
     // V529: el informe FINAL nunca deja un ⏳ colgando (David vio

@@ -868,7 +868,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V529</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V530</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -904,11 +904,20 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
   <button type="button" id="btnCloseErrorBanner">Cerrar</button>
 </div>
 
+<!-- V530: aviso grande y persistente si el disco NO está guardando
+     (sin carpeta, sin permiso o fallo de escritura/verificación).
+     No se cierra solo: desaparece cuando el disco vuelve a guardar
+     verificado. -->
+<div id="niaDiscoAviso" role="alert" style="display:none;background:#fef2f2;border-bottom:3px solid #b91c1c;color:#7f1d1d;padding:12px 20px;font-size:0.98rem;font-weight:700;line-height:1.5">
+  <span id="niaDiscoAvisoMsg"></span>
+  <button type="button" class="btn primary" id="btnNiaDiscoAviso" style="margin-left:12px;padding:10px 18px;font-size:1rem;font-weight:800">💾 Elegir carpeta de libros</button>
+</div>
+
 <div class="workspace">
   <aside class="sidebar">
     <div class="sidebar-top">
       <div class="sidebar-section-hdr">
-        <span>Tus libros <span style="font-size:0.78em;font-weight:800;color:#1e3a8a">· V529</span></span>
+        <span>Tus libros <span style="font-size:0.78em;font-weight:800;color:#1e3a8a">· V530</span></span>
         <span id="sidebarBookTotal">0</span>
       </div>
       <div class="book-stack" id="sidebarBookStack"></div>
@@ -1337,7 +1346,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
             <button type="button" class="btn sm primary" id="btnHumAplicarLibro">📖 Aplicar resultado a todo el libro</button>
           </div>
           <div id="niaHumanizadorStatus" style="font-size:0.85rem;margin:8px 0;color:var(--muted)">Carga el capítulo o el libro completo, humaniza (o cambia los nombres de los protagonistas) en el panel de abajo y aplica el resultado. Antes de aplicar se hace copia de seguridad del libro.</div>
-          <iframe id="niaHumanizadorFrame" src="humanizador.html?v=V529" title="Humanizador" style="width:100%;height:1500px;border:0;border-radius:12px;background:#101613"></iframe>
+          <iframe id="niaHumanizadorFrame" src="humanizador.html?v=V530" title="Humanizador" style="width:100%;height:1500px;border:0;border-radius:12px;background:#101613"></iframe>
         </div>
         <div class="next-step-link">
           <button type="button" id="goToEscribirPublicarBtn">Continuar a Publicar →</button>
@@ -1516,7 +1525,8 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
         <div style="max-width:820px;margin:0 auto;padding:12px 6px;line-height:1.6">
 
 <div class="card" id="niaBackupCard" style="margin-bottom:12px;padding:14px 18px">
-  <strong style="font-size:0.96rem">💾 Copias de seguridad: disco + Drive, cada minuto</strong>
+  <strong style="font-size:0.96rem">💾 Copias de seguridad: el disco sí o sí, cada minuto</strong>
+  <div style="font-size:0.85rem;margin-top:6px"><b>El disco duro es la prioridad:</b> en cada guardado se escribe <b>primero en tu carpeta del disco</b> y se <b>verifica releyéndola</b> antes de darlo por bueno; el estado dice siempre «💾 Disco ✓ guardado a las HH:MM:SS (X libros, Y palabras)». Si la carpeta no está elegida, pierde el permiso o algo falla, sale un <b>aviso grande que no se va</b> con botón para elegir/reconectar la carpeta y se reintenta solo cada minuto: nunca se dice «guardado» si solo quedó en el navegador. La app no puede escribir en tu disco sin que elijas la carpeta y des permiso: es un límite del navegador.</div>
   <div style="font-size:0.82rem;color:var(--muted)">Cada minuto, si algo cambió, se guarda <b>todo</b> (todos los libros empezados, terminados y a medias, la cola y la configuración) en <b>la carpeta del disco</b> y en <b>Google Drive</b> a la vez. Ninguno de los dos depende del almacenamiento del navegador, que queda solo como caché. Además, copia versionada antes de borrar, rehacer, vaciar o regenerar (historial de 10 en IndexedDB, cada copia con fecha, versión y crc32).</div>
   <div style="font-size:0.82rem;margin-top:6px;color:var(--muted)">🔄 <b>Actualización automática:</b> la app comprueba sola si hay una versión nueva al arrancar y cada minuto. Si la hay, sale un aviso grande con cuenta atrás (15 segundos, sin que tengas que pulsar nada; hay botón «Actualizar ahora» por si no quieres esperar): se pausan todas las tareas, se guarda todo de forma fiable —libros, capítulo en curso, cola y configuración, en el navegador, tu carpeta y tus nubes conectadas—, se comprueba releyendo lo guardado que coincide, se actualiza y todo continúa solo donde iba, con el mensaje «✓ Actualizada a V…. Todo continúa donde iba». Lo que estés escribiendo a mano entra en ese guardado. Si el guardado o la comprobación fallaran, no se actualiza, te avisa del motivo, las tareas se reanudan como estaban y lo reintenta solo en un minuto.</div>
   <div id="niaDiscoStatus" style="font-size:0.85rem;margin-top:6px;font-weight:600">💾 Disco: comprobando carpeta…</div>
@@ -1561,6 +1571,12 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
     <button type="button" class="btn sm primary" id="btnCarpetaEspejo">☁☁ Elegir segunda carpeta (la otra nube)</button>
   </div>
   <div id="niaCarpetaNubeStatus" style="font-size:0.82rem;margin-top:6px;color:var(--muted)"></div>
+  <div style="font-size:0.9rem;margin-top:12px"><b>📁 Tus carpetas de copia</b> (por si acaso: puedes tener varias, en disco, OneDrive y Drive; cada minuto se guarda lo mismo en todas, el disco principal primero y verificado releyendo):</div>
+  <div id="niaCarpetasCopiaLista" style="font-size:0.9rem;margin-top:6px;line-height:1.7"></div>
+  <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">
+    <button type="button" class="btn sm primary" id="btnAnadirCarpetaCopia">➕ Añadir otra carpeta de copia</button>
+  </div>
+  <div style="font-size:0.82rem;margin-top:6px;color:var(--muted)">Añade las que quieras, una a una: otra en tu disco duro, una en OneDrive, otra en Google Drive… Al añadirla se copia todo ahí en el momento y luego cada minuto se guarda lo mismo en todas. Quitar una de la lista solo deja de escribir ahí: <b>no borra su contenido</b>, queda como copia congelada. Sin límite práctico: en cada guardado solo se escribe lo que cambió.</div>
 </div>
 
 <div class="card" id="niaDriveCard" style="margin-bottom:12px;padding:14px 18px">
@@ -6972,13 +6988,13 @@ function partirLibroHumanizado(texto, totalCapitulos) {
   return { ok: true, capitulos: capitulos };
 }
 
-// src/backup.js — V529
+// src/backup.js — V530
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-const BACKUP_VERSION = "V529";
+const BACKUP_VERSION = "V530";
 const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 function snapshotId(fechaIso) {
@@ -7176,9 +7192,17 @@ function planDestinosCopia(estado) {
     }
     return { id: id, etiqueta: etiqueta, disponible: true, motivo: "" };
   };
+  // V530: carpetas de copia extra que David añada (disco, OneDrive
+  // o Drive, por si acaso), tras la principal y la segunda.
+  const extras = (Array.isArray(e.extras) ? e.extras : []).filter(Boolean).map(function (x) {
+    return destinoCarpeta(x.id,
+      "Carpeta de copia «" + (x.etiqueta || x.nombre || "sin nombre") + "»",
+      x, "carpeta de copia no elegida todavía");
+  });
   return [
     destinoCarpeta("principal", etiquetaPrincipal, principal, "carpeta del disco no elegida todavía"),
     destinoCarpeta("segunda", etiquetaSegunda, segunda, "segunda carpeta no elegida todavía"),
+    ...extras,
     destinoOAuth("driveOAuth", "Google Drive (cuenta conectada)", e.driveOAuth),
     destinoOAuth("oneDriveOAuth", "OneDrive (cuenta conectada)", e.oneDriveOAuth),
   ];
@@ -7187,8 +7211,23 @@ function planDestinosCopia(estado) {
 // Informe honesto por destino: «✓ Disco (NOVELAIA) · ✓ Segunda
 // carpeta… · ✗ Google Drive…: cuenta no conectada». Un destino en
 // curso se dice como tal, nunca como éxito fingido.
+// V530: el disco primero en el informe, siempre; después segunda,
+// carpetas extra y cuentas OAuth, en el orden en que se guardó.
+function ordenarResultadosCopia(resultados) {
+  const rango = function (r) {
+    if (!r) return 9;
+    if (r.id === "principal") return 0;
+    if (r.id === "segunda") return 1;
+    if (r.id === "driveOAuth" || r.id === "oneDriveOAuth") return 3;
+    return 2; // carpetas de copia extra
+  };
+  return (Array.isArray(resultados) ? resultados : [])
+    .map(function (r, i) { return { r: r, i: i }; })
+    .sort(function (a, b) { return rango(a.r) - rango(b.r) || a.i - b.i; })
+    .map(function (x) { return x.r; });
+}
 function informeDestinosCopia(resultados) {
-  return (Array.isArray(resultados) ? resultados : []).map(function (r) {
+  return ordenarResultadosCopia(resultados).map(function (r) {
     if (r.ok === true) return "✓ " + r.etiqueta;
     if (r.ok === "sin-cambios") return "✓ " + r.etiqueta + " (ya estaba al día, sin cambios)";
     // V529: el informe FINAL nunca deja un ⏳ colgando (David vio
@@ -7607,7 +7646,7 @@ function informeCompresionCopia(bytesOriginal, bytesZip) {
     " → comprimida " + formatearTamanoCopia(bytesZip) + " (.zip)";
 }
 
-// src/drive.js — V529
+// src/drive.js — V530
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -7617,7 +7656,7 @@ const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 const DRIVE_APP_PROP_KEY = "irisAlcazar";
 const DRIVE_APP_PROP_VALUE = "copia-drive";
-const DRIVE_VERSION = "V529";
+const DRIVE_VERSION = "V530";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json
@@ -7768,7 +7807,7 @@ function clientIdValido(id) {
   return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(id || "").trim());
 }
 
-// src/storage.js — V529
+// src/storage.js — V530
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -7910,6 +7949,107 @@ function debeGuardarEnDisco(hashActual, ultimoHash, forzar) {
   if (!hashActual) return false;
   return hashActual !== ultimoHash;
 }
+// V530: el disco sí o sí (David, 2026-12-12: «que sí o sí se haga
+// copia al disco duro» y «poder crear varias carpetas en disco y en
+// OneDrive por si acaso»). La carpeta principal es el destino
+// prioritario: se escribe primero y se verifica releyendo antes de
+// darla por buena; si falta carpeta/permiso o la verificación
+// falla, aviso grande persistente con botón directo y reintento
+// cada minuto, nunca «guardado» si solo quedó en el navegador.
+function estadoDiscoPrioritario(e) {
+  const d = e || {};
+  const libros = Math.max(0, Number(d.libros) || 0);
+  const palabras = Math.max(0, Number(d.palabras) || 0);
+  const recuento = "(" + libros + " libros, " + palabras.toLocaleString("es-ES") + " palabras)";
+  const limiteNavegador = "La app no puede escribir en tu disco sin que elijas la carpeta y des permiso: es un límite del navegador, no de Iris.";
+  if (!d.soportado) {
+    return { nivel: "error", persistente: true, boton: "",
+      texto: "💾 Disco ✗ NO guardado: este navegador no permite guardar en carpeta. Abre la app con Chrome o Edge. " +
+        limiteNavegador + " Mientras tanto NO doy tus libros por guardados en el disco." };
+  }
+  if (!d.carpeta) {
+    return { nivel: "aviso", persistente: true, boton: "💾 Elegir carpeta de libros",
+      texto: "💾 Disco ✗ sin carpeta elegida: tus libros NO se están guardando en el disco duro. " +
+        limiteNavegador + " Pulsa el botón, elige tu carpeta (NOVELAIA, o una dentro de OneDrive/Drive) y desde ahí se guarda sola cada minuto." };
+  }
+  if (d.permiso && d.permiso !== "granted") {
+    return { nivel: "aviso", persistente: true, boton: "💾 Reconectar carpeta",
+      texto: "💾 Disco ✗ la carpeta «" + d.carpeta + "» perdió el permiso: NO se está guardando en el disco. " +
+        limiteNavegador + " Pulsa «Reconectar carpeta» y concede el permiso; se reintenta solo cada minuto." +
+        (d.hora ? " Último guardado bueno en disco: " + d.hora + " " + recuento + "." : "") };
+  }
+  if (d.ultimoError) {
+    return { nivel: "error", persistente: true, boton: "💾 Reconectar carpeta",
+      texto: "💾 Disco ✗ NO guardado en «" + d.carpeta + "»: " + d.ultimoError +
+        ". Se reintenta solo cada minuto; no cierres la pestaña hasta ver el ✓." +
+        (d.hora ? " Último guardado bueno en disco: " + d.hora + " " + recuento + "." : "") };
+  }
+  if (d.hora) {
+    return { nivel: "ok", persistente: false, boton: "",
+      texto: "💾 Disco ✓ guardado a las " + d.hora + " " + recuento +
+        " en «" + d.carpeta + "»" + (d.verificada ? ", verificado releyendo la carpeta" : "") +
+        ". Se revisa cada minuto y solo escribe si algo cambió." };
+  }
+  return { nivel: "aviso", persistente: false, boton: "",
+    texto: "💾 Disco: carpeta «" + d.carpeta + "» conectada; primer guardado verificado en camino (cada minuto si algo cambió)." };
+}
+// Verificación tras escribir en el disco: el índice releído debe
+// listar exactamente los libros esperados y el estado releído debe
+// traer la cola. Si no, NO se da por guardado.
+function verificarIndiceEstadoDisco(indice, estado, idsEsperados) {
+  const orden = indice && Array.isArray(indice.orden) ? indice.orden.slice().sort() : null;
+  const esperados = (Array.isArray(idsEsperados) ? idsEsperados : []).slice().sort();
+  if (!orden || JSON.stringify(orden) !== JSON.stringify(esperados)) {
+    return { ok: false, motivo: "al releer la carpeta el índice no coincide con tus libros" };
+  }
+  if (!estado || !Array.isArray(estado.cola)) {
+    return { ok: false, motivo: "al releer la carpeta no se pudo comprobar la cola guardada" };
+  }
+  return { ok: true, motivo: "" };
+}
+// Lista de carpetas de copia en orden de escritura: principal del
+// disco primero, segunda y extras después (disco, OneDrive o Drive,
+// las que David añada). Migración sin pérdida: principal y segunda
+// actuales entran solas tal cual.
+function listaCarpetasCopia(e) {
+  const d = e || {};
+  const lista = [];
+  const principal = d.principal || {};
+  lista.push({
+    id: "principal", rol: "principal",
+    etiqueta: principal.nombre ? "💾 Disco (principal): " + principal.nombre : "💾 Disco (principal): sin carpeta elegida",
+    nombre: principal.nombre || "", disponible: !!principal.nombre && principal.permiso === "granted",
+    motivo: !principal.nombre ? "sin carpeta elegida" : (principal.permiso !== "granted" ? "pendiente de permiso" : ""),
+    hora: principal.hora || "", error: principal.error || "",
+  });
+  const segunda = d.segunda || {};
+  if (segunda.nombre) {
+    lista.push({
+      id: "segunda", rol: "segunda",
+      etiqueta: "☁☁ Segunda carpeta: " + segunda.nombre,
+      nombre: segunda.nombre, disponible: segunda.permiso === "granted",
+      motivo: segunda.permiso !== "granted" ? "pendiente de permiso" : "",
+      hora: segunda.hora || "", error: segunda.error || "",
+    });
+  }
+  (Array.isArray(d.extras) ? d.extras : []).forEach(function (x) {
+    if (!x || !x.id) return;
+    lista.push({
+      id: x.id, rol: "extra",
+      etiqueta: "📁 Carpeta de copia: " + (x.etiqueta || x.nombre || "sin nombre"),
+      nombre: x.nombre || "", disponible: x.permiso === "granted",
+      motivo: x.permiso !== "granted" ? "pendiente de permiso" : "",
+      hora: x.hora || "", error: x.error || "",
+    });
+  });
+  return lista;
+}
+// Quitar una carpeta de la lista SOLO deja de escribir ahí: no borra
+// ni toca su contenido (queda como copia congelada, por si acaso).
+function quitarCarpetaCopia(lista, id) {
+  return (Array.isArray(lista) ? lista : []).filter(function (c) { return c && c.id !== id; });
+}
+
 // Intenta guardar con una función; si falla por cuota, intenta una
 // versión ligera (sin carátula) y dice qué pasó. Devuelve { ok, ligero }.
 function trySaveWithFallback(saveFn, saveLightFn) {
@@ -8583,7 +8723,7 @@ function resumenTokens(lista) {
   return total;
 }
 
-// src/jsonia.js — V529
+// src/jsonia.js — V530
 // JSON de la IA sin atascos. Fallo real de David (2026-12-11 19:43):
 // en la revisión automática, etapa 2/4 RAE cap. 4, el modelo local
 // respondió pero no como JSON válido; el ciclo entero se paró y la
@@ -8592,7 +8732,7 @@ function resumenTokens(lista) {
 // devuelva el modelo, escalada al momento (reparar → reintento con
 // instrucción correctiva → trozos más pequeños, con tope de
 // intentos) y salto de lo que se resista para seguir con el resto.
-const JSONIA_VERSION = "V529";
+const JSONIA_VERSION = "V530";
 
 // Se añade al prompt cuando la respuesta anterior no era JSON válido.
 // Nunca se reintenta la petición idéntica.
@@ -8886,7 +9026,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
   return { hechos, saltados };
 }
 
-// src/revision.js — V529
+// src/revision.js — V530
 // Revisión automática del libro (continuidad + RAE + lector 0), lógica
 // pura sin DOM: caché por hash, deduplicación y verificación de fallos,
 // correcciones por fragmentos verificados, parada temprana e informe.
@@ -8902,7 +9042,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
 // comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
 // tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
 // no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
-const REVISION_VERSION = "V529";
+const REVISION_VERSION = "V530";
 const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
 
 // Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
@@ -9192,13 +9332,13 @@ function trocearPorParrafos(texto, maxChars) {
   return bloques;
 }
 
-// src/actualizacion.js — V529
+// src/actualizacion.js — V530
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-const ACTUALIZACION_VERSION = "V529";
+const ACTUALIZACION_VERSION = "V530";
 
 function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -9407,7 +9547,7 @@ function debeAvisarFalloActualizacion(ultimoAviso, version, motivo) {
     String(ultimoAviso.motivo || "") === String(motivo || ""));
 }
 
-// src/ordenes.js — V529
+// src/ordenes.js — V530
 // Recuadro «💬 Dile a la IA qué hacer»: David escribe una orden con
 // sus palabras («revísame todos», «continúa con todos los capítulos
 // que faltan», «hazme la carátula de todos») y la app la convierte en
@@ -9418,7 +9558,7 @@ function debeAvisarFalloActualizacion(ultimoAviso, version, motivo) {
 // navegador (recuadro, llamada al motor, confirmación y encolado)
 // vive en src/glue.js. Nada se encola sin que David pulse «Hacerlo»,
 // y ninguna orden puede borrar libros ni texto.
-const ORDENES_VERSION = "V529";
+const ORDENES_VERSION = "V530";
 
 // Acciones reales de la app a las que puede llevar una orden. btnId es
 // el trabajo de la cola existente que la ejecuta sobre cada libro
@@ -9909,7 +10049,7 @@ function parseEstadoMovil(contenido) {
   return [];
 }
 
-// src/onedrive.js — V529
+// src/onedrive.js — V530
 // Copia automática en OneDrive (pura, sin DOM): validación de Client
 // IDs, URL de autorización OAuth con PKCE, nombres, rotación segura y
 // mensajes de error. La conexión (ventana de Microsoft, intercambio
@@ -9923,7 +10063,7 @@ function parseEstadoMovil(contenido) {
 // 10 + 1/hora 24 h + 1/día 14 días borrando solo copias de la app.
 // Ámbito mínimo: Files.ReadWrite.AppFolder (la app solo ve su
 // carpeta de aplicación en OneDrive, «Aplicaciones/Iris Alcázar»).
-const ONEDRIVE_VERSION = "V529";
+const ONEDRIVE_VERSION = "V530";
 const ONEDRIVE_SCOPE =
   "https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access";
 const ONEDRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
@@ -10071,7 +10211,7 @@ function mensajeErrorOneDrive(error) {
   return "No se pudo guardar la copia en OneDrive" + (status ? " (error " + status + ")" : "") + ". Se reintentará solo en el siguiente minuto.";
 }
 
-// src/progreso.js — V529
+// src/progreso.js — V530
 // Progreso visible de la escaleta (orden de David 2026-12-11 20:01:
 // «aqui tiene que poner por que capitulo va creando la escaleta»).
 // La escaleta se genera por bloques (una llamada al motor por bloque
@@ -10083,7 +10223,7 @@ function mensajeErrorOneDrive(error) {
 // guarda en el libro (sobrevive a pausa, guardado de cada minuto y
 // actualización automática con reanudación). La parte de navegador
 // (tarjeta, barra y pintado) vive en index.html.
-const PROGRESO_VERSION = "V529";
+const PROGRESO_VERSION = "V530";
 
 function enteroSeguro(v, defecto) {
   const n = Math.floor(+v);
@@ -10171,7 +10311,7 @@ function debeContinuarEscaleta(marca, total, escenasGuardadas) {
   return enteroSeguro(escenasGuardadas, 0) >= hechas;
 }
 
-// src/glue.js — V529 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V530 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -10624,7 +10764,7 @@ function niaBloquearBotonesCopia(botonId, etiquetaTrabajando) {
   };
 }
 function niaEstadoDestinosCopia() {
-  let principal = {}, segunda = {}, principalEsNube = false;
+  let principal = {}, segunda = {}, principalEsNube = false, extras = [];
   try {
     if (typeof DIR_HANDLE !== "undefined" && DIR_HANDLE) {
       principal = { nombre: DIR_HANDLE.name, permiso: FILE_PENDING ? "prompt" : "granted" };
@@ -10633,10 +10773,17 @@ function niaEstadoDestinosCopia() {
       segunda = { nombre: DIR_HANDLE_2.name, permiso: ESPEJO_OK ? "granted" : "prompt" };
     }
     principalEsNube = typeof niaCarpetaEsNubeSincronizada === "function" && niaCarpetaEsNubeSincronizada();
+    // V530: carpetas de copia extra (disco/OneDrive/Drive por si acaso).
+    if (typeof CARPETAS_EXTRA !== "undefined" && Array.isArray(CARPETAS_EXTRA)) {
+      extras = CARPETAS_EXTRA.map(function (x) {
+        return { id: x.id, nombre: x.nombre, etiqueta: x.etiqueta || x.nombre,
+          permiso: x.permiso === "granted" ? "granted" : "prompt" };
+      });
+    }
   } catch (e) { /* carpetas aún no declaradas en el arranque */ }
   return {
     rescate: !!(typeof window !== "undefined" && window.NIA_RESCATE_PENDIENTE),
-    principal: principal, segunda: segunda, principalEsNube: principalEsNube,
+    principal: principal, segunda: segunda, principalEsNube: principalEsNube, extras: extras,
     driveOAuth: { conectado: typeof niaDriveEstado === "function" && !!(niaDriveEstado().connected && niaDriveEstado().clientId) },
     oneDriveOAuth: { conectado: typeof niaOneDriveEstado === "function" && !!(niaOneDriveEstado().connected && niaOneDriveEstado().clientId) },
   };
@@ -10686,6 +10833,14 @@ async function niaGuardarDestinosCopia(plan, alPaso) {
   const porId = {};
   plan.forEach(function (d) { porId[d.id] = d; });
   const resultados = [];
+  // V530: carpetas extra del plan, en su orden tras la segunda.
+  const extrasPlan = plan.filter(function (d) {
+    return d.id !== "principal" && d.id !== "segunda" &&
+      d.id !== "driveOAuth" && d.id !== "oneDriveOAuth";
+  });
+  const pushExtras = function (fn) {
+    extrasPlan.forEach(function (d) { resultados.push(fn(d)); });
+  };
   const paso = typeof alPaso === "function" ? alPaso : function () {};
   // Carpeta principal + segunda espejo: un solo guardado escribe lo
   // mismo en las dos (writeFileIn). Si la segunda falla, la
@@ -10693,10 +10848,18 @@ async function niaGuardarDestinosCopia(plan, alPaso) {
   if (!porId.principal.disponible && !porId.segunda.disponible) {
     resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: false, motivo: porId.principal.motivo });
     resultados.push({ id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
+    pushExtras(function (d) {
+      return { id: d.id, etiqueta: d.etiqueta, ok: false,
+        motivo: d.disponible ? "sin carpeta principal con permiso no se puede escribir en las demás carpetas" : d.motivo };
+    });
   } else if (!porId.principal.disponible) {
     resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: false, motivo: porId.principal.motivo });
     resultados.push({ id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false,
       motivo: "sin carpeta principal con permiso no se puede escribir en la segunda" });
+    pushExtras(function (d) {
+      return { id: d.id, etiqueta: d.etiqueta, ok: false,
+        motivo: d.disponible ? "sin carpeta principal con permiso no se puede escribir en las demás carpetas" : d.motivo };
+    });
   } else {
     paso("⏳ Guardando en " + porId.principal.etiqueta +
       (porId.segunda.disponible ? " y en la segunda carpeta…" : "…"));
@@ -10710,19 +10873,43 @@ async function niaGuardarDestinosCopia(plan, alPaso) {
       resultados.push(porId.segunda.disponible
         ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: "timeout", motivo: r.motivo }
         : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
+      pushExtras(function (d) {
+        return d.disponible
+          ? { id: d.id, etiqueta: d.etiqueta, ok: "timeout", motivo: r.motivo }
+          : { id: d.id, etiqueta: d.etiqueta, ok: false, motivo: d.motivo };
+      });
     } else {
       const disco = r.ok ? r.valor : { ok: false, error: r.error };
       if (disco && disco.ok) {
         const estado = disco.sinCambios ? "sin-cambios" : true;
         resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: estado });
-        resultados.push(porId.segunda.disponible
-          ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: estado }
-          : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
+        // V530: la segunda y cada extra con su propio ✓/✗; el fallo
+        // de una no bloquea ni tapa a las demás ni al disco.
+        const segRes = disco.segunda || null;
+        resultados.push(!porId.segunda.disponible
+          ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo }
+          : segRes && !segRes.ok
+            ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: segRes.error || "no se pudo escribir en la segunda carpeta" }
+            : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: estado });
+        const extrasRes = {};
+        (Array.isArray(disco.extras) ? disco.extras : []).forEach(function (x) { extrasRes[x.id] = x; });
+        pushExtras(function (d) {
+          if (!d.disponible) return { id: d.id, etiqueta: d.etiqueta, ok: false, motivo: d.motivo };
+          const x = extrasRes[d.id];
+          return x && !x.ok
+            ? { id: d.id, etiqueta: d.etiqueta, ok: false, motivo: x.error || "no se pudo escribir en esta carpeta" }
+            : { id: d.id, etiqueta: d.etiqueta, ok: estado };
+        });
       } else if (disco && disco.motivo === "en-curso") {
         resultados.push({ id: "principal", etiqueta: porId.principal.etiqueta, ok: "en-curso", motivo: disco.motivoTexto });
         resultados.push(porId.segunda.disponible
           ? { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: "en-curso", motivo: disco.motivoTexto }
           : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
+        pushExtras(function (d) {
+          return d.disponible
+            ? { id: d.id, etiqueta: d.etiqueta, ok: "en-curso", motivo: disco.motivoTexto }
+            : { id: d.id, etiqueta: d.etiqueta, ok: false, motivo: d.motivo };
+        });
       } else {
         const msg = disco && disco.error ? String(disco.error.message || disco.error) : "";
         const falloEspejo = /pero NO en la segunda carpeta/.test(msg);
@@ -10734,6 +10921,10 @@ async function niaGuardarDestinosCopia(plan, alPaso) {
               motivo: falloEspejo ? (typeof ESPEJO_ERROR !== "undefined" && ESPEJO_ERROR ? ESPEJO_ERROR : msg.slice(0, 160))
                                    : "no se llegó a guardar porque falló la carpeta principal" }
           : { id: "segunda", etiqueta: porId.segunda.etiqueta, ok: false, motivo: porId.segunda.motivo });
+        pushExtras(function (d) {
+          return { id: d.id, etiqueta: d.etiqueta, ok: false,
+            motivo: d.disponible ? "no se llegó a guardar porque falló la carpeta principal" : d.motivo };
+        });
       }
     }
   }
@@ -15558,6 +15749,14 @@ let DIR_HANDLE = null;      // carpeta elegida: aquí vive un archivo .json por 
 let DIR_HANDLE_2 = null;    // segunda carpeta (espejo): OneDrive si la principal es Drive, o al revés
 let ESPEJO_OK = false;      // permiso concedido para escribir en la segunda
 let ESPEJO_ERROR = "";
+let ESPEJO_ULTIMA_OK = 0;
+// V530: carpetas de copia extra que David añada (disco, OneDrive o
+// Drive, por si acaso). Cada una: { id, nombre, etiqueta, handle,
+// permiso, ultimoOk, error, sinCopia }. Handles recordados en
+// IndexedDB ("carpetasCopiaExtra"), como principal y segunda.
+let CARPETAS_EXTRA = [];
+let DISCO_ULTIMO_RESUMEN = { libros: 0, palabras: 0 };
+let DISCO_VERIFICADO = false;
 let FILE_PENDING = false;   // hay carpeta guardada, pero el navegador pide volver a dar permiso
 let DIRTY = false;
 let DIRTY_IDS = new Set();  // libros pendientes de escribir (solo esos se reescriben)
@@ -15661,18 +15860,19 @@ async function guardarTodoAhora(origen, opciones) {
     saveQueue();
     persistAiCfg();
     cacheMsg = cacheRes && cacheRes.ok ? "caché del navegador ✓" : "caché del navegador llena (no importa si disco/Drive guardan)";
-    // 4) Disco y Drive a la vez, cada uno por su lado: el fallo de uno
-    //    no bloquea el otro y Guardar dice la verdad de cada destino.
+    // 4) V530: el disco primero, sí o sí, verificado releyendo; solo
+    //    después las nubes. El fallo de una nube no bloquea al disco
+    //    ni al revés, y Guardar dice la verdad de cada destino.
     clearTimeout(DISK_TIMER);
     libros.forEach(b => DIRTY_IDS.add(b.id));
-    const [resDisco, resDrive, resOneDrive] = await Promise.all([
-      (async () => {
+    const resDisco = await (async () => {
         if (!DIR_HANDLE) return { ok: false, motivo: "sin carpeta conectada (pulsa «💾 Elegir carpeta de libros»)" };
         if (FILE_PENDING) { DIRTY = true; return { ok: false, motivo: "carpeta pendiente de permiso (pulsa «💾 Reconectar carpeta»)" }; }
         try { await writeToDisk(); } catch (e) { marcarCarpetaPendiente(e); return { ok: false, motivo: String(e && e.message || e).slice(0, 140) }; }
         const r = await niaDiscoGuardar({ forzar: true });
         return r.ok ? { ok: true } : { ok: false, motivo: DISCO_ULTIMO_ERROR || "error de escritura" };
-      })(),
+      })();
+    const [resDrive, resOneDrive] = await Promise.all([
       (async () => {
         try {
           const st = niaDriveEstado();
@@ -15782,21 +15982,40 @@ async function writeFileInHandle(handle, name, text) {
   });
 }
 async function writeFileIn(name, text) {
+  // V530: el disco principal primero, sí o sí. Después la segunda y
+  // cada carpeta extra, cada una por su lado: el fallo de una NO
+  // bloquea a las demás ni convierte en fallo el guardado bueno del
+  // disco; queda registrado en su estado para el informe ✓/✗.
   await writeFileInHandle(DIR_HANDLE, name, text);
   if (DIR_HANDLE_2 && ESPEJO_OK) {
     try {
       await writeFileInHandle(DIR_HANDLE_2, name, text);
       ESPEJO_ERROR = "";
     } catch (e) {
-      ESPEJO_ERROR = String(e && e.message || e).slice(0, 160);
-      throw new Error("guardado en «" + DIR_HANDLE.name + "» pero NO en la segunda carpeta «" +
-        DIR_HANDLE_2.name + "» (OneDrive/Drive): " + ESPEJO_ERROR);
+      ESPEJO_ERROR = "guardado en «" + DIR_HANDLE.name + "» pero NO en la segunda carpeta «" +
+        DIR_HANDLE_2.name + "» (OneDrive/Drive): " + String(e && e.message || e).slice(0, 160);
+    }
+  }
+  for (const extra of CARPETAS_EXTRA) {
+    if (!extra.handle || extra.permiso !== "granted") continue;
+    try {
+      await writeFileInHandle(extra.handle, name, text);
+      extra.error = "";
+    } catch (e) {
+      extra.error = String(e && e.message || e).slice(0, 160);
     }
   }
 }
 async function removeEntryEspejo(name) {
   if (DIR_HANDLE_2 && ESPEJO_OK && name) {
     try { await DIR_HANDLE_2.removeEntry(name); } catch (e) {}
+  }
+  if (name) {
+    for (const extra of CARPETAS_EXTRA) {
+      if (extra.handle && extra.permiso === "granted") {
+        try { await extra.handle.removeEntry(name); } catch (e) {}
+      }
+    }
   }
 }
 async function writeOneBookFile(b) {
@@ -15897,30 +16116,106 @@ function hashLibroDisco(b) {
   const copia = Object.assign({}, b); delete copia.actualizado;
   return crc32Text(JSON.stringify(copia));
 }
+function niaHoraDisco(ms) {
+  return ms ? new Date(ms).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
+}
+// V530: lista visible de carpetas de copia con su estado y hora, y
+// botones de reconectar/quitar en las extra (quitar no borra nada).
+function niaCarpetasCopiaPintar() {
+  const box = document.getElementById("niaCarpetasCopiaLista");
+  if (!box) return;
+  const lista = listaCarpetasCopia({
+    principal: DIR_HANDLE ? { nombre: DIR_HANDLE.name, permiso: FILE_PENDING ? "prompt" : "granted", hora: niaHoraDisco(DISCO_ULTIMA_OK), error: DISCO_ULTIMO_ERROR } : {},
+    segunda: DIR_HANDLE_2 ? { nombre: DIR_HANDLE_2.name, permiso: ESPEJO_OK ? "granted" : "prompt", hora: niaHoraDisco(ESPEJO_ULTIMA_OK), error: ESPEJO_ERROR } : {},
+    extras: CARPETAS_EXTRA.map(x => ({ id: x.id, nombre: x.nombre, etiqueta: x.etiqueta, permiso: x.permiso, hora: niaHoraDisco(x.ultimoOk), error: x.error })),
+  });
+  box.innerHTML = lista.map(c => {
+    const estado = c.error ? "✗ " + esc(c.error)
+      : !c.disponible ? "✗ " + esc(c.motivo)
+      : c.hora ? "✓ guardado " + esc(c.hora)
+      : "✓ conectada, primer guardado en camino";
+    let botones = "";
+    if (c.rol === "extra" || c.rol === "segunda") {
+      if (!c.disponible) botones += ' <button type="button" class="btn sm" data-nia-carpeta-reconectar="' + esc(c.id) + '">Reconectar</button>';
+      botones += ' <button type="button" class="btn sm" data-nia-carpeta-quitar="' + esc(c.id) + '" title="Solo deja de escribir ahí; no borra su contenido">Quitar de la lista</button>';
+    }
+    return "<div>" + esc(c.etiqueta) + " — " + estado + botones + "</div>";
+  }).join("");
+  box.querySelectorAll("[data-nia-carpeta-quitar]").forEach(btn => {
+    btn.onclick = () => { niaQuitarCarpetaCopia(btn.getAttribute("data-nia-carpeta-quitar")); };
+  });
+  box.querySelectorAll("[data-nia-carpeta-reconectar]").forEach(btn => {
+    btn.onclick = () => { niaReconectarCarpetaCopia(btn.getAttribute("data-nia-carpeta-reconectar")); };
+  });
+}
+async function niaPersistirCarpetasExtra() {
+  try {
+    await idbSet("carpetasCopiaExtra", CARPETAS_EXTRA.map(x => ({
+      id: x.id, nombre: x.nombre, etiqueta: x.etiqueta, handle: x.handle,
+    })));
+  } catch (e) {}
+}
+// Quitar de la lista: solo deja de escribir ahí. NO borra ni toca el
+// contenido de la carpeta (queda como copia congelada, por si acaso).
+async function niaQuitarCarpetaCopia(id) {
+  if (id === "segunda") {
+    const nombre = DIR_HANDLE_2 ? DIR_HANDLE_2.name : "";
+    DIR_HANDLE_2 = null; ESPEJO_OK = false; ESPEJO_ERROR = ""; ESPEJO_ULTIMA_OK = 0;
+    try { await idbSet("dirHandle2", null); } catch (e) {}
+    mostrarEnBarra("Segunda carpeta «" + nombre + "» quitada de la lista: ya no se escribe ahí, pero su contenido queda intacto como copia congelada.");
+  } else {
+    const extra = CARPETAS_EXTRA.find(x => x.id === id);
+    CARPETAS_EXTRA = quitarCarpetaCopia(CARPETAS_EXTRA, id);
+    await niaPersistirCarpetasExtra();
+    mostrarEnBarra("Carpeta de copia «" + (extra ? (extra.etiqueta || extra.nombre) : id) +
+      "» quitada de la lista: ya no se escribe ahí, pero su contenido queda intacto como copia congelada.");
+  }
+  niaDiscoPintar();
+}
+async function niaReconectarCarpetaCopia(id) {
+  try {
+    if (id === "segunda" && DIR_HANDLE_2) {
+      ESPEJO_OK = (await DIR_HANDLE_2.requestPermission({ mode: "readwrite" }).catch(() => "denied")) === "granted";
+      if (!ESPEJO_OK) { showBannerError("⚠ Sin permiso para escribir en la segunda carpeta «" + DIR_HANDLE_2.name + "»."); niaDiscoPintar(); return; }
+    } else {
+      const extra = CARPETAS_EXTRA.find(x => x.id === id);
+      if (!extra || !extra.handle) return;
+      extra.permiso = await extra.handle.requestPermission({ mode: "readwrite" }).catch(() => "denied");
+      if (extra.permiso !== "granted") {
+        showBannerError("⚠ Sin permiso para escribir en la carpeta de copia «" + (extra.etiqueta || extra.nombre) + "».");
+        niaDiscoPintar(); return;
+      }
+      extra.sinCopia = true;
+    }
+    // Copia completa inmediata al reconectar, con el disco primero.
+    await niaDiscoGuardar({ forzar: true });
+    mostrarEnBarra("✓ Carpeta reconectada y copia completa guardada en todas tus carpetas.");
+  } catch (e) {
+    if (!e || e.name !== "AbortError") showBannerError("No se pudo reconectar la carpeta: " + String(e && e.message || e).slice(0, 160));
+  }
+  niaDiscoPintar();
+}
 function niaDiscoPintar() {
   const el = document.getElementById("niaDiscoStatus");
   const side = document.getElementById("niaDiscoSideStatus");
-  const hora = DISCO_ULTIMA_OK ? new Date(DISCO_ULTIMA_OK).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
-  let msg, sideMsg;
-  if (!FS_SUPPORTED) {
-    msg = "⚠ Disco: este navegador no permite guardar en carpeta. Abre la app con Chrome o Edge; mientras, la copia en Drive es tu guardado en la nube.";
-    sideMsg = "💾 Disco: no disponible en este navegador";
-  } else if (!DIR_HANDLE) {
-    msg = "⚠ Disco: sin carpeta conectada. Pulsa «💾 Elegir carpeta de libros» y elige NOVELAIA; a partir de ahí se guarda solo cada minuto.";
-    sideMsg = "💾 Disco: sin carpeta conectada";
-  } else if (FILE_PENDING) {
-    msg = "⚠ Disco: la carpeta «" + DIR_HANDLE.name + "» está pendiente de permiso. Pulsa «💾 Reconectar carpeta» para que vuelva a guardar cada minuto.";
-    sideMsg = "💾 Disco: pendiente de permiso";
-  } else if (DISCO_ULTIMO_ERROR) {
-    msg = "⚠ Disco: no se pudo guardar en «" + DIR_HANDLE.name + "» (" + DISCO_ULTIMO_ERROR + "). Se reintenta en un minuto; Drive sigue guardando por su lado." + (hora ? " Último guardado bueno en disco: " + hora + "." : "");
-    sideMsg = "💾 Disco: error (mira Manual → Copias de seguridad)";
-  } else if (hora) {
-    msg = "✓ Disco: guardado en «" + DIR_HANDLE.name + "» a las " + hora + ". Se revisa cada minuto y solo escribe si algo cambió.";
-    sideMsg = "💾 Disco: guardado a las " + hora + " ✓";
-  } else {
-    msg = "💾 Disco: carpeta «" + DIR_HANDLE.name + "» conectada. Primer guardado automático en camino (cada minuto si algo cambió).";
-    sideMsg = "💾 Disco: carpeta conectada";
-  }
+  const hora = niaHoraDisco(DISCO_ULTIMA_OK);
+  // V530: estado del disco prioritario en claro, siempre.
+  const estado = estadoDiscoPrioritario({
+    soportado: !!FS_SUPPORTED,
+    carpeta: DIR_HANDLE ? DIR_HANDLE.name : "",
+    permiso: FILE_PENDING ? "prompt" : "granted",
+    ultimoError: DISCO_ULTIMO_ERROR,
+    hora: hora,
+    libros: DISCO_ULTIMO_RESUMEN.libros,
+    palabras: DISCO_ULTIMO_RESUMEN.palabras,
+    verificada: DISCO_VERIFICADO,
+  });
+  let msg = estado.texto;
+  let sideMsg = estado.nivel === "ok"
+    ? "💾 Disco ✓ guardado a las " + hora + " (" + DISCO_ULTIMO_RESUMEN.libros + " libros)"
+    : estado.nivel === "error" || estado.persistente
+      ? "💾 Disco ✗ NO guardado (mira el aviso de arriba)"
+      : "💾 Disco: comprobando carpeta…";
   // V521: carpeta dentro de OneDrive/Drive = disco y nube a la vez.
   if (typeof niaCarpetaEsNubeSincronizada === "function" && niaCarpetaEsNubeSincronizada()) {
     msg += " ☁ Esa carpeta está dentro de OneDrive/Drive, así que la nube se actualiza sola.";
@@ -15928,6 +16223,25 @@ function niaDiscoPintar() {
   }
   if (el) el.textContent = msg;
   if (side) side.textContent = sideMsg;
+  // Aviso grande persistente con botón directo mientras el disco no
+  // guarde; desaparece solo cuando vuelve a guardar verificado.
+  const aviso = document.getElementById("niaDiscoAviso");
+  if (aviso) {
+    if (estado.persistente) {
+      const avisoMsg = document.getElementById("niaDiscoAvisoMsg");
+      const avisoBtn = document.getElementById("btnNiaDiscoAviso");
+      if (avisoMsg) avisoMsg.textContent = estado.texto;
+      if (avisoBtn) {
+        avisoBtn.textContent = estado.boton || "💾 Elegir carpeta de libros";
+        avisoBtn.style.display = estado.boton ? "" : "none";
+        avisoBtn.onclick = () => { const b = document.getElementById("btnDiskFile"); if (b) b.click(); };
+      }
+      aviso.style.display = "block";
+    } else {
+      aviso.style.display = "none";
+    }
+  }
+  try { niaCarpetasCopiaPintar(); } catch (e) {}
   if (typeof niaCarpetaNubePintar === "function") niaCarpetaNubePintar();
   const btnRecargar = document.getElementById("btnRecargarCarpeta");
   if (btnRecargar && !RECARGANDO_CARPETA) {
@@ -15946,17 +16260,35 @@ async function niaDiscoGuardar(opts) {
   if (!DISCO_CARGADO) return { ok: false, motivo: "cargando-carpeta" };   // V512: nunca pisar el disco con un estado sin fusionar
   if (window.NIA_RESCATE_PENDIENTE && window.NIA_RESCATE_PENDIENTE.bloquearEscrituraDisco) return { ok: false, motivo: "rescate-perfil-vacio" };   // V516
   DISCO_EN_CURSO = true;
+  // V530: estado por carpeta secundaria en este guardado.
+  const estadoSecundarias = () => ({
+    segunda: DIR_HANDLE_2 ? { ok: ESPEJO_OK && !ESPEJO_ERROR, error: ESPEJO_OK ? ESPEJO_ERROR : "pendiente de permiso" } : null,
+    extras: CARPETAS_EXTRA.map(x => ({
+      id: x.id, nombre: x.nombre, etiqueta: x.etiqueta,
+      ok: x.permiso === "granted" && !x.error,
+      error: x.permiso !== "granted" ? "pendiente de permiso" : x.error,
+    })),
+  });
   try {
     const payload = niaDrivePayload(); // todos los libros (con streaming), cola, config sin claves, ideas
+    const resumen = contenidoLibros(payload.libros || []);
     const hash = await hashTextoDrive(JSON.stringify(payload));
-    if (!debeGuardarEnDisco(hash, DISCO_ULTIMO_HASH, !!opts.forzar)) {
-      DISCO_ULTIMO_ERROR = ""; niaDiscoPintar();
-      return { ok: true, sinCambios: true };
+    // Si alguna carpeta secundaria falló o aún no tiene copia, se
+    // reescribe todo aunque el principal esté al día: si no, esa
+    // carpeta nunca recibiría los libros que no cambiaron.
+    const secundariaPendiente = !!ESPEJO_ERROR ||
+      CARPETAS_EXTRA.some(x => x.permiso === "granted" && (x.error || x.sinCopia));
+    if (!debeGuardarEnDisco(hash, DISCO_ULTIMO_HASH, !!opts.forzar) && !secundariaPendiente) {
+      DISCO_ULTIMO_ERROR = ""; DISCO_ULTIMO_RESUMEN = resumen; niaDiscoPintar();
+      return { ok: true, sinCambios: true, resumen: resumen, verificada: DISCO_VERIFICADO, ...estadoSecundarias() };
     }
+    const forzarLibros = !!opts.forzar || secundariaPendiente;
+    ESPEJO_ERROR = "";
+    CARPETAS_EXTRA.forEach(x => { x.error = ""; });
     const fallidos = [];
     for (const b of payload.libros) {
       const h = hashLibroDisco(b);
-      if (!opts.forzar && DISCO_HASH_LIBROS[b.id] === h && BOOK_FILE_NAMES[b.id]) continue;
+      if (!forzarLibros && DISCO_HASH_LIBROS[b.id] === h && BOOK_FILE_NAMES[b.id]) continue;
       try { await writeOneBookFile(b); }
       catch (e) { fallidos.push((b.titulo || "Sin título") + ": " + String(e && e.message || e).slice(0, 120)); }
     }
@@ -15967,19 +16299,37 @@ async function niaDiscoGuardar(opts) {
       ideas: payload.ideas, perfil: payload.perfil,
     }, null, 1));
     try { await writeFileIn(TOKENS_FILE, payloadTokens(leerTokens())); } catch (e) {}
-    if (fallidos.length) throw new Error("no se escribió: " + fallidos.join("; "));
+    if (fallidos.length) throw new Error("no se escribió en el disco: " + fallidos.join("; "));
+    // V530: verificación releyendo el disco principal antes de darlo
+    // por bueno (índice con todos los libros + estado con la cola).
+    const leerJsonDisco = async (nombre) => {
+      const fh = await DIR_HANDLE.getFileHandle(nombre);
+      return JSON.parse(await (await fh.getFile()).text());
+    };
+    const verificacion = verificarIndiceEstadoDisco(
+      await leerJsonDisco(archivoIndicePerfil()),
+      await leerJsonDisco(archivoEstadoPerfil()),
+      payload.libros.map(x => x.id));
+    if (!verificacion.ok) throw new Error("verificación del disco: " + verificacion.motivo);
     DISCO_ULTIMO_HASH = hash;
     DISCO_ULTIMA_OK = Date.now();
+    DISCO_ULTIMO_RESUMEN = resumen;
+    DISCO_VERIFICADO = true;
     DISCO_ULTIMO_ERROR = "";
+    if (DIR_HANDLE_2 && ESPEJO_OK && !ESPEJO_ERROR) ESPEJO_ULTIMA_OK = DISCO_ULTIMA_OK;
+    CARPETAS_EXTRA.forEach(x => {
+      if (x.permiso === "granted" && !x.error) { x.ultimoOk = DISCO_ULTIMA_OK; x.sinCopia = false; }
+    });
     DIRTY = false;
     marcarCarpetaOk();
     niaDiscoPintar();
-    return { ok: true };
+    return { ok: true, resumen: resumen, verificada: true, ...estadoSecundarias() };
   } catch (e) {
     DISCO_ULTIMO_ERROR = String(e && e.message || e).slice(0, 180);
+    DISCO_VERIFICADO = false;
     niaDiscoPintar();
-    if (opts.interactivo) showBannerError("⚠ No se pudo guardar en el disco (carpeta «" + DIR_HANDLE.name + "»): " + DISCO_ULTIMO_ERROR + ". Drive sigue guardando por su lado; se reintenta en un minuto.");
-    return { ok: false, error: e };
+    if (opts.interactivo) showBannerError("⚠ No se pudo guardar en el disco (carpeta «" + DIR_HANDLE.name + "»): " + DISCO_ULTIMO_ERROR + ". Se reintenta solo cada minuto; no cierres la pestaña hasta ver el ✓ del disco.");
+    return { ok: false, error: e, ...estadoSecundarias() };
   } finally { DISCO_EN_CURSO = false; niaDiscoPintar(); }
 }
 // Cada minuto: disco y Drive a la vez, cada uno por su lado.
@@ -16428,6 +16778,64 @@ if (btnCarpetaEspejo) btnCarpetaEspejo.onclick = async () => {
   }
 };
 
+// V530: añadir otra carpeta de copia (disco, OneDrive o Drive, por
+// si acaso). Una a una, con su permiso; copia completa inmediata ahí
+// con confirmación de libros/palabras, sin borrar nada de lo que
+// hubiera en esa carpeta.
+const btnAnadirCarpetaCopia = document.getElementById("btnAnadirCarpetaCopia");
+if (btnAnadirCarpetaCopia) btnAnadirCarpetaCopia.onclick = async () => {
+  try {
+    if (!FS_SUPPORTED) {
+      showBannerError("Este navegador no permite guardar en carpeta. Abre la app con Chrome o Edge directamente (no dentro de una vista previa).");
+      return;
+    }
+    if (!DIR_HANDLE) {
+      showBannerError("Primero elige la carpeta principal del disco; las demás carpetas de copia van después, por si acaso.");
+      return;
+    }
+    if (window.NIA_RESCATE_PENDIENTE) {
+      showBannerError("⚠ Primero entra en tu perfil con tus libros. No añadas carpetas desde un perfil vacío o equivocado.");
+      return;
+    }
+    const resumen = contenidoLibros(DB_BOOKS.libros || []);
+    const dir = await window.showDirectoryPicker({ mode: "readwrite" });
+    const permiso = (await dir.queryPermission({ mode: "readwrite" }).catch(() => "prompt")) === "granted" ||
+      (await dir.requestPermission({ mode: "readwrite" }).catch(() => "denied")) === "granted"
+      ? "granted" : "prompt";
+    if (permiso !== "granted") {
+      showBannerError("⚠ Sin permiso para escribir en «" + dir.name + "». Vuelve a pulsar «Añadir otra carpeta de copia» y concede el permiso.");
+      return;
+    }
+    const etiqueta = (prompt("Nombre para esta carpeta de copia (por ejemplo: OneDrive, Drive, Disco externo). Déjalo como está si te vale:", dir.name) || dir.name).trim() || dir.name;
+    const ok = confirm(
+      "Se van a copiar " + resumen.libros + " libro(s) (" +
+      resumen.palabras.toLocaleString("es-ES") + " palabras) a la carpeta «" + dir.name +
+      "» ahora mismo, y desde entonces cada minuto se guardará lo mismo ahí que en tu disco principal.\n\n" +
+      "No se borra nada de lo que ya hubiera en esa carpeta. ¿Seguir?");
+    if (!ok) return;
+    CARPETAS_EXTRA.push({
+      id: "extra-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
+      nombre: dir.name, etiqueta: etiqueta, handle: dir,
+      permiso: permiso, ultimoOk: 0, error: "", sinCopia: true,
+    });
+    await niaPersistirCarpetasExtra();
+    const r = await niaDiscoGuardar({ forzar: true });
+    const esta = r && Array.isArray(r.extras) ? r.extras[r.extras.length - 1] : null;
+    const msg = r && r.ok && (!esta || esta.ok)
+      ? "✓ Carpeta de copia «" + etiqueta + "» añadida: " + resumen.libros + " libro(s), " +
+        resumen.palabras.toLocaleString("es-ES") + " palabras copiados ya. Cada minuto se guardará lo mismo en todas tus carpetas, el disco primero."
+      : "⚠ Carpeta «" + etiqueta + "» añadida a la lista, pero la primera copia no quedó completa" +
+        (esta && esta.error ? " (" + esta.error + ")" : "") + ". Se reintenta sola cada minuto; mira su estado en la lista.";
+    mostrarEnBarra(msg);
+    if (!(r && r.ok && (!esta || esta.ok))) showBannerError(msg);
+    niaDiscoPintar();
+  } catch (e) {
+    if (!e || e.name !== "AbortError") {
+      showBannerError("No se pudo añadir la carpeta de copia: " + String(e && e.message || e).slice(0, 160) + ". Tus carpetas de siempre siguen como estaban.");
+    }
+  }
+};
+
 // V520: comprobación de guardado al arrancar (David, 2026-12-12:
 // «lo primero que tiene que hacer es configurar para guardar los
 // datos»). Se llama tras leer la carpeta y en los caminos sin carpeta
@@ -16463,7 +16871,24 @@ async function bootDisk() {
       ESPEJO_OK = (await DIR_HANDLE_2.queryPermission({ mode: "readwrite" }).catch(() => "prompt")) === "granted";
     }
   } catch (e) { DIR_HANDLE_2 = null; ESPEJO_OK = false; }
+  // V530: migración sin pérdida — principal y segunda entran solas
+  // en la lista tal cual, y las extra recordadas se recuperan con su
+  // permiso (si lo perdieron, salen en la lista para reconectar).
+  try {
+    const guardadas = await idbGet("carpetasCopiaExtra");
+    CARPETAS_EXTRA = [];
+    for (const x of (Array.isArray(guardadas) ? guardadas : [])) {
+      if (!x || !x.handle || !x.id) continue;
+      const permiso = (await x.handle.queryPermission({ mode: "readwrite" }).catch(() => "prompt")) === "granted"
+        ? "granted" : "prompt";
+      CARPETAS_EXTRA.push({
+        id: x.id, nombre: x.nombre || x.handle.name, etiqueta: x.etiqueta || x.nombre || x.handle.name,
+        handle: x.handle, permiso: permiso, ultimoOk: 0, error: "", sinCopia: true,
+      });
+    }
+  } catch (e) { CARPETAS_EXTRA = []; }
   try { niaCarpetaNubePintar(); } catch (e) {}
+  try { niaDiscoPintar(); } catch (e) {}
   if (!DIR_HANDLE) {
     // V516: sin carpeta conectada en este origen (la PWA instalada y
     // la pestaña no comparten almacenamiento) y solo libros vacíos:
@@ -17216,6 +17641,16 @@ async function verificarGuardadoActualizacion() {
       const estado2 = await leerJsonEn(DIR_HANDLE_2, archivoEstadoPerfil());
       if (!estado2 || !Array.isArray(estado2.cola)) {
         return { ok: false, motivo: "al releer la segunda carpeta «" + DIR_HANDLE_2.name + "» no se pudo comprobar la cola guardada", huella: esperada };
+      }
+    }
+    // V530: y cada carpeta de copia extra con permiso, igual.
+    for (const extra of CARPETAS_EXTRA) {
+      if (!extra.handle || extra.permiso !== "granted") continue;
+      const indiceX = await leerJsonEn(extra.handle, archivoIndicePerfil());
+      const estadoX = await leerJsonEn(extra.handle, archivoEstadoPerfil());
+      const verX = verificarIndiceEstadoDisco(indiceX, estadoX, idsEsperados);
+      if (!verX.ok) {
+        return { ok: false, motivo: "al releer la carpeta de copia «" + (extra.etiqueta || extra.nombre) + "» " + verX.motivo, huella: esperada };
       }
     }
   }

@@ -1,5 +1,57 @@
 # CHANGELOG
 
+## V530 — 2026-12-12
+
+### El disco sí o sí, verificado, y varias carpetas de copia por si acaso
+
+David, tras probar la V528: «que sí o sí se haga copia al disco
+duro» y «poder crear varias carpetas en disco y en OneDrive por si
+acaso». (La V529 ya estaba subida cuando llegaron estos dos
+añadidos, por eso van como V530: así su app los detecta sola.)
+
+- **Disco prioritario y verificado:** en cada guardado —cada minuto
+  si cambió, botones de copia/correo, Guardar y antes de
+  actualizar— se escribe **primero en la carpeta principal del
+  disco** y se **verifica releyéndola** (índice con todos los
+  libros + estado con la cola) antes de darlo por bueno. El estado
+  visible dice siempre «💾 Disco ✓ guardado a las HH:MM:SS (X
+  libros, Y palabras), verificado releyendo la carpeta» o el fallo
+  exacto.
+- **Aviso grande persistente:** si la carpeta no está elegida,
+  perdió el permiso o la escritura/verificación falla, sale un
+  aviso grande que no se va, con botón directo «💾 Elegir carpeta
+  de libros» / «💾 Reconectar carpeta», reintento automático cada
+  minuto y la frase sencilla de que la app no puede escribir en el
+  disco sin que David elija la carpeta y dé permiso (límite del
+  navegador). Nunca se dice «guardado» si solo quedó en el
+  navegador. Desaparece solo cuando el disco vuelve a guardar
+  verificado.
+- **Varias carpetas de copia:** en Manual → Copias, lista visible
+  de carpetas («💾 Disco (principal): nombre — ✓ guardado HH:MM»,
+  segunda y extras con su estado) y botón «➕ Añadir otra carpeta
+  de copia» para elegir otra en disco, OneDrive o Drive, una a
+  una con su permiso y el nombre que David le ponga. Al añadirla,
+  copia completa inmediata ahí con confirmación de
+  libros/palabras, sin borrar nada de lo que hubiera. Quitar una
+  de la lista solo deja de escribir ahí (su contenido queda
+  intacto); reconectar si pierde permiso. Sin límite práctico: en
+  cada guardado solo se escribe lo que cambió, y si una carpeta
+  falló o es nueva se reescribe todo para que no le falte nada.
+- **Migración sin pérdida:** principal y segunda actuales entran
+  solas en la lista tal cual; handles de las extra recordados en
+  IndexedDB como hasta ahora. Cada guardado escribe lo mismo en
+  todas, disco primero; cada destino con su ✓/✗ y hora en el
+  informe (disco primero, sin ⏳ colgando) y el fallo de una no
+  bloquea a las demás. La verificación previa a actualizar
+  también relee cada carpeta extra con permiso.
+- **Tests:** `tests/disco-prioritario-carpetas.test.mjs` —
+  estado del disco en claro, aviso persistente sin carpeta/permiso,
+  verificación índice/estado, migración principal+segunda, lista
+  y plan con 3+ destinos, informe con el disco primero, escritura
+  real del bundle con handles falsos (principal primero; fallan la
+  segunda y una extra y las demás siguen), añadir copia todo al
+  momento y quitar no borra.
+
 ## V529 — 2026-12-12
 
 ### La copia de correo ya comprime: dos funciones con el mismo nombre se pisaban
