@@ -1,5 +1,45 @@
 # CHANGELOG
 
+## V531 — 2026-12-12
+
+### En tu ordenador, no en la memoria del navegador; trabajos poco a poco, por partes
+
+David: «que se guarde en el ordenador, no en la memoria del
+explorador, que vaya haciendo de a poco todos los trabajos o los
+divida por partes las que necesite».
+
+- **Ordenador primero, navegador solo caché:** libros, cola,
+  configuración, tokens e historial ya vivían en las carpetas
+  (V510–V530). Lo que aún quedaba solo en el navegador —correo
+  confirmado, historial de órdenes, Client ID de Drive/OneDrive,
+  aviso ignorado y perfil— se guarda ahora también en
+  `_ajustes.json` dentro de todas tus carpetas, en el mismo
+  guardado de cada minuto y al cambiar cada ajuste. Sin claves ni
+  tokens. Al conectar la carpeta, sus ajustes se fusionan con la
+  caché (manda el más reciente, el historial se une sin duplicar):
+  si el navegador se limpia, todo sigue en tu ordenador. Texto en
+  claro en Manual → Copias.
+- **Trabajos por partes, guardando cada una:** redactar pendientes,
+  rehacer capítulos y humanizar el libro entero van ahora capítulo
+  a capítulo («parte X de Y» en la barra de trabajo), cediendo el
+  hilo entre partes para que la app responda y guardando cada parte
+  en tu ordenador (disco primero, verificado) antes de seguir. Si
+  cierras, recargas o se actualiza a mitad, continúa desde la
+  última parte guardada sin repetir ni duplicar lo ya hecho; si una
+  parte falla, se para ahí con lo anterior guardado y lo dice. La
+  revisión (V511) y la escaleta ya iban por trozos/bloques.
+- **Memoria del navegador ligera:** el guardado de cada minuto ya
+  no copia en profundidad todos los libros con sus carátulas ni
+  serializa todo de golpe para la huella: huella libro a libro
+  cediendo el hilo, y solo se reescribe lo que cambió. Las
+  carátulas no se duplican en cada copia del navegador (caché
+  mínima desde V510).
+- Tests 217/217 (13 nuevos en `tests/ordenador-partes.test.mjs`:
+  progreso por partes guardado y reanudado tras «recarga» simulada,
+  parte repetida no duplica, ajustes leídos desde carpeta sin
+  depender del navegador, guardado por trozos). Build idempotente
+  con la guardia anti-duplicados de V529.
+
 ## V530 — 2026-12-12
 
 ### El disco sí o sí, verificado, y varias carpetas de copia por si acaso

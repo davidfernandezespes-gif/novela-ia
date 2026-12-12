@@ -1,4 +1,4 @@
-// src/glue.js — V530 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V531 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -61,22 +61,46 @@ function niaRenderScore(antesTxt, despuesTxt) {
     });
   }
 }
-function niaHumanizarLibroLocal() {
+async function niaHumanizarLibroLocal() {
   if (!CUR_BOOK) return null;
+  const libro = CUR_BOOK;
   niaCrearCopia("Antes de humanizar en local");
   const nombres = niaNombresProtegidos();
   const antesTxt = niaTextoLibro();
   const log = [];
   let totalCambios = 0, totalPasadas = 0;
-  (CUR_BOOK.capitulos || []).forEach(function (cap, i) {
-    if (!cap || !cap.texto || !cap.texto.trim()) return;
-    const res = repeatUntilZero(cap.texto);
-    // Nunca tocar nombres: si un nombre de la Biblia desaparece, se revierte el capítulo.
-    if (!nombresProtegidosOk(cap.texto, res.text, nombres)) { log.push("Cap. " + (i + 1) + ": revertido (un nombre de la Biblia habría cambiado)."); return; }
-    cap.texto = res.text; cap.resumenLen = -1;
-    totalCambios += res.changesTotal; totalPasadas += res.passes;
-    log.push("Cap. " + (i + 1) + ": " + res.changesTotal + " cambio(s) en " + res.passes + " pasada(s) interna(s) · marcadores " + totalMarkers(cap.texto) + " · IA " + formatIa(res.after.ia));
+  // V531: poco a poco, capítulo a capítulo, guardando cada parte en
+  // el ordenador antes de seguir y cediendo el hilo entre capítulos.
+  const claves = (libro.capitulos || [])
+    .map(function (cap, i) { return cap && cap.texto && cap.texto.trim() ? "cap-" + (i + 1) : null; })
+    .filter(Boolean);
+  const resultado = await ejecutarPorPartes(claves, {
+    tipo: "humanizar",
+    etiqueta: "Humanizar «" + (libro.titulo || "libro") + "»",
+    ceder: niaCederFrame,
+    alProgreso: function (texto) { mostrarEnBarra(texto); },
+    hacer: function (clave) {
+      const i = Number(clave.slice(4)) - 1;
+      const cap = (libro.capitulos || [])[i];
+      if (!cap || !cap.texto || !cap.texto.trim()) return;
+      const res = repeatUntilZero(cap.texto);
+      // Nunca tocar nombres: si un nombre de la Biblia desaparece, se revierte el capítulo.
+      if (!nombresProtegidosOk(cap.texto, res.text, nombres)) { log.push("Cap. " + (i + 1) + ": revertido (un nombre de la Biblia habría cambiado)."); return; }
+      cap.texto = res.text; cap.resumenLen = -1;
+      totalCambios += res.changesTotal; totalPasadas += res.passes;
+      log.push("Cap. " + (i + 1) + ": " + res.changesTotal + " cambio(s) en " + res.passes + " pasada(s) interna(s) · marcadores " + totalMarkers(cap.texto) + " · IA " + formatIa(res.after.ia));
+    },
+    guardar: async function (estado) {
+      libro.trabajoPartesHumanizar = estado;
+      saveStore();
+      try { scheduleDiskSave([libro.id]); } catch (e) {}
+      try { if (typeof niaDiscoGuardar === "function") await niaDiscoGuardar({}); } catch (e) {}
+    },
   });
+  if (!resultado.ok) {
+    mostrarEnBarra("⚠ Humanizar parado en la parte " + (resultado.estado.hechas.length + 1) +
+      " de " + resultado.estado.total + ": lo ya hecho quedó guardado en tu ordenador y se continúa desde ahí.");
+  }
   saveStore(); renderMsPage();
   const despuesTxt = niaTextoLibro();
   niaRenderScore(antesTxt, despuesTxt);
@@ -88,7 +112,7 @@ async function niaPasadaEstiloConHumanizador() {
   const antesTxt = niaTextoLibro();
   niaRenderScore(antesTxt, antesTxt);
   await pasadaEstilo(); // pasada con IA (LM Studio), como antes
-  const res = niaHumanizarLibroLocal(); // y remate local hasta 2%
+  const res = await niaHumanizarLibroLocal(); // y remate local hasta 2%, por partes
   if (res) niaRenderScore(res.antesTxt, res.despuesTxt);
 }
 // V522: puente entre Iris Alcázar y el Humanizador completo incrustado
@@ -418,6 +442,80 @@ function niaCederFrame() {
       requestAnimationFrame(function () { setTimeout(resolve, 0); });
     } else setTimeout(resolve, 0);
   });
+}
+// V531 (David: «que se guarde en el ordenador, no en la memoria del
+// explorador»): los ajustes que aún vivían solo en el navegador
+// (correo confirmado, historial de órdenes, Client ID de
+// Drive/OneDrive, aviso ignorado, perfil) se guardan también en
+// `_ajustes.json` dentro de las carpetas del ordenador, en el mismo
+// guardado de cada minuto. Sin claves ni tokens. El navegador queda
+// como caché temporal; al conectar la carpeta, sus ajustes mandan
+// si son más recientes y se vuelcan a la caché.
+let niaAjustesActualizado = 0;
+let niaAjustesTimer = null;
+function niaAjustesLocales() {
+  const leer = function (k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+  const leerJson = function (k) { try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (e) { return {}; } };
+  return sanitizarAjustes({
+    actualizado: niaAjustesActualizado,
+    correoCopia: leer(NIA_CORREO_COPIA_KEY),
+    correoConfirmado: leer(NIA_CORREO_CONFIRMADO_KEY),
+    driveClientId: leerJson("nIA_studio_v5:drive").clientId || "",
+    oneDriveClientId: leerJson("nIA_studio_v5:onedrive").clientId || "",
+    guardadoIgnoradoFirma: leer("nIA_studio_v5:guardadoArranqueIgnorado"),
+    perfilActivo: leer("nIA_perfil_activo") || (typeof window !== "undefined" ? window.NIA_PERFIL || "" : ""),
+    ordenesHistorial: (function () {
+      try { return JSON.parse(localStorage.getItem("nIA_studio_v5:ordenes_ia") || "[]") || []; }
+      catch (e) { return []; }
+    })(),
+  });
+}
+function niaTextoAjustesCarpeta() {
+  return payloadAjustes(niaAjustesLocales(), niaAjustesActualizado || Date.now());
+}
+// Aplica los ajustes leídos de la carpeta a la caché del navegador
+// (fusionados, sin perder nada) y repinta lo que se ve.
+function niaAplicarAjustesCarpeta(doc) {
+  const deCarpeta = parseAjustes(doc);
+  if (!deCarpeta) return null;
+  const fusion = fusionarAjustes(niaAjustesLocales(), deCarpeta);
+  niaAjustesActualizado = fusion.actualizado || Date.now();
+  const poner = function (k, v) {
+    try { if (v) localStorage.setItem(k, v); } catch (e) {}
+  };
+  poner(NIA_CORREO_COPIA_KEY, fusion.correoCopia);
+  poner(NIA_CORREO_CONFIRMADO_KEY, fusion.correoConfirmado);
+  poner("nIA_studio_v5:guardadoArranqueIgnorado", fusion.guardadoIgnoradoFirma);
+  if (fusion.ordenesHistorial && fusion.ordenesHistorial.length) {
+    try { localStorage.setItem("nIA_studio_v5:ordenes_ia", JSON.stringify(fusion.ordenesHistorial)); } catch (e) {}
+  }
+  const ponerClientId = function (k, v) {
+    if (!v) return;
+    try {
+      const st = JSON.parse(localStorage.getItem(k) || "{}") || {};
+      if (!st.clientId) { st.clientId = v; localStorage.setItem(k, JSON.stringify(st)); }
+    } catch (e) {}
+  };
+  ponerClientId("nIA_studio_v5:drive", fusion.driveClientId);
+  ponerClientId("nIA_studio_v5:onedrive", fusion.oneDriveClientId);
+  const inp = document.getElementById("inpNiaCorreoCopia");
+  if (inp && fusion.correoConfirmado) inp.value = fusion.correoConfirmado;
+  try { niaPintarConfirmacionCorreo(); } catch (e) {}
+  try { if (typeof niaOrdenesPintarHistorial === "function") niaOrdenesPintarHistorial(); } catch (e) {}
+  try { if (typeof niaDrivePintar === "function") niaDrivePintar(); } catch (e) {}
+  try { if (typeof niaOneDrivePintar === "function") niaOneDrivePintar(); } catch (e) {}
+  return fusion;
+}
+// Un ajuste cambió: se marca la hora y se pide el guardado en el
+// ordenador (disco primero). Si no hay carpeta, queda en caché y el
+// aviso persistente de siempre lo dice; nada se pierde en silencio.
+function niaGuardarAjustesEnOrdenador() {
+  niaAjustesActualizado = Date.now();
+  if (niaAjustesTimer) clearTimeout(niaAjustesTimer);
+  niaAjustesTimer = setTimeout(function () {
+    niaAjustesTimer = null;
+    try { if (typeof niaDiscoGuardar === "function") niaDiscoGuardar({}); } catch (e) {}
+  }, 1500);
 }
 function niaPintarEstadoCopia(texto) {
   const st = document.getElementById("niaBackupStatus");
@@ -1060,6 +1158,7 @@ if (typeof document !== "undefined") {
           localStorage.setItem(NIA_CORREO_CONFIRMADO_KEY, campo);
           localStorage.setItem(NIA_CORREO_COPIA_KEY, campo);
         } catch (e) {}
+        niaGuardarAjustesEnOrdenador(); // V531: también en tu ordenador, no solo en el navegador
         niaPintarConfirmacionCorreo();
         niaPintarEstadoCopia("✓ Guardado en memoria: " + campo +
           ". La copia por correo irá a esa dirección.");
@@ -1067,6 +1166,7 @@ if (typeof document !== "undefined") {
         // Desmarcar a mano quita la confirmación; el texto del
         // campo se queda.
         try { localStorage.removeItem(NIA_CORREO_CONFIRMADO_KEY); } catch (e) {}
+        niaGuardarAjustesEnOrdenador();
         niaPintarConfirmacionCorreo();
         niaPintarEstadoCopia("Correo sin confirmar: marca la casilla para guardarlo en memoria. " +
           "Sin confirmar no preparo ningún envío.");
@@ -1130,6 +1230,7 @@ function niaDriveEstado() {
 function niaDriveGuardarEstado(patch) {
   const st = Object.assign(niaDriveEstado(), patch || {});
   try { localStorage.setItem(NIA_DRIVE_LS_KEY, JSON.stringify(st)); } catch (e) {}
+  if (patch && patch.clientId) niaGuardarAjustesEnOrdenador(); // V531
   return st;
 }
 function niaDriveHora(ts) {
@@ -1259,10 +1360,15 @@ async function niaDriveCarpeta() {
 // libros se clonan y el capítulo en streaming se vuelca solo en el clon
 // (con la misma guardia anti-machaque de V505).
 function niaDrivePayload() {
-  const libros = JSON.parse(JSON.stringify((DB_BOOKS && DB_BOOKS.libros) || []));
+  // V531: sin copiar en profundidad todos los libros (con carátulas)
+  // en cada guardado: referencias tal cual, y solo se copia el libro
+  // en streaming para volcar su texto sin tocar el original.
+  const libros = ((DB_BOOKS && DB_BOOKS.libros) || []).slice();
   const s = window.NIA_STREAM_ACTUAL;
   if (s && s.bookId && Number.isInteger(s.chapterIdx)) {
-    const libro = libros.find(function (b) { return b && b.id === s.bookId; });
+    const idxLibro = libros.findIndex(function (b) { return b && b.id === s.bookId; });
+    if (idxLibro >= 0) libros[idxLibro] = JSON.parse(JSON.stringify(libros[idxLibro]));
+    const libro = idxLibro >= 0 ? libros[idxLibro] : null;
     if (libro) {
       if (!Array.isArray(libro.capitulos)) libro.capitulos = [];
       while (libro.capitulos.length <= s.chapterIdx) libro.capitulos.push({ titulo: "", texto: "", resumen: "", resumenLen: -1 });
@@ -1458,6 +1564,7 @@ function niaOrdenesGuardarHistorial(entrada) {
     lista.unshift(entrada);
     localStorage.setItem(NIA_ORDENES_KEY, JSON.stringify(lista.slice(0, 8)));
   } catch (e) {}
+  niaGuardarAjustesEnOrdenador(); // V531: historial también en la carpeta
   niaOrdenesPintarHistorial();
 }
 function niaOrdenesPintarHistorial() {
@@ -1495,8 +1602,8 @@ function niaRegistrarHumanizarEnCola() {
   // la autoactualización como cualquier otro de la cola.
   try {
     if (typeof JOB_HANDLERS !== "undefined" && !JOB_HANDLERS.niaHumanizarLocal) {
-      JOB_HANDLERS.niaHumanizarLocal = function () {
-        const res = niaHumanizarLibroLocal();
+      JOB_HANDLERS.niaHumanizarLocal = async function () {
+        const res = await niaHumanizarLibroLocal();
         if (res) mostrarEnBarra("✓ Humanizado en local «" + ((CUR_BOOK && CUR_BOOK.titulo) || "libro") +
           "»: IA " + formatIa(computeIaScore(res.despuesTxt).ia) + " (suelo 2%).");
         return res;
@@ -2173,6 +2280,7 @@ function niaOneDriveEstado() {
 function niaOneDriveGuardarEstado(patch) {
   const st = Object.assign(niaOneDriveEstado(), patch || {});
   try { localStorage.setItem(NIA_ONEDRIVE_LS_KEY, JSON.stringify(st)); } catch (e) {}
+  if (patch && patch.clientId) niaGuardarAjustesEnOrdenador(); // V531
   return st;
 }
 function niaOneDriveRedirectUri() {

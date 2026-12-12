@@ -868,7 +868,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V530</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V531</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1527,7 +1527,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <div class="card" id="niaBackupCard" style="margin-bottom:12px;padding:14px 18px">
   <strong style="font-size:0.96rem">💾 Copias de seguridad: el disco sí o sí, cada minuto</strong>
   <div style="font-size:0.85rem;margin-top:6px"><b>El disco duro es la prioridad:</b> en cada guardado se escribe <b>primero en tu carpeta del disco</b> y se <b>verifica releyéndola</b> antes de darlo por bueno; el estado dice siempre «💾 Disco ✓ guardado a las HH:MM:SS (X libros, Y palabras)». Si la carpeta no está elegida, pierde el permiso o algo falla, sale un <b>aviso grande que no se va</b> con botón para elegir/reconectar la carpeta y se reintenta solo cada minuto: nunca se dice «guardado» si solo quedó en el navegador. La app no puede escribir en tu disco sin que elijas la carpeta y des permiso: es un límite del navegador.</div>
-  <div style="font-size:0.82rem;color:var(--muted)">Cada minuto, si algo cambió, se guarda <b>todo</b> (todos los libros empezados, terminados y a medias, la cola y la configuración) en <b>la carpeta del disco</b> y en <b>Google Drive</b> a la vez. Ninguno de los dos depende del almacenamiento del navegador, que queda solo como caché. Además, copia versionada antes de borrar, rehacer, vaciar o regenerar (historial de 10 en IndexedDB, cada copia con fecha, versión y crc32).</div>
+  <div style="font-size:0.82rem;color:var(--muted)">Se guarda <b>en tu ordenador</b>, no en la memoria del navegador: cada minuto, si algo cambió, se guarda <b>todo</b> (todos los libros empezados, terminados y a medias, la cola, la configuración y tus ajustes) en <b>tu carpeta del disco</b> y en las de <b>OneDrive/Drive</b> que añadas, <b>poco a poco y por partes</b> (solo lo que cambió, libro a libro). El navegador es solo una caché temporal para arrancar rápido: si se limpia, tus libros siguen en tu carpeta. Los trabajos largos también van por partes (capítulo a capítulo, «parte X de Y»), guardando cada parte en tu ordenador antes de seguir; si cierras o se actualiza a mitad, continúa desde la última parte guardada sin repetir nada. Además, copia versionada antes de borrar, rehacer, vaciar o regenerar (historial de 10 en IndexedDB, cada copia con fecha, versión y crc32).</div>
   <div style="font-size:0.82rem;margin-top:6px;color:var(--muted)">🔄 <b>Actualización automática:</b> la app comprueba sola si hay una versión nueva al arrancar y cada minuto. Si la hay, sale un aviso grande con cuenta atrás (15 segundos, sin que tengas que pulsar nada; hay botón «Actualizar ahora» por si no quieres esperar): se pausan todas las tareas, se guarda todo de forma fiable —libros, capítulo en curso, cola y configuración, en el navegador, tu carpeta y tus nubes conectadas—, se comprueba releyendo lo guardado que coincide, se actualiza y todo continúa solo donde iba, con el mensaje «✓ Actualizada a V…. Todo continúa donde iba». Lo que estés escribiendo a mano entra en ese guardado. Si el guardado o la comprobación fallaran, no se actualiza, te avisa del motivo, las tareas se reanudan como estaban y lo reintenta solo en un minuto.</div>
   <div id="niaDiscoStatus" style="font-size:0.85rem;margin-top:6px;font-weight:600">💾 Disco: comprobando carpeta…</div>
   <div id="niaUsoNavegador" style="font-size:0.82rem;margin-top:6px;color:var(--muted)"></div>
@@ -6988,13 +6988,13 @@ function partirLibroHumanizado(texto, totalCapitulos) {
   return { ok: true, capitulos: capitulos };
 }
 
-// src/backup.js — V530
+// src/backup.js — V531
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-const BACKUP_VERSION = "V530";
+const BACKUP_VERSION = "V531";
 const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 function snapshotId(fechaIso) {
@@ -7646,7 +7646,7 @@ function informeCompresionCopia(bytesOriginal, bytesZip) {
     " → comprimida " + formatearTamanoCopia(bytesZip) + " (.zip)";
 }
 
-// src/drive.js — V530
+// src/drive.js — V531
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -7656,7 +7656,7 @@ const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 const DRIVE_APP_PROP_KEY = "irisAlcazar";
 const DRIVE_APP_PROP_VALUE = "copia-drive";
-const DRIVE_VERSION = "V530";
+const DRIVE_VERSION = "V531";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json
@@ -7807,7 +7807,7 @@ function clientIdValido(id) {
   return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(id || "").trim());
 }
 
-// src/storage.js — V530
+// src/storage.js — V531
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -8723,7 +8723,7 @@ function resumenTokens(lista) {
   return total;
 }
 
-// src/jsonia.js — V530
+// src/jsonia.js — V531
 // JSON de la IA sin atascos. Fallo real de David (2026-12-11 19:43):
 // en la revisión automática, etapa 2/4 RAE cap. 4, el modelo local
 // respondió pero no como JSON válido; el ciclo entero se paró y la
@@ -8732,7 +8732,7 @@ function resumenTokens(lista) {
 // devuelva el modelo, escalada al momento (reparar → reintento con
 // instrucción correctiva → trozos más pequeños, con tope de
 // intentos) y salto de lo que se resista para seguir con el resto.
-const JSONIA_VERSION = "V530";
+const JSONIA_VERSION = "V531";
 
 // Se añade al prompt cuando la respuesta anterior no era JSON válido.
 // Nunca se reintenta la petición idéntica.
@@ -9026,7 +9026,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
   return { hechos, saltados };
 }
 
-// src/revision.js — V530
+// src/revision.js — V531
 // Revisión automática del libro (continuidad + RAE + lector 0), lógica
 // pura sin DOM: caché por hash, deduplicación y verificación de fallos,
 // correcciones por fragmentos verificados, parada temprana e informe.
@@ -9042,7 +9042,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
 // comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
 // tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
 // no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
-const REVISION_VERSION = "V530";
+const REVISION_VERSION = "V531";
 const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
 
 // Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
@@ -9332,13 +9332,13 @@ function trocearPorParrafos(texto, maxChars) {
   return bloques;
 }
 
-// src/actualizacion.js — V530
+// src/actualizacion.js — V531
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-const ACTUALIZACION_VERSION = "V530";
+const ACTUALIZACION_VERSION = "V531";
 
 function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -9547,7 +9547,7 @@ function debeAvisarFalloActualizacion(ultimoAviso, version, motivo) {
     String(ultimoAviso.motivo || "") === String(motivo || ""));
 }
 
-// src/ordenes.js — V530
+// src/ordenes.js — V531
 // Recuadro «💬 Dile a la IA qué hacer»: David escribe una orden con
 // sus palabras («revísame todos», «continúa con todos los capítulos
 // que faltan», «hazme la carátula de todos») y la app la convierte en
@@ -9558,7 +9558,7 @@ function debeAvisarFalloActualizacion(ultimoAviso, version, motivo) {
 // navegador (recuadro, llamada al motor, confirmación y encolado)
 // vive en src/glue.js. Nada se encola sin que David pulse «Hacerlo»,
 // y ninguna orden puede borrar libros ni texto.
-const ORDENES_VERSION = "V530";
+const ORDENES_VERSION = "V531";
 
 // Acciones reales de la app a las que puede llevar una orden. btnId es
 // el trabajo de la cola existente que la ejecuta sobre cada libro
@@ -10049,7 +10049,7 @@ function parseEstadoMovil(contenido) {
   return [];
 }
 
-// src/onedrive.js — V530
+// src/onedrive.js — V531
 // Copia automática en OneDrive (pura, sin DOM): validación de Client
 // IDs, URL de autorización OAuth con PKCE, nombres, rotación segura y
 // mensajes de error. La conexión (ventana de Microsoft, intercambio
@@ -10063,7 +10063,7 @@ function parseEstadoMovil(contenido) {
 // 10 + 1/hora 24 h + 1/día 14 días borrando solo copias de la app.
 // Ámbito mínimo: Files.ReadWrite.AppFolder (la app solo ve su
 // carpeta de aplicación en OneDrive, «Aplicaciones/Iris Alcázar»).
-const ONEDRIVE_VERSION = "V530";
+const ONEDRIVE_VERSION = "V531";
 const ONEDRIVE_SCOPE =
   "https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access";
 const ONEDRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
@@ -10211,7 +10211,7 @@ function mensajeErrorOneDrive(error) {
   return "No se pudo guardar la copia en OneDrive" + (status ? " (error " + status + ")" : "") + ". Se reintentará solo en el siguiente minuto.";
 }
 
-// src/progreso.js — V530
+// src/progreso.js — V531
 // Progreso visible de la escaleta (orden de David 2026-12-11 20:01:
 // «aqui tiene que poner por que capitulo va creando la escaleta»).
 // La escaleta se genera por bloques (una llamada al motor por bloque
@@ -10223,7 +10223,7 @@ function mensajeErrorOneDrive(error) {
 // guarda en el libro (sobrevive a pausa, guardado de cada minuto y
 // actualización automática con reanudación). La parte de navegador
 // (tarjeta, barra y pintado) vive en index.html.
-const PROGRESO_VERSION = "V530";
+const PROGRESO_VERSION = "V531";
 
 function enteroSeguro(v, defecto) {
   const n = Math.floor(+v);
@@ -10311,7 +10311,230 @@ function debeContinuarEscaleta(marca, total, escenasGuardadas) {
   return enteroSeguro(escenasGuardadas, 0) >= hechas;
 }
 
-// src/glue.js — V530 (solo navegador, lo inyecta build.mjs en index.html)
+// src/partes.js — V531
+// David (2026-12-12): «que se guarde en el ordenador, no en la
+// memoria del explorador, que vaya haciendo de a poco todos los
+// trabajos o los divida por partes las que necesite».
+//
+// Dos piezas puras, sin DOM:
+// 1) Trabajos por partes: un trabajo largo se divide en partes con
+//    clave estable; cada parte hecha se marca y se guarda antes de
+//    seguir con la siguiente, cediendo el hilo entre partes para
+//    que la app responda. Si se cierra/recarga/actualiza a mitad, al
+//    volver se continúa desde la última parte guardada y una parte
+//    repetida no duplica nada (idempotencia por clave).
+// 2) Ajustes en el ordenador: lo que aún vivía solo en el navegador
+//    (correo confirmado, historial de órdenes, Client ID de
+//    Drive/OneDrive, aviso ignorado, perfil) se guarda también en
+//    `_ajustes.json` dentro de las carpetas. Sin claves ni tokens:
+//    solo ajustes. El navegador queda como caché temporal.
+const PARTES_VERSION = "V531";
+const AJUSTES_FILE = "_ajustes.json";
+
+// ---------- Trabajos por partes ----------
+
+// Divide una lista en lotes de `tam` (mínimo 1). Cada parte lleva su
+// número (1..Y) y sus elementos; la clave de cada elemento la pone
+// quien llama (p. ej. "cap-7") para poder reanudar sin repetir.
+function dividirEnPartes(elementos, tam) {
+  const lista = Array.isArray(elementos) ? elementos : [];
+  const t = Math.max(1, Math.floor(Number(tam) || 1));
+  const partes = [];
+  for (let i = 0; i < lista.length; i += t) {
+    partes.push({ numero: partes.length + 1, elementos: lista.slice(i, i + t) });
+  }
+  return partes;
+}
+
+// Estado de progreso de un trabajo por partes, guardable tal cual en
+// el libro/la cola (sobrevive a recarga y actualización).
+function estadoTrabajoPartes(entrada) {
+  const e = entrada || {};
+  const hechas = Array.isArray(e.hechas)
+    ? Array.from(new Set(e.hechas.map(String).filter(Boolean)))
+    : [];
+  const total = Math.max(hechas.length, Math.floor(Number(e.total) || 0));
+  return {
+    tipo: String(e.tipo || "trabajo"),
+    total: total,
+    hechas: hechas,
+    actualizado: Number(e.actualizado) || 0,
+    terminado: total > 0 && hechas.length >= total,
+  };
+}
+
+// Marca una parte como hecha. Idempotente: marcar dos veces la misma
+// clave no la duplica ni infla el progreso.
+function marcarParteHecha(estado, clave, ahora) {
+  const s = estadoTrabajoPartes(estado);
+  const k = String(clave || "");
+  if (k && s.hechas.indexOf(k) < 0) s.hechas.push(k);
+  s.actualizado = Number(ahora) || Date.now();
+  s.terminado = s.total > 0 && s.hechas.length >= s.total;
+  return s;
+}
+
+function parteYaHecha(estado, clave) {
+  return estadoTrabajoPartes(estado).hechas.indexOf(String(clave || "")) >= 0;
+}
+
+// Texto visible «parte X de Y» para la tarjeta del trabajo.
+function textoProgresoPartes(estado, etiqueta) {
+  const s = estadoTrabajoPartes(estado);
+  const nombre = String(etiqueta || "Trabajo");
+  if (!s.total) return nombre + ": sin partes pendientes.";
+  if (s.terminado) return nombre + ": terminado, " + s.total + " de " + s.total + " partes guardadas en tu ordenador.";
+  return nombre + ": parte " + (s.hechas.length + 1) + " de " + s.total +
+    " · van " + s.hechas.length + " guardadas en tu ordenador";
+}
+
+// Ejecuta un trabajo poco a poco, parte a parte:
+// - claves: lista de claves estables (p. ej. capítulos pendientes).
+// - hacer(clave, numero, total): hace esa parte (puede ser async).
+// - guardar(estado, clave): guarda el progreso en el ordenador tras
+//   cada parte, antes de seguir (disco primero, verificado: eso lo
+//   hace quien llama con su guardado de siempre).
+// - ceder(): cede el hilo entre partes (frame/timeout) para que la
+//   app responda; por defecto un setTimeout 0.
+// - estado: progreso previo guardado (reanudar tras recarga): las
+//   partes ya hechas se saltan, sin repetir ni duplicar.
+// - alProgreso(texto, estado): pintar «parte X de Y».
+// Si una parte falla, se para ahí: lo ya guardado queda guardado y
+// el estado devuelto permite continuar luego desde esa parte.
+async function ejecutarPorPartes(claves, opciones) {
+  const o = opciones || {};
+  const lista = (Array.isArray(claves) ? claves : []).map(String).filter(Boolean);
+  const unicas = Array.from(new Set(lista));
+  let estado = estadoTrabajoPartes(Object.assign({}, o.estado || {}, {
+    tipo: (o.estado && o.estado.tipo) || o.tipo || "trabajo",
+    total: Math.max(unicas.length, Number(o.estado && o.estado.total) || 0),
+  }));
+  const ceder = typeof o.ceder === "function"
+    ? o.ceder
+    : function () { return new Promise(function (r) { setTimeout(r, 0); }); };
+  const pintar = function () {
+    if (typeof o.alProgreso === "function") {
+      try { o.alProgreso(textoProgresoPartes(estado, o.etiqueta), estado); } catch (e) {}
+    }
+  };
+  pintar();
+  let hechasAhora = 0, saltadas = 0;
+  for (const clave of unicas) {
+    if (parteYaHecha(estado, clave)) { saltadas++; continue; }
+    if (typeof o.debeParar === "function" && o.debeParar()) {
+      return { ok: false, motivo: "parado", estado: estado, hechasAhora: hechasAhora, saltadas: saltadas };
+    }
+    try {
+      await o.hacer(clave, estado.hechas.length + 1, estado.total);
+    } catch (e) {
+      return { ok: false, motivo: "error", error: e, clave: clave, estado: estado, hechasAhora: hechasAhora, saltadas: saltadas };
+    }
+    estado = marcarParteHecha(estado, clave);
+    hechasAhora++;
+    if (typeof o.guardar === "function") {
+      try { await o.guardar(estado, clave); }
+      catch (e) {
+        return { ok: false, motivo: "guardado", error: e, clave: clave, estado: estado, hechasAhora: hechasAhora, saltadas: saltadas };
+      }
+    }
+    pintar();
+    await ceder();
+  }
+  estado = estadoTrabajoPartes(estado);
+  pintar();
+  return { ok: true, estado: estado, hechasAhora: hechasAhora, saltadas: saltadas };
+}
+
+// Recorre una lista grande por trozos cediendo el hilo entre trozos,
+// para no congelar la app serializando/copiando todo de golpe.
+async function recorrerPorTrozos(elementos, tam, fn, ceder) {
+  const lista = Array.isArray(elementos) ? elementos : [];
+  const t = Math.max(1, Math.floor(Number(tam) || 1));
+  const esperar = typeof ceder === "function"
+    ? ceder
+    : function () { return new Promise(function (r) { setTimeout(r, 0); }); };
+  const resultados = [];
+  for (let i = 0; i < lista.length; i += t) {
+    const trozo = lista.slice(i, i + t);
+    for (const el of trozo) resultados.push(await fn(el, resultados.length));
+    if (i + t < lista.length) await esperar();
+  }
+  return resultados;
+}
+
+// ---------- Ajustes en el ordenador (_ajustes.json) ----------
+
+const AJUSTES_CAMPOS = [
+  "correoCopia", "correoConfirmado", "driveClientId", "oneDriveClientId",
+  "guardadoIgnoradoFirma", "perfilActivo",
+];
+
+// Solo ajustes, nunca secretos: cualquier clave que parezca token,
+// contraseña o clave API se queda fuera del archivo de la carpeta.
+function sanitizarAjustes(entrada) {
+  const e = entrada && typeof entrada === "object" ? entrada : {};
+  const salida = { version: 1, actualizado: Number(e.actualizado) || 0 };
+  AJUSTES_CAMPOS.forEach(function (campo) {
+    const v = e[campo];
+    if (typeof v === "string" && v.trim()) salida[campo] = v.trim().slice(0, 300);
+  });
+  if (Array.isArray(e.ordenesHistorial)) {
+    salida.ordenesHistorial = e.ordenesHistorial.slice(0, 8).map(function (x) {
+      const o = x && typeof x === "object" ? x : {};
+      return {
+        hora: String(o.hora || "").slice(0, 40),
+        orden: String(o.orden || "").slice(0, 300),
+        resultado: String(o.resultado || "").slice(0, 300),
+      };
+    }).filter(function (x) { return x.orden || x.resultado; });
+  }
+  return salida;
+}
+
+function payloadAjustes(ajustes, ahora) {
+  const limpio = sanitizarAjustes(ajustes);
+  limpio.actualizado = Number(ahora) || Date.now();
+  return JSON.stringify(limpio, null, 1);
+}
+
+function parseAjustes(texto) {
+  try {
+    const doc = typeof texto === "string" ? JSON.parse(texto) : texto;
+    if (!doc || typeof doc !== "object") return null;
+    return sanitizarAjustes(doc);
+  } catch (e) { return null; }
+}
+
+// Fusiona los ajustes del navegador (caché) con los de la carpeta
+// (la copia buena en el ordenador). Manda el más reciente campo a
+// campo con lo que tenga; el historial de órdenes se une sin
+// duplicar. Nunca se pierde un ajuste por fusionar.
+function fusionarAjustes(local, carpeta) {
+  const a = sanitizarAjustes(local || {});
+  const b = sanitizarAjustes(carpeta || {});
+  const carpetaManda = (b.actualizado || 0) >= (a.actualizado || 0);
+  const primero = carpetaManda ? a : b;
+  const segundo = carpetaManda ? b : a;
+  const salida = Object.assign({}, primero, segundo);
+  const vistos = new Set();
+  const historial = [];
+  (segundo.ordenesHistorial || []).concat(primero.ordenesHistorial || []).forEach(function (x) {
+    const clave = [x.hora, x.orden, x.resultado].join("|");
+    if (!vistos.has(clave)) { vistos.add(clave); historial.push(x); }
+  });
+  if (historial.length) salida.ordenesHistorial = historial.slice(0, 8);
+  salida.actualizado = Math.max(a.actualizado || 0, b.actualizado || 0);
+  return sanitizarAjustes(salida);
+}
+
+// Texto en claro de dónde viven los datos, para la app.
+function textoDondeSeGuarda(hayCarpeta) {
+  return hayCarpeta
+    ? "Se guarda en tu ordenador (tu carpeta del disco y las de OneDrive/Drive que añadas), poco a poco y por partes. El navegador es solo una caché temporal para arrancar rápido: si se limpia, tus libros siguen en tu carpeta."
+    : "Todavía no hay carpeta de tu ordenador conectada: de momento solo hay caché en este navegador. Conecta tu carpeta y todo pasará a guardarse en tu ordenador, poco a poco y por partes.";
+}
+
+// src/glue.js — V531 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -10374,22 +10597,46 @@ function niaRenderScore(antesTxt, despuesTxt) {
     });
   }
 }
-function niaHumanizarLibroLocal() {
+async function niaHumanizarLibroLocal() {
   if (!CUR_BOOK) return null;
+  const libro = CUR_BOOK;
   niaCrearCopia("Antes de humanizar en local");
   const nombres = niaNombresProtegidos();
   const antesTxt = niaTextoLibro();
   const log = [];
   let totalCambios = 0, totalPasadas = 0;
-  (CUR_BOOK.capitulos || []).forEach(function (cap, i) {
-    if (!cap || !cap.texto || !cap.texto.trim()) return;
-    const res = repeatUntilZero(cap.texto);
-    // Nunca tocar nombres: si un nombre de la Biblia desaparece, se revierte el capítulo.
-    if (!nombresProtegidosOk(cap.texto, res.text, nombres)) { log.push("Cap. " + (i + 1) + ": revertido (un nombre de la Biblia habría cambiado)."); return; }
-    cap.texto = res.text; cap.resumenLen = -1;
-    totalCambios += res.changesTotal; totalPasadas += res.passes;
-    log.push("Cap. " + (i + 1) + ": " + res.changesTotal + " cambio(s) en " + res.passes + " pasada(s) interna(s) · marcadores " + totalMarkers(cap.texto) + " · IA " + formatIa(res.after.ia));
+  // V531: poco a poco, capítulo a capítulo, guardando cada parte en
+  // el ordenador antes de seguir y cediendo el hilo entre capítulos.
+  const claves = (libro.capitulos || [])
+    .map(function (cap, i) { return cap && cap.texto && cap.texto.trim() ? "cap-" + (i + 1) : null; })
+    .filter(Boolean);
+  const resultado = await ejecutarPorPartes(claves, {
+    tipo: "humanizar",
+    etiqueta: "Humanizar «" + (libro.titulo || "libro") + "»",
+    ceder: niaCederFrame,
+    alProgreso: function (texto) { mostrarEnBarra(texto); },
+    hacer: function (clave) {
+      const i = Number(clave.slice(4)) - 1;
+      const cap = (libro.capitulos || [])[i];
+      if (!cap || !cap.texto || !cap.texto.trim()) return;
+      const res = repeatUntilZero(cap.texto);
+      // Nunca tocar nombres: si un nombre de la Biblia desaparece, se revierte el capítulo.
+      if (!nombresProtegidosOk(cap.texto, res.text, nombres)) { log.push("Cap. " + (i + 1) + ": revertido (un nombre de la Biblia habría cambiado)."); return; }
+      cap.texto = res.text; cap.resumenLen = -1;
+      totalCambios += res.changesTotal; totalPasadas += res.passes;
+      log.push("Cap. " + (i + 1) + ": " + res.changesTotal + " cambio(s) en " + res.passes + " pasada(s) interna(s) · marcadores " + totalMarkers(cap.texto) + " · IA " + formatIa(res.after.ia));
+    },
+    guardar: async function (estado) {
+      libro.trabajoPartesHumanizar = estado;
+      saveStore();
+      try { scheduleDiskSave([libro.id]); } catch (e) {}
+      try { if (typeof niaDiscoGuardar === "function") await niaDiscoGuardar({}); } catch (e) {}
+    },
   });
+  if (!resultado.ok) {
+    mostrarEnBarra("⚠ Humanizar parado en la parte " + (resultado.estado.hechas.length + 1) +
+      " de " + resultado.estado.total + ": lo ya hecho quedó guardado en tu ordenador y se continúa desde ahí.");
+  }
   saveStore(); renderMsPage();
   const despuesTxt = niaTextoLibro();
   niaRenderScore(antesTxt, despuesTxt);
@@ -10401,7 +10648,7 @@ async function niaPasadaEstiloConHumanizador() {
   const antesTxt = niaTextoLibro();
   niaRenderScore(antesTxt, antesTxt);
   await pasadaEstilo(); // pasada con IA (LM Studio), como antes
-  const res = niaHumanizarLibroLocal(); // y remate local hasta 2%
+  const res = await niaHumanizarLibroLocal(); // y remate local hasta 2%, por partes
   if (res) niaRenderScore(res.antesTxt, res.despuesTxt);
 }
 // V522: puente entre Iris Alcázar y el Humanizador completo incrustado
@@ -10731,6 +10978,80 @@ function niaCederFrame() {
       requestAnimationFrame(function () { setTimeout(resolve, 0); });
     } else setTimeout(resolve, 0);
   });
+}
+// V531 (David: «que se guarde en el ordenador, no en la memoria del
+// explorador»): los ajustes que aún vivían solo en el navegador
+// (correo confirmado, historial de órdenes, Client ID de
+// Drive/OneDrive, aviso ignorado, perfil) se guardan también en
+// `_ajustes.json` dentro de las carpetas del ordenador, en el mismo
+// guardado de cada minuto. Sin claves ni tokens. El navegador queda
+// como caché temporal; al conectar la carpeta, sus ajustes mandan
+// si son más recientes y se vuelcan a la caché.
+let niaAjustesActualizado = 0;
+let niaAjustesTimer = null;
+function niaAjustesLocales() {
+  const leer = function (k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+  const leerJson = function (k) { try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (e) { return {}; } };
+  return sanitizarAjustes({
+    actualizado: niaAjustesActualizado,
+    correoCopia: leer(NIA_CORREO_COPIA_KEY),
+    correoConfirmado: leer(NIA_CORREO_CONFIRMADO_KEY),
+    driveClientId: leerJson("nIA_studio_v5:drive").clientId || "",
+    oneDriveClientId: leerJson("nIA_studio_v5:onedrive").clientId || "",
+    guardadoIgnoradoFirma: leer("nIA_studio_v5:guardadoArranqueIgnorado"),
+    perfilActivo: leer("nIA_perfil_activo") || (typeof window !== "undefined" ? window.NIA_PERFIL || "" : ""),
+    ordenesHistorial: (function () {
+      try { return JSON.parse(localStorage.getItem("nIA_studio_v5:ordenes_ia") || "[]") || []; }
+      catch (e) { return []; }
+    })(),
+  });
+}
+function niaTextoAjustesCarpeta() {
+  return payloadAjustes(niaAjustesLocales(), niaAjustesActualizado || Date.now());
+}
+// Aplica los ajustes leídos de la carpeta a la caché del navegador
+// (fusionados, sin perder nada) y repinta lo que se ve.
+function niaAplicarAjustesCarpeta(doc) {
+  const deCarpeta = parseAjustes(doc);
+  if (!deCarpeta) return null;
+  const fusion = fusionarAjustes(niaAjustesLocales(), deCarpeta);
+  niaAjustesActualizado = fusion.actualizado || Date.now();
+  const poner = function (k, v) {
+    try { if (v) localStorage.setItem(k, v); } catch (e) {}
+  };
+  poner(NIA_CORREO_COPIA_KEY, fusion.correoCopia);
+  poner(NIA_CORREO_CONFIRMADO_KEY, fusion.correoConfirmado);
+  poner("nIA_studio_v5:guardadoArranqueIgnorado", fusion.guardadoIgnoradoFirma);
+  if (fusion.ordenesHistorial && fusion.ordenesHistorial.length) {
+    try { localStorage.setItem("nIA_studio_v5:ordenes_ia", JSON.stringify(fusion.ordenesHistorial)); } catch (e) {}
+  }
+  const ponerClientId = function (k, v) {
+    if (!v) return;
+    try {
+      const st = JSON.parse(localStorage.getItem(k) || "{}") || {};
+      if (!st.clientId) { st.clientId = v; localStorage.setItem(k, JSON.stringify(st)); }
+    } catch (e) {}
+  };
+  ponerClientId("nIA_studio_v5:drive", fusion.driveClientId);
+  ponerClientId("nIA_studio_v5:onedrive", fusion.oneDriveClientId);
+  const inp = document.getElementById("inpNiaCorreoCopia");
+  if (inp && fusion.correoConfirmado) inp.value = fusion.correoConfirmado;
+  try { niaPintarConfirmacionCorreo(); } catch (e) {}
+  try { if (typeof niaOrdenesPintarHistorial === "function") niaOrdenesPintarHistorial(); } catch (e) {}
+  try { if (typeof niaDrivePintar === "function") niaDrivePintar(); } catch (e) {}
+  try { if (typeof niaOneDrivePintar === "function") niaOneDrivePintar(); } catch (e) {}
+  return fusion;
+}
+// Un ajuste cambió: se marca la hora y se pide el guardado en el
+// ordenador (disco primero). Si no hay carpeta, queda en caché y el
+// aviso persistente de siempre lo dice; nada se pierde en silencio.
+function niaGuardarAjustesEnOrdenador() {
+  niaAjustesActualizado = Date.now();
+  if (niaAjustesTimer) clearTimeout(niaAjustesTimer);
+  niaAjustesTimer = setTimeout(function () {
+    niaAjustesTimer = null;
+    try { if (typeof niaDiscoGuardar === "function") niaDiscoGuardar({}); } catch (e) {}
+  }, 1500);
 }
 function niaPintarEstadoCopia(texto) {
   const st = document.getElementById("niaBackupStatus");
@@ -11373,6 +11694,7 @@ if (typeof document !== "undefined") {
           localStorage.setItem(NIA_CORREO_CONFIRMADO_KEY, campo);
           localStorage.setItem(NIA_CORREO_COPIA_KEY, campo);
         } catch (e) {}
+        niaGuardarAjustesEnOrdenador(); // V531: también en tu ordenador, no solo en el navegador
         niaPintarConfirmacionCorreo();
         niaPintarEstadoCopia("✓ Guardado en memoria: " + campo +
           ". La copia por correo irá a esa dirección.");
@@ -11380,6 +11702,7 @@ if (typeof document !== "undefined") {
         // Desmarcar a mano quita la confirmación; el texto del
         // campo se queda.
         try { localStorage.removeItem(NIA_CORREO_CONFIRMADO_KEY); } catch (e) {}
+        niaGuardarAjustesEnOrdenador();
         niaPintarConfirmacionCorreo();
         niaPintarEstadoCopia("Correo sin confirmar: marca la casilla para guardarlo en memoria. " +
           "Sin confirmar no preparo ningún envío.");
@@ -11443,6 +11766,7 @@ function niaDriveEstado() {
 function niaDriveGuardarEstado(patch) {
   const st = Object.assign(niaDriveEstado(), patch || {});
   try { localStorage.setItem(NIA_DRIVE_LS_KEY, JSON.stringify(st)); } catch (e) {}
+  if (patch && patch.clientId) niaGuardarAjustesEnOrdenador(); // V531
   return st;
 }
 function niaDriveHora(ts) {
@@ -11572,10 +11896,15 @@ async function niaDriveCarpeta() {
 // libros se clonan y el capítulo en streaming se vuelca solo en el clon
 // (con la misma guardia anti-machaque de V505).
 function niaDrivePayload() {
-  const libros = JSON.parse(JSON.stringify((DB_BOOKS && DB_BOOKS.libros) || []));
+  // V531: sin copiar en profundidad todos los libros (con carátulas)
+  // en cada guardado: referencias tal cual, y solo se copia el libro
+  // en streaming para volcar su texto sin tocar el original.
+  const libros = ((DB_BOOKS && DB_BOOKS.libros) || []).slice();
   const s = window.NIA_STREAM_ACTUAL;
   if (s && s.bookId && Number.isInteger(s.chapterIdx)) {
-    const libro = libros.find(function (b) { return b && b.id === s.bookId; });
+    const idxLibro = libros.findIndex(function (b) { return b && b.id === s.bookId; });
+    if (idxLibro >= 0) libros[idxLibro] = JSON.parse(JSON.stringify(libros[idxLibro]));
+    const libro = idxLibro >= 0 ? libros[idxLibro] : null;
     if (libro) {
       if (!Array.isArray(libro.capitulos)) libro.capitulos = [];
       while (libro.capitulos.length <= s.chapterIdx) libro.capitulos.push({ titulo: "", texto: "", resumen: "", resumenLen: -1 });
@@ -11771,6 +12100,7 @@ function niaOrdenesGuardarHistorial(entrada) {
     lista.unshift(entrada);
     localStorage.setItem(NIA_ORDENES_KEY, JSON.stringify(lista.slice(0, 8)));
   } catch (e) {}
+  niaGuardarAjustesEnOrdenador(); // V531: historial también en la carpeta
   niaOrdenesPintarHistorial();
 }
 function niaOrdenesPintarHistorial() {
@@ -11808,8 +12138,8 @@ function niaRegistrarHumanizarEnCola() {
   // la autoactualización como cualquier otro de la cola.
   try {
     if (typeof JOB_HANDLERS !== "undefined" && !JOB_HANDLERS.niaHumanizarLocal) {
-      JOB_HANDLERS.niaHumanizarLocal = function () {
-        const res = niaHumanizarLibroLocal();
+      JOB_HANDLERS.niaHumanizarLocal = async function () {
+        const res = await niaHumanizarLibroLocal();
         if (res) mostrarEnBarra("✓ Humanizado en local «" + ((CUR_BOOK && CUR_BOOK.titulo) || "libro") +
           "»: IA " + formatIa(computeIaScore(res.despuesTxt).ia) + " (suelo 2%).");
         return res;
@@ -12486,6 +12816,7 @@ function niaOneDriveEstado() {
 function niaOneDriveGuardarEstado(patch) {
   const st = Object.assign(niaOneDriveEstado(), patch || {});
   try { localStorage.setItem(NIA_ONEDRIVE_LS_KEY, JSON.stringify(st)); } catch (e) {}
+  if (patch && patch.clientId) niaGuardarAjustesEnOrdenador(); // V531
   return st;
 }
 function niaOneDriveRedirectUri() {
@@ -13737,14 +14068,48 @@ $("#btnLibro2").onclick = () => {
   mostrarEnBarra("✓ «" + nombre + "» creado como libro " + orden + ", enlazado con «" + (src.titulo || "") + "». Personajes, mundo y canon copiados: revísalos en la Biblia.");
 };
 $("#btnAutoWriteBook").onclick = async () => {
-  const total = Math.max(1, CUR_BOOK.numCaps || CUR_BOOK.capitulos.length || 10);
-  if (!CUR_BOOK.escenas || !CUR_BOOK.escenas.length) { (window.__origOutlineClick && window.__origOutlineClick()); }
-  for (let i = 0; i < total; i++) {
-    if (i > 0 && CUR_BOOK.capitulos[i - 1] && CUR_BOOK.capitulos[i - 1].continuidadPendiente) { mostrarEnBarra("⏸ Parado: el capítulo " + i + " tiene una contradicción sin resolver. Revísalo y vuelve a pulsar Redactar pendientes."); return; }
-    if (CUR_BOOK.capitulos[i] && CUR_BOOK.capitulos[i].texto && CUR_BOOK.capitulos[i].texto.trim()) continue;
-    await draftChapterByIndex(i, false);
+  const libro = CUR_BOOK;
+  const total = Math.max(1, libro.numCaps || libro.capitulos.length || 10);
+  if (!libro.escenas || !libro.escenas.length) { (window.__origOutlineClick && window.__origOutlineClick()); }
+  // V531: poco a poco, capítulo a capítulo (parte X de Y), guardando
+  // cada parte en el ordenador antes de seguir. Los capítulos ya
+  // escritos cuentan como parte hecha: si se recarga o actualiza a
+  // mitad, continúa desde el siguiente sin repetir ni duplicar.
+  const claves = [];
+  for (let i = 0; i < total; i++) claves.push("cap-" + (i + 1));
+  const yaEscritos = claves.filter((c, i) => libro.capitulos[i] && libro.capitulos[i].texto && libro.capitulos[i].texto.trim());
+  const resultado = await ejecutarPorPartes(claves, {
+    tipo: "redactar",
+    etiqueta: "Redactar «" + (libro.titulo || "libro") + "»",
+    estado: { tipo: "redactar", total: total, hechas: yaEscritos },
+    ceder: () => new Promise(r => setTimeout(r, 0)),
+    alProgreso: (texto) => { setBusyDetail(texto); },
+    hacer: async (clave) => {
+      const i = Number(clave.slice(4)) - 1;
+      if (i > 0 && libro.capitulos[i - 1] && libro.capitulos[i - 1].continuidadPendiente) {
+        throw new Error("el capítulo " + i + " tiene una contradicción sin resolver");
+      }
+      setBusyDetail("capítulo " + (i + 1) + " de " + total);
+      await draftChapterByIndex(i, false);
+      if (!(libro.capitulos[i] && libro.capitulos[i].texto && libro.capitulos[i].texto.trim())) {
+        throw new Error("el capítulo " + (i + 1) + " quedó sin texto");
+      }
+    },
+    guardar: async (estado) => {
+      libro.trabajoPartesRedactar = estado;
+      saveStore(); renderChaptersPage();
+      scheduleDiskSave([libro.id]);
+      try { await niaDiscoGuardar({}); } catch (e) {}
+    },
+  });
+  setBusyDetail("");
+  if (!resultado.ok) {
+    mostrarEnBarra("⏸ Redactar parado en la parte " + (resultado.estado.hechas.length + 1) + " de " + resultado.estado.total +
+      (resultado.error ? ": " + String(resultado.error.message || resultado.error).slice(0, 140) : "") +
+      ". Lo ya escrito quedó guardado en tu ordenador; vuelve a pulsar Redactar pendientes y continúa desde ahí.");
+    return;
   }
-  if (libroCompleto(CUR_BOOK)) await revisarAlTerminar(CUR_BOOK);
+  if (libroCompleto(libro)) await revisarAlTerminar(libro);
 };
 $("#btnEscSaveVer").onclick = () => {
   if (!(CUR_BOOK.escenas || []).length) { showBannerError("No hay escaleta que guardar."); return; }
@@ -13807,7 +14172,29 @@ $("#btnRedoAllChapters").onclick = async () => {
   const opId = beginCancellableOp("Rehacer capítulos");
   const total = Math.max(1, book.numCaps || book.capitulos.length || 10);
   if (!book.escenas || !book.escenas.length) { (window.__origOutlineClick && window.__origOutlineClick()); }
-  for (let i = 0; i < total; i++) { if (CUR_BOOK !== book) break; if (book.capitulos[i] && book.capitulos[i].texto && book.capitulos[i].texto.trim()) continue; setBusyDetail(`capítulo ${i + 1} de ${total}`); await draftChapterByIndex(i, false); saveStore(); renderChaptersPage(); }
+  // V531: rehacer también poco a poco, parte a parte, guardando cada
+  // capítulo en el ordenador antes de seguir con el siguiente.
+  const clavesRehacer = [];
+  for (let i = 0; i < total; i++) clavesRehacer.push("cap-" + (i + 1));
+  await ejecutarPorPartes(clavesRehacer, {
+    tipo: "rehacer",
+    etiqueta: "Rehacer «" + (book.titulo || "libro") + "»",
+    ceder: () => new Promise(r => setTimeout(r, 0)),
+    debeParar: () => CUR_BOOK !== book,
+    alProgreso: (texto) => { setBusyDetail(texto); },
+    hacer: async (clave) => {
+      const i = Number(clave.slice(4)) - 1;
+      if (book.capitulos[i] && book.capitulos[i].texto && book.capitulos[i].texto.trim()) return;
+      setBusyDetail(`capítulo ${i + 1} de ${total}`);
+      await draftChapterByIndex(i, false);
+    },
+    guardar: async (estado) => {
+      book.trabajoPartesRehacer = estado;
+      saveStore(); renderChaptersPage();
+      scheduleDiskSave([book.id]);
+      try { await niaDiscoGuardar({}); } catch (e) {}
+    },
+  });
   setBusyDetail(""); endCancellableOp(opId);
   btn.classList.remove("primary"); btn.disabled = false; btn.textContent = "↻ Rehacer capítulos";
   renderChaptersPage();
@@ -16272,7 +16659,21 @@ async function niaDiscoGuardar(opts) {
   try {
     const payload = niaDrivePayload(); // todos los libros (con streaming), cola, config sin claves, ideas
     const resumen = contenidoLibros(payload.libros || []);
-    const hash = await hashTextoDrive(JSON.stringify(payload));
+    // V531: poco a poco y sin serializar todo de golpe (carátulas
+    // incluidas): huella libro a libro cediendo el hilo entre cada
+    // uno, más cola/config/ideas/ajustes. Solo se reescribe lo que
+    // cambió; el navegador no carga con una copia gigante.
+    const hashesLibros = {};
+    for (const b of payload.libros) {
+      hashesLibros[b.id] = hashLibroDisco(b);
+      await new Promise(r => setTimeout(r, 0));
+    }
+    const ajustesTexto = (typeof niaTextoAjustesCarpeta === "function") ? niaTextoAjustesCarpeta() : "";
+    const hash = await hashTextoDrive(JSON.stringify({
+      libros: payload.libros.map(x => x.id + ":" + hashesLibros[x.id]),
+      activo: payload.activo, cola: payload.cola, config: payload.config,
+      ideas: payload.ideas, ajustes: ajustesTexto,
+    }));
     // Si alguna carpeta secundaria falló o aún no tiene copia, se
     // reescribe todo aunque el principal esté al día: si no, esa
     // carpeta nunca recibiría los libros que no cambiaron.
@@ -16287,10 +16688,11 @@ async function niaDiscoGuardar(opts) {
     CARPETAS_EXTRA.forEach(x => { x.error = ""; });
     const fallidos = [];
     for (const b of payload.libros) {
-      const h = hashLibroDisco(b);
+      const h = hashesLibros[b.id];
       if (!forzarLibros && DISCO_HASH_LIBROS[b.id] === h && BOOK_FILE_NAMES[b.id]) continue;
       try { await writeOneBookFile(b); }
       catch (e) { fallidos.push((b.titulo || "Sin título") + ": " + String(e && e.message || e).slice(0, 120)); }
+      await new Promise(r => setTimeout(r, 0)); // V531: ceder entre libros
     }
     await writeFileIn(archivoIndicePerfil(), JSON.stringify({ version: 4, guardado: new Date().toISOString(), activo: payload.activo, orden: payload.libros.map(x => x.id) }, null, 1));
     await writeFileIn(archivoEstadoPerfil(), JSON.stringify({
@@ -16299,6 +16701,9 @@ async function niaDiscoGuardar(opts) {
       ideas: payload.ideas, perfil: payload.perfil,
     }, null, 1));
     try { await writeFileIn(TOKENS_FILE, payloadTokens(leerTokens())); } catch (e) {}
+    // V531: ajustes también en el ordenador (_ajustes.json en todas
+    // las carpetas), no solo en la memoria del navegador.
+    if (ajustesTexto) { try { await writeFileIn(AJUSTES_FILE, ajustesTexto); } catch (e) {} }
     if (fallidos.length) throw new Error("no se escribió en el disco: " + fallidos.join("; "));
     // V530: verificación releyendo el disco principal antes de darlo
     // por bueno (índice con todos los libros + estado con la cola).
@@ -16401,7 +16806,7 @@ async function conectarCarpetaInterna(legacyLibros = null, opciones = {}) {
   const antesDeRecargar = [...(DB_BOOKS.libros || [])];
   let fusionRecarga = null;
   let libros = [], nombres = {}, archivosDanados = [];
-  let indice = null, refsDoc = null, tokensDoc = null;
+  let indice = null, refsDoc = null, tokensDoc = null, ajustesDoc = null;
   // Lista de perfiles compartida (si existe en la carpeta, se fusiona con la de este ordenador)
   try {
     const fhP = await DIR_HANDLE.getFileHandle("_perfiles.json");
@@ -16416,6 +16821,7 @@ async function conectarCarpetaInterna(legacyLibros = null, opciones = {}) {
     if (name === "_perfiles.json") continue;   // lista de perfiles: ya se leyó arriba
     if (name === "_tokens.json") { try { tokensDoc = JSON.parse(await (await fh.getFile()).text()); } catch (e) {} continue; }   // V526: historial de tokens, no es un libro
     if (name === "_ordenes_movil.json" || name === "_ordenes_movil_estado.json") continue;   // V527: buzón de órdenes del móvil, no son libros
+    if (name === AJUSTES_FILE) { try { ajustesDoc = JSON.parse(await (await fh.getFile()).text()); } catch (e) {} continue; }   // V531: ajustes en el ordenador, no es un libro
     if (name.indexOf("_indice") === 0 || name.indexOf("_estado") === 0) continue;   // índice/estado de este u otro perfil, no son libros
     if (name === refsFileName()) { try { refsDoc = JSON.parse(await (await fh.getFile()).text()); } catch (e) {} continue; }
     if (name.indexOf("_biblioteca_referencias") === 0) continue;   // las bibliotecas de otros perfiles no son libros
@@ -16537,6 +16943,9 @@ async function conectarCarpetaInterna(legacyLibros = null, opciones = {}) {
   // V526: el historial de tokens de la carpeta se fusiona con el del
   // navegador para que el gasto total continúe entre versiones.
   try { await fusionarTokensDesdeCarpeta(tokensDoc); } catch (e) {}
+  // V531: ajustes de la carpeta (correo confirmado, órdenes, Client
+  // ID) a la caché del navegador; la copia buena vive en el ordenador.
+  try { if (ajustesDoc && typeof niaAplicarAjustesCarpeta === "function") niaAplicarAjustesCarpeta(ajustesDoc); } catch (e) {}
   // V527: carpeta ya cargada y fusionada: revisar el buzón del móvil ahora.
   try { if (typeof niaMovilRevisarBuzon === "function") niaMovilRevisarBuzon(); } catch (e) {}
   // Primer guardado completo en disco tras conectar (libros+cola+config).

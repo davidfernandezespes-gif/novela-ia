@@ -14,7 +14,7 @@ import { informeRevision } from "../src/revision.js";
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf-8");
 
 test("V515 extracción: ```, prosa alrededor y comas sobrantes", () => {
-  assert.equal(JSONIA_VERSION, "V530");
+  assert.equal(JSONIA_VERSION, "V531");
   assert.deepEqual(
     extraerJsonIA("```json\n{\"cambios\":[{\"antes\":\"a\",\"despues\":\"b\",},]}\n```"),
     { cambios: [{ antes: "a", despues: "b" }] });
