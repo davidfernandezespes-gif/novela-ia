@@ -1,10 +1,10 @@
-// src/backup.js — V531
+// src/backup.js — V532
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-export const BACKUP_VERSION = "V531";
+export const BACKUP_VERSION = "V532";
 export const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 export function snapshotId(fechaIso) {
@@ -654,4 +654,123 @@ export async function leerCopiaZip(buffer, opts) {
 export function informeCompresionCopia(bytesOriginal, bytesZip) {
   return "Copia: " + formatearTamanoCopia(bytesOriginal) +
     " → comprimida " + formatearTamanoCopia(bytesZip) + " (.zip)";
+}
+
+// ===== V532: los libros descargados se suben a la nube =====
+// David (2026-12-12): «que los libros descargados se suban a la
+// nuebe?». Dos lecturas, las dos cubiertas: (1) los libros que sube
+// o importa a la biblioteca se guardan al momento en todas sus
+// carpetas (disco primero verificado, OneDrive/Drive incluidas), sin
+// esperar al guardado de cada minuto; (2) los libros que descarga o
+// exporta desde la app (EPUB, PDF, DOCX, CBZ, copia .json/.zip) se
+// guardan además en una subcarpeta «Exportados» de cada carpeta de
+// copia, con fecha y sin sobrescribir exportaciones anteriores.
+// Límite honesto: la app no puede vigilar la carpeta Descargas de
+// Windows ni subir libros descargados fuera de Iris; solo entra o
+// sale por la app lo que la app puede subir.
+export const CARPETA_EXPORTADOS = "Exportados";
+export function nombreExportadoConFecha(nombre, fecha) {
+  const f = fecha instanceof Date ? fecha : new Date(fecha || Date.now());
+  const pad = function (n) { return String(n).padStart(2, "0"); };
+  const sello = f.getFullYear() + pad(f.getMonth() + 1) + pad(f.getDate()) +
+    "-" + pad(f.getHours()) + pad(f.getMinutes());
+  const limpio = String(nombre || "libro")
+    .replace(/[\\/:*?"<>|]/g, " ").replace(/\s+/g, " ").trim() || "libro";
+  const m = limpio.match(/^(.*?)(\.[A-Za-z0-9]{1,8})$/);
+  if (m && m[1].trim()) return m[1].trim() + " - " + sello + m[2].toLowerCase();
+  return limpio + " - " + sello;
+}
+// Nombre libre dentro de «Exportados»: si ya existe una exportación
+// con ese nombre (misma fecha al minuto), sufijo « (2)», « (3)»…;
+// nunca se sobrescribe una exportación anterior.
+export function nombreLibreExportado(nombre, existentes) {
+  const usados = new Set((Array.isArray(existentes) ? existentes : [])
+    .map(function (x) { return String(x).toLowerCase(); }));
+  if (!usados.has(String(nombre).toLowerCase())) return nombre;
+  const m = String(nombre).match(/^(.*?)(\.[A-Za-z0-9]{1,8})$/);
+  const base = m ? m[1] : String(nombre);
+  const ext = m ? m[2] : "";
+  for (let i = 2; i < 1000; i++) {
+    const candidato = base + " (" + i + ")" + ext;
+    if (!usados.has(candidato.toLowerCase())) return candidato;
+  }
+  return base + " (" + Date.now() + ")" + ext;
+}
+// ¿Hay alguna carpeta de nube entre los destinos? La app no puede
+// ver la ruta completa de una carpeta (el navegador solo da el
+// nombre), así que cuenta como nube: la principal marcada como
+// dentro de OneDrive/Drive, una segunda/extra cuyo nombre o
+// etiqueta lo diga, o una cuenta Drive/OneDrive conectada.
+export function hayDestinoNube(estado) {
+  const e = estado || {};
+  if (e.principalEsNube) return true;
+  if (e.driveOAuth && e.driveOAuth.conectado) return true;
+  if (e.oneDriveOAuth && e.oneDriveOAuth.conectado) return true;
+  const pareceNube = function (x) {
+    return /onedrive|google drive|drive|nube/i.test(
+      String((x && (x.etiqueta || x.nombre)) || ""));
+  };
+  if (pareceNube(e.segunda)) return true;
+  return (Array.isArray(e.extras) ? e.extras : []).some(pareceNube);
+}
+// Escribe el archivo exportado en «Exportados» de cada carpeta, una
+// a una y en orden (disco primero): el fallo de una no bloquea a las
+// demás, y cada escritura se verifica releyendo el tamaño. carpetas:
+// [{ id, etiqueta, handle, disponible, motivo }]. datos: Blob,
+// Uint8Array o texto. Devuelve resultados por destino para el
+// informe ✓/✗; nunca da por subido lo que no se verificó.
+export async function guardarExportadoEnCarpetas(carpetas, nombre, datos, opts) {
+  const o = opts || {};
+  const resultados = [];
+  const tamanoEsperado = datos && typeof datos.size === "number" ? datos.size
+    : datos && typeof datos.length === "number" ? datos.length
+    : new TextEncoder().encode(String(datos || "")).length;
+  for (const carpeta of (Array.isArray(carpetas) ? carpetas : [])) {
+    if (!carpeta || !carpeta.disponible || !carpeta.handle) {
+      resultados.push({ id: carpeta && carpeta.id, etiqueta: (carpeta && carpeta.etiqueta) || "Carpeta",
+        ok: false, motivo: (carpeta && carpeta.motivo) || "carpeta no disponible" });
+      continue;
+    }
+    try {
+      const dir = await carpeta.handle.getDirectoryHandle(
+        o.subcarpeta || CARPETA_EXPORTADOS, { create: true });
+      const existentes = [];
+      if (typeof dir.entries === "function") {
+        for await (const entrada of dir.entries()) existentes.push(entrada[0]);
+      }
+      const nombreLibre = nombreLibreExportado(nombre, existentes);
+      const fh = await dir.getFileHandle(nombreLibre, { create: true });
+      const w = await fh.createWritable({ keepExistingData: false });
+      await w.write(datos);
+      await w.close();
+      const releido = await fh.getFile();
+      if (!releido || releido.size !== tamanoEsperado) {
+        throw new Error("se escribió a medias (esperaba " + tamanoEsperado +
+          " bytes y hay " + (releido ? releido.size : 0) + ")");
+      }
+      resultados.push({ id: carpeta.id, etiqueta: carpeta.etiqueta,
+        ok: true, archivo: nombreLibre, bytes: tamanoEsperado });
+    } catch (e) {
+      resultados.push({ id: carpeta.id, etiqueta: carpeta.etiqueta, ok: false,
+        motivo: String(e && e.message || e).slice(0, 160) });
+    }
+    if (typeof o.alPaso === "function") o.alPaso(resultados.slice());
+  }
+  return resultados;
+}
+export function informeExportadoEnCarpetas(resultados, nombre) {
+  const lista = Array.isArray(resultados) ? resultados : [];
+  const bien = lista.filter(function (r) { return r.ok === true; });
+  const mal = lista.filter(function (r) { return r.ok !== true; });
+  const partes = [];
+  if (bien.length) {
+    partes.push("☁ Guardado también en «" + CARPETA_EXPORTADOS + "» de: " +
+      bien.map(function (r) { return "✓ " + r.etiqueta; }).join(" · ") +
+      " (archivo «" + (bien[0].archivo || nombre) + "»)");
+  }
+  if (mal.length) {
+    partes.push("No se pudo guardar en: " +
+      mal.map(function (r) { return "✗ " + r.etiqueta + (r.motivo ? ": " + r.motivo : ""); }).join(" · "));
+  }
+  return partes.join(". ");
 }

@@ -24,7 +24,7 @@ test("V522 cada archivo entra como libro nuevo, sin rechazar por capítulos", ()
   assert.match(html, /leerTextoDeArchivo\(f, ext\)/); // ZIP integrado, sin CDN
   assert.match(html, /if \(!caps\.length\) caps = \[\{ titulo: titulo, texto: txt\.trim\(\) \}\]/);
   assert.match(html, /DB_BOOKS\.libros\.push\(nb\)/);
-  assert.match(html, /scheduleDiskSave\(subidos\.map/);
+  assert.match(html, /niaSubirLibrosANube\("Libro importado/); // V532: guardado inmediato disco+nube por libro
   assert.match(html, /pintarEstanteria\(true\)/);
   assert.match(html, /Ya hay un libro llamado/);
   assert.match(html, /addEventListener\("drop"/);

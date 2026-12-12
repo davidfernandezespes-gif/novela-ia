@@ -163,7 +163,7 @@ test("V510 cableado: disco+Drive cada minuto, Guardar honesto, rescate", () => {
   assert.match(html, /fusionarLibros\(enMemoria, libros\)/);
   assert.match(html, /archivosDanados/);
   assert.match(glue, /niaBackupsMigrarIdb/);
-  assert.match(glue, /Rescate: la copia del/);
+  assert.match(glue, /decisionRescateHistorial/); // V532: rescate con botón, no solo aviso
   assert.match(glue, /maxCopiasNavegador\(niaDiscoOk\(\)\)/);
   assert.ok(!glue.includes('showBannerError(quotaErrorMessage(e, "guardar la copia de seguridad"))'),
     "la caché ya no alarma con el mensaje genérico");

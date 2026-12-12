@@ -1,4 +1,4 @@
-// src/storage.js — V531
+// src/storage.js — V532
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -862,6 +862,42 @@ export function decisionGuardadoArranque(o) {
     motivo: base.discoConectado || base.nubeConectada
       ? "guardado-configurado" : "sin-riesgo",
   });
+}
+
+// ===== V532: rescate por historial (arranque vacío otra vez) =====
+// Fallo real de David (2026-12-12 10:15, captura): la app arrancó
+// con 2 libros vacíos (0 palabras) y el único aviso era el rojo de
+// V510 «ve a Manual → Copias y restaura esa copia (dos clics)», sin
+// botón y sin bloquear el guardado: el historial de copias (en
+// IndexedDB) no se consultaba al sembrar los libros de ejemplo ni
+// al decidir el rescate, y ese aviso no marcaba rescate pendiente,
+// así que el guardado de cada minuto podía pisar disco/nubes con el
+// estado vacío. Decisión pura: si lo cargado tiene 0 palabras y la
+// mejor copia del historial tiene texto, hay rescate bloqueante con
+// botón «Recuperar mis N libros» y prohibido guardar el vacío encima
+// de nada hasta recuperar o cargar la carpeta.
+export function decisionRescateHistorial(o) {
+  const d = o || {};
+  const cargado = contenidoLibros(d.librosCargados || []);
+  const copia = contenidoLibros(d.librosCopia || []);
+  if (cargado.palabras > 0) return { mostrar: false, motivo: "cargado-con-texto" };
+  if (!copia.palabras) return { mostrar: false, motivo: "copia-sin-texto" };
+  return {
+    mostrar: true, tipo: "historial", bloquearEscrituraDisco: true,
+    copiaId: d.copiaId || null, copiaFecha: d.copiaFecha || "",
+    copiaMotivo: d.copiaMotivo || "",
+    libros: copia.libros, palabras: copia.palabras,
+    cargados: cargado,
+  };
+}
+// Mientras haya rescate pendiente (carpeta, permiso o historial), el
+// estado vacío no se guarda encima del disco ni de las nubes: ni el
+// guardado de cada minuto, ni Drive/OneDrive OAuth, ni los botones
+// de copia. Solo se desbloquea al recuperar los libros o al cargar
+// la carpeta con texto.
+export function debeBloquearGuardadoPorRescate(rescate, librosCargados) {
+  if (!rescate || !rescate.bloquearEscrituraDisco) return false;
+  return contenidoLibros(librosCargados || []).palabras === 0;
 }
 
 // ===== V526: tokens guardados para siempre, entre versiones =====

@@ -1,4 +1,4 @@
-// src/glue.js — V531 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V532 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -328,6 +328,13 @@ function niaBackupsSaveSync(list) {
 // IndexedDB y SOLO DESPUÉS poda la caché de localStorage. Si se cierra
 // a mitad, lo antiguo sigue donde estaba: no se pierde ninguna copia.
 async function niaBackupsMigrarIdb() {
+  // V532: esperar a que los libros estén cargados (loadStore) antes
+  // de decidir el rescate: si no, se compararía contra una lista
+  // aún vacía y saltaría un rescate falso en cada arranque.
+  for (let i = 0; i < 40 && typeof window !== "undefined" &&
+       !window.NIA_LIBROS_CARGADOS; i++) {
+    await new Promise(function (r) { setTimeout(r, 250); });
+  }
   const deLs = niaBackupsLoadSync();
   let deIdb = [];
   try { const v = await idbGet(NIA_BACKUP_LS_KEY); if (Array.isArray(v)) deIdb = v; niaBackupsIdbOk = true; }
@@ -343,20 +350,36 @@ async function niaBackupsMigrarIdb() {
   if (niaBackupsIdbOk || niaDiscoOk()) niaPodarCopiasNavegadorLS(maxCopiasNavegador(niaDiscoOk()));
   niaRenderBackups();
   niaPintarUsoNavegador();
-  // Rescate V510: si la copia más reciente tiene más contenido que lo
-  // cargado (más libros o más palabras), se ofrece restaurarla en vez
-  // de perderla en silencio. No se restaura sola: decide David.
+  // V532 (fallo real 2026-12-12 10:15): arranque con 2 libros
+  // vacíos y la copia buena en el historial. Antes esto era solo un
+  // aviso rojo «ve a Manual y restaura (dos clics)», sin botón y sin
+  // bloquear el guardado. Ahora: si lo cargado tiene 0 palabras y la
+  // mejor copia tiene texto, rescate bloqueante con botón
+  // «Recuperar mis N libros» y prohibido guardar el vacío encima del
+  // disco/nubes. Si la carpeta carga con texto, el rescate se
+  // retira solo (niaOcultarRescate al fusionar).
   try {
     const buenas = historial.filter(function (x) { return validateSnapshot(x).ok; });
-    const ultima = buenas[buenas.length - 1];
+    const mejor = buenas.slice().sort(function (a, b) {
+      return contenidoLibros(b.payload.libros).palabras -
+        contenidoLibros(a.payload.libros).palabras;
+    })[0];
     const cargados = (typeof DB_BOOKS !== "undefined" && DB_BOOKS && DB_BOOKS.libros) || [];
-    if (ultima && tieneMasContenido(ultima.payload.libros, cargados)) {
-      const cCopia = contenidoLibros(ultima.payload.libros);
+    const decision = mejor && decisionRescateHistorial({
+      librosCargados: cargados, librosCopia: mejor.payload.libros,
+      copiaId: mejor.id, copiaFecha: fechaLegible(mejor.fecha),
+      copiaMotivo: mejor.motivo,
+    });
+    if (decision && decision.mostrar) {
+      niaMostrarRescate(decision, {});
+    } else if (mejor && tieneMasContenido(mejor.payload.libros, cargados) &&
+        contenidoLibros(cargados).palabras > 0) {
+      const cCopia = contenidoLibros(mejor.payload.libros);
       const cCargado = contenidoLibros(cargados);
-      showBannerError("⚠ Rescate: la copia del " + fechaLegible(ultima.fecha) + " (" + ultima.motivo + ") tiene más contenido (" +
-        cCopia.libros + " libro(s), " + cCopia.palabras + " palabras) que lo cargado ahora (" +
-        cCargado.libros + " libro(s), " + cCargado.palabras + " palabras). " +
-        "Si falta trabajo, ve a Manual → Copias de seguridad y restaura esa copia (dos clics). No se ha borrado nada.");
+      showBannerError("⚠ La copia del " + fechaLegible(mejor.fecha) + " (" + mejor.motivo + ") tiene más contenido (" +
+        cCopia.libros + " libro(s), " + cCopia.palabras.toLocaleString("es-ES") + " palabras) que lo cargado ahora (" +
+        cCargado.libros + " libro(s), " + cCargado.palabras.toLocaleString("es-ES") + " palabras). " +
+        "Si falta trabajo, restaúrala en Manual → Copias de seguridad. No se ha borrado nada.");
     }
   } catch (e) {}
   return historial;
@@ -365,6 +388,12 @@ let niaUltimoTextoCopia = null; // { id, texto } de la última copia, para no re
 function niaCrearCopia(motivo, opts) {
   opts = opts || {};
   if (!DB_BOOKS) return null;
+  // V532: en rescate con 0 palabras no se crea copia del vacío: solo
+  // ocuparía sitio en el historial y podría podar la copia buena.
+  if (!opts.keepId && typeof window !== "undefined" &&
+      debeBloquearGuardadoPorRescate(window.NIA_RESCATE_PENDIENTE, DB_BOOKS.libros)) {
+    return null;
+  }
   try {
     // V528: el payload se serializa UNA vez y ese texto se reutiliza
     // para la copia profunda, el crc, el tamaño, la descarga y el
@@ -826,13 +855,20 @@ async function niaCopiaEnTresSitios(opts) {
   }
 }
 function niaDescargarArchivoCopia(nombre, contenido, tipo) {
+  const blob = new Blob([contenido], { type: tipo || "application/json" });
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([contenido], { type: tipo || "application/json" }));
+  a.href = URL.createObjectURL(blob);
   a.download = nombre;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+  // V532: la copia descargada (.json/.zip) se guarda además en
+  // «Exportados» de cada carpeta (disco y nubes), sin bloquear.
+  if (typeof niaGuardarExportado === "function") {
+    niaGuardarExportado(nombre, blob, { estadoId: "niaBackupStatus" })
+      .catch(function () {});
+  }
 }
 // Segundo paso del correo: acciones grandes que nacen del clic de
 // David (enlace real a Gmail con target _blank y, si el navegador
@@ -1019,7 +1055,11 @@ function niaRestaurarCopia(id, opts) {
     return false;
   }
   // V500: la copia previa no puede podar la que se va a restaurar.
-  niaCrearCopia("Antes de restaurar copia del " + fechaLegible(snap.fecha), { keepId: snap.id });
+  // V532: si lo cargado está vacío (rescate), no hay nada que guardar
+  // antes: la copia previa del vacío solo estorbaría en el historial.
+  if (contenidoLibros(DB_BOOKS.libros || []).palabras > 0) {
+    niaCrearCopia("Antes de restaurar copia del " + fechaLegible(snap.fecha), { keepId: snap.id });
+  }
   const payload = snap.payload;
   // V500: validateSnapshot ya lo comprueba, pero se verifica otra vez
   // antes de asignar: sin libros (array) la app se rompería.
@@ -1445,6 +1485,12 @@ async function niaDriveRotar(protegerId) {
 // siguiente minuto. No pausa la cola ni la redacción.
 async function niaDriveCopiar(opts) {
   opts = opts || {};
+  // V532: en rescate con 0 palabras no se sube el vacío a la nube.
+  if (typeof window !== "undefined" &&
+      debeBloquearGuardadoPorRescate(window.NIA_RESCATE_PENDIENTE,
+        (typeof DB_BOOKS !== "undefined" && DB_BOOKS && DB_BOOKS.libros) || [])) {
+    return { ok: false, motivo: "rescate-vacio" };
+  }
   const st = niaDriveEstado();
   if (!st.connected || !st.clientId) { niaDrivePintar(); return { ok: false, motivo: "sin-conectar" }; }
   if (niaDriveEnCurso) return { ok: false, motivo: "en-curso" };
@@ -2106,6 +2152,14 @@ function niaIrAlPerfilConLibros(boton, perfilDestino) {
 }
 function niaMostrarRescate(decision, contexto) {
   if (typeof document === "undefined" || !decision || !decision.mostrar) return;
+  // V532: el rescate por historial (con su botón de recuperar) no se
+  // tapa con el aviso de permiso/sin carpeta: aquel ya trae también
+  // el botón de recargar desde la carpeta.
+  if (decision.tipo !== "historial" && window.NIA_RESCATE_PENDIENTE &&
+      window.NIA_RESCATE_PENDIENTE.tipo === "historial" &&
+      contenidoLibros((typeof DB_BOOKS !== "undefined" && DB_BOOKS && DB_BOOKS.libros) || []).palabras === 0) {
+    return;
+  }
   const ctx = contexto || {};
   window.NIA_RESCATE_PENDIENTE = decision;
   let banner = document.getElementById("niaRescateBanner");
@@ -2122,7 +2176,21 @@ function niaMostrarRescate(decision, contexto) {
   const perfilActivoVisible = (typeof nombrePerfilVisible === "function")
     ? nombrePerfilVisible(window.NIA_PERFIL || "Principal") : (window.NIA_PERFIL || "Principal");
   let texto = "", botones = "";
-  if (decision.tipo === "otro-perfil" && decision.destino) {
+  if (decision.tipo === "historial") {
+    // V532: arranque vacío con la copia buena en el historial. En
+    // sencillo: qué pasa, dónde están los libros y qué botón pulsar.
+    texto = "<b>⚠ La app ha arrancado con libros vacíos, pero tus libros están a salvo.</b> " +
+      "Ahora mismo solo se ven " + decision.cargados.libros + " libro(s) sin texto, y en la copia del " +
+      esc(decision.copiaFecha) + " (" + esc(decision.copiaMotivo) + ") están tus <b>" +
+      decision.libros + " libro(s), " + decision.palabras.toLocaleString("es-ES") +
+      " palabras</b>. No trabajes ni guardes así: pulsa el botón y te los recupero ahora. " +
+      "Mientras tanto, la app no guardará este estado vacío encima de tu disco ni de tus nubes.";
+    botones = "<button type=\"button\" class=\"btn primary\" id=\"niaRescateRecuperar\" " +
+      "style=\"padding:14px 28px;font-size:1.1rem;font-weight:800\">📚 Recuperar mis " +
+      decision.libros + " libros</button>" +
+      "<button type=\"button\" class=\"btn\" id=\"niaRescateRecargar\" " +
+      "style=\"padding:12px 20px;font-size:1rem\">↻ O recargar desde la carpeta</button>";
+  } else if (decision.tipo === "otro-perfil" && decision.destino) {
     const d = decision.destino;
     const nombreDestino = (typeof nombrePerfilVisible === "function")
       ? nombrePerfilVisible(d.perfil) : d.perfil;
@@ -2152,15 +2220,22 @@ function niaMostrarRescate(decision, contexto) {
     botones = "<button type=\"button\" class=\"btn primary\" id=\"niaRescateRecargar\" " +
       "style=\"padding:12px 24px;font-size:1.05rem;font-weight:800\">↻ Recargar desde la carpeta (elegir NOVELAIA)</button>";
   }
+  // V532: el rescate por historial es bloqueante: sin «Ahora no» que
+  // lo esconda y deje a David trabajando sobre libros vacíos.
   banner.innerHTML = "<div>" + texto + "</div>" +
     "<div class=\"row\" style=\"margin-top:10px;gap:8px;flex-wrap:wrap\">" + botones +
-    "<button type=\"button\" class=\"btn\" id=\"niaRescateCerrar\">Ahora no</button></div>";
+    (decision.tipo === "historial" ? "" :
+      "<button type=\"button\" class=\"btn\" id=\"niaRescateCerrar\">Ahora no</button>") + "</div>";
   banner.style.display = "";
   const bIr = document.getElementById("niaRescateIrPerfil");
   if (bIr) bIr.onclick = function () { niaIrAlPerfilConLibros(bIr, decision.destino.perfil); };
   const bRec = document.getElementById("niaRescateRecargar");
   if (bRec) bRec.onclick = function () {
     if (typeof recargarDesdeCarpeta === "function") recargarDesdeCarpeta();
+  };
+  const bRecuperar = document.getElementById("niaRescateRecuperar");
+  if (bRecuperar) bRecuperar.onclick = function () {
+    niaRecuperarDesdeHistorial(decision, bRecuperar);
   };
   const bCerrar = document.getElementById("niaRescateCerrar");
   if (bCerrar) bCerrar.onclick = function () { banner.style.display = "none"; };
@@ -2169,6 +2244,143 @@ function niaOcultarRescate() {
   window.NIA_RESCATE_PENDIENTE = null;
   const banner = typeof document !== "undefined" && document.getElementById("niaRescateBanner");
   if (banner) banner.style.display = "none";
+}
+// V532: un clic y los libros vuelven desde la copia del historial;
+// después se guardan al momento en todas las carpetas (disco
+// primero verificado, nubes incluidas) con informe por destino.
+async function niaRecuperarDesdeHistorial(decision, boton) {
+  if (boton) { boton.disabled = true; boton.textContent = "📚 Recuperando tus libros…"; }
+  try {
+    const ok = niaRestaurarCopia(decision.copiaId, { skipConfirm: true });
+    if (!ok) {
+      if (boton) { boton.disabled = false; boton.textContent = "📚 Recuperar mis " + decision.libros + " libros"; }
+      return;
+    }
+    niaOcultarRescate();
+    if (typeof renderAll === "function") renderAll();
+    mostrarEnBarra("✓ Libros recuperados: " + decision.libros + " libro(s), " +
+      decision.palabras.toLocaleString("es-ES") + " palabras. Guardando en tus carpetas…");
+    const informe = await niaSubirLibrosANube("Libros recuperados del historial");
+    mostrarEnBarra("✓ Libros recuperados: " + decision.libros + " libro(s), " +
+      decision.palabras.toLocaleString("es-ES") + " palabras. " + informe);
+  } catch (e) {
+    showBannerError("No pude recuperar la copia: " +
+      String(e && e.message || e).slice(0, 160) +
+      ". No se ha borrado nada; prueba «↻ O recargar desde la carpeta».");
+    if (boton) { boton.disabled = false; boton.textContent = "📚 Recuperar mis " + decision.libros + " libros"; }
+  }
+}
+// V532: guardado inmediato en TODAS las carpetas de copia (disco
+// primero verificado, OneDrive/Drive incluidas) tras importar o
+// recuperar libros, sin esperar al guardado de cada minuto. Si un
+// destino falla se dice y el guardado de cada minuto lo reintenta;
+// nunca se da por subido lo que no se verificó.
+async function niaSubirLibrosANube(motivo, alPaso) {
+  const plan = planDestinosCopia(niaEstadoDestinosCopia());
+  const paso = typeof alPaso === "function" ? alPaso : function () {};
+  paso("☁ Subiendo a tus carpetas (disco y nube)…");
+  const resultados = await niaGuardarDestinosCopia(plan, paso);
+  const hayNube = hayDestinoNube(niaEstadoDestinosCopia());
+  let informe = "☁ Subido a tus carpetas: " + informeDestinosCopia(resultados) + ".";
+  const fallos = resultados.filter(function (r) { return r.ok !== true && r.ok !== "sin-cambios"; });
+  if (fallos.length) {
+    informe += " Lo que falló se reintenta solo cada minuto; no des por subido lo marcado ✗.";
+  }
+  if (!hayNube) {
+    informe += " Ojo: no tienes ninguna carpeta de nube (OneDrive/Drive) en la lista, " +
+      "así que de momento solo queda en tu disco. Añade una en Manual → Copias " +
+      "(«➕ Añadir otra carpeta de copia») y desde entonces se subirá también a la nube.";
+  }
+  return informe;
+}
+// V532: carpetas con handle para guardar exportados, disco primero.
+function niaCarpetasParaExportar() {
+  const lista = [];
+  try {
+    if (typeof DIR_HANDLE !== "undefined" && DIR_HANDLE) {
+      lista.push({ id: "principal",
+        etiqueta: "Disco (" + DIR_HANDLE.name + ")",
+        handle: DIR_HANDLE, disponible: !FILE_PENDING,
+        motivo: FILE_PENDING ? "carpeta pendiente de permiso" : "" });
+    } else {
+      lista.push({ id: "principal", etiqueta: "Disco", handle: null,
+        disponible: false, motivo: "carpeta del disco no elegida todavía" });
+    }
+    if (typeof DIR_HANDLE_2 !== "undefined" && DIR_HANDLE_2) {
+      lista.push({ id: "segunda",
+        etiqueta: "Segunda carpeta «" + DIR_HANDLE_2.name + "» (la otra nube)",
+        handle: DIR_HANDLE_2, disponible: !!ESPEJO_OK,
+        motivo: ESPEJO_OK ? "" : "carpeta pendiente de permiso" });
+    }
+    if (typeof CARPETAS_EXTRA !== "undefined" && Array.isArray(CARPETAS_EXTRA)) {
+      CARPETAS_EXTRA.forEach(function (x) {
+        lista.push({ id: x.id,
+          etiqueta: "Carpeta de copia «" + (x.etiqueta || x.nombre) + "»",
+          handle: x.handle, disponible: x.permiso === "granted",
+          motivo: x.permiso === "granted" ? "" : "carpeta pendiente de permiso" });
+      });
+    }
+  } catch (e) { /* carpetas aún no declaradas en el arranque */ }
+  return lista;
+}
+// V532: además de la descarga normal, el archivo exportado se guarda
+// en «Exportados» de cada carpeta (disco y nubes), con fecha y sin
+// sobrescribir. Sin carpeta de nube se dice en claro y se ofrece
+// añadir una, sin bloquear la descarga. Informe visible siempre.
+async function niaGuardarExportado(nombre, datos, opts) {
+  const o = opts || {};
+  const nombreConFecha = nombreExportadoConFecha(nombre, o.fecha || new Date());
+  const pintar = function (texto, ofrecerNube) {
+    const el = document.getElementById(o.estadoId || "niaExportadosStatus");
+    if (el) {
+      el.textContent = texto;
+      if (ofrecerNube) {
+        const btn = document.createElement("button");
+        btn.type = "button"; btn.className = "btn sm primary";
+        btn.textContent = "☁ Añadir carpeta de nube (Manual → Copias)";
+        btn.style.marginLeft = "8px";
+        btn.onclick = function () {
+          if (typeof switchPage === "function") switchPage("manual");
+          const b = document.getElementById("btnAnadirCarpetaCopia");
+          if (b) b.scrollIntoView({ behavior: "smooth", block: "center" });
+        };
+        el.appendChild(btn);
+      }
+    }
+    mostrarEnBarra(texto);
+  };
+  pintar("☁ Guardando «" + nombreConFecha + "» en «" + CARPETA_EXPORTADOS +
+    "» de tus carpetas…");
+  try {
+    const resultados = await guardarExportadoEnCarpetas(
+      niaCarpetasParaExportar(), nombreConFecha, datos, {});
+    const hayNube = hayDestinoNube(niaEstadoDestinosCopia());
+    let informe = informeExportadoEnCarpetas(resultados, nombreConFecha);
+    if (!hayNube) {
+      informe += (informe ? " " : "") +
+        "Ojo: no tienes ninguna carpeta de nube (OneDrive/Drive) en la lista, " +
+        "así que el exportado solo queda en tu disco. Añade una y los próximos " +
+        "exportados se subirán también a la nube.";
+    }
+    pintar(informe, !hayNube);
+    return { resultados: resultados, informe: informe, archivo: nombreConFecha };
+  } catch (e) {
+    const informe = "⚠ La descarga sí se hizo, pero no pude guardar el exportado en tus carpetas: " +
+      String(e && e.message || e).slice(0, 160);
+    pintar(informe, false);
+    return { resultados: [], informe: informe, archivo: nombreConFecha };
+  }
+}
+// Descarga normal del navegador + copia en «Exportados» (V532).
+function niaDescargarYGuardarExportado(nombre, blob, opts) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = nombre;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+  return niaGuardarExportado(nombre, blob, opts);
 }
 
 // ---------- V520: lo primero, el guardado configurado ----------
@@ -2468,6 +2680,12 @@ async function niaOneDriveRotar(protegerId) {
 // Una comprobación de copia, igual que Drive: nunca lanza ni bloquea.
 async function niaOneDriveCopiar(opts) {
   opts = opts || {};
+  // V532: en rescate con 0 palabras no se sube el vacío a la nube.
+  if (typeof window !== "undefined" &&
+      debeBloquearGuardadoPorRescate(window.NIA_RESCATE_PENDIENTE,
+        (typeof DB_BOOKS !== "undefined" && DB_BOOKS && DB_BOOKS.libros) || [])) {
+    return { ok: false, motivo: "rescate-vacio" };
+  }
   const st = niaOneDriveEstado();
   if (!st.connected || !st.clientId) { niaOneDrivePintar(); return { ok: false, motivo: "sin-conectar" }; }
   if (niaOneDriveEnCurso) return { ok: false, motivo: "en-curso" };

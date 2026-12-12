@@ -1,5 +1,56 @@
 # CHANGELOG
 
+## V532 — 2026-12-12
+
+### Los libros descargados se suben a la nube; rescate con botón
+
+David: «que los libros descargados se suban a la nuebe?» y, minutos
+después, captura de arranque con 2 libros vacíos (0 palabras) y la
+copia buena del historial (31 libros, 1.387.216 palabras) solo
+avisada en rojo: «ve a Manual → Copias y restaura esa copia (dos
+clics)», sin botón y sin bloquear el guardado.
+
+- **Importados, a la nube al momento:** los libros que sube o
+  importa a la biblioteca (.epub/.docx/.txt/.md/.pdf, arrastrar y
+  soltar, JSON) se guardan al entrar, libro a libro («libro X de
+  Y»), en todas las carpetas de copia —disco primero verificado,
+  OneDrive/Drive incluidas— sin esperar al guardado de cada minuto,
+  con informe «☁ Subido a tus carpetas: ✓/✗ por destino». Lo que
+  falla se dice y se reintenta cada minuto; nunca se da por subido
+  lo no verificado.
+- **Exportados, también a la nube:** al descargar un libro (.epub,
+  .docx, .cbz, copia .json/.zip; el PDF guarda su versión
+  imprimible .html, porque el PDF nace al imprimir) se guarda
+  además en la subcarpeta «Exportados» de cada carpeta, con fecha
+  en el nombre y sufijo si ya existe: nunca sobrescribe
+  exportaciones anteriores. Cada escritura se verifica releyendo
+  el tamaño y el fallo de una carpeta no bloquea a las demás. Sin
+  carpeta de nube en la lista se dice en claro y se ofrece añadir
+  una (botón a Manual → Copias), sin bloquear la descarga.
+- **Límite honesto:** la app no puede vigilar la carpeta Descargas
+  de Windows ni subir libros descargados fuera de Iris; solo sube
+  lo que entra o sale por la app. Dicho en Biblioteca, Publicar y
+  Manual → Copias.
+- **Rescate por historial con botón:** causa del arranque vacío: el
+  historial de copias (IndexedDB) no se consultaba al sembrar ni al
+  decidir el rescate, y el aviso V510 no marcaba rescate pendiente.
+  Ahora, si lo cargado tiene 0 palabras y la mejor copia tiene
+  texto, aviso grande bloqueante en sencillo con botón «📚
+  Recuperar mis N libros» (un clic: restaura y guarda al momento en
+  todas las carpetas) y botón de recargar desde la carpeta. Si la
+  carpeta carga con texto, el rescate se retira solo.
+- **El vacío no pisa nada:** mientras haya rescate pendiente, el
+  guardado de cada minuto, Drive/OneDrive y los botones de copia no
+  guardan el estado vacío encima del disco ni de las nubes, y no se
+  crea copia del vacío que pueda podar la buena. Sin libros de
+  ejemplo si ya existe una copia con contenido.
+- Tests 227/227 (10 nuevos en `tests/libros-nube-rescate.test.mjs`:
+  importación inmediata con informe, Exportados sin sobrescribir
+  con carpetas falsas, fallo de un destino no bloquea a las demás,
+  sin nube avisa, arranque vacío + historial = botón y sin guardado
+  que pise, semilla solo en primer uso real). Build idempotente con
+  la guardia anti-duplicados.
+
 ## V531 — 2026-12-12
 
 ### En tu ordenador, no en la memoria del navegador; trabajos poco a poco, por partes
