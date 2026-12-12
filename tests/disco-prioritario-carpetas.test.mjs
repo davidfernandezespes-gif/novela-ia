@@ -62,12 +62,16 @@ test("V530 verificación tras escribir: índice y estado releídos deben cuadrar
     { orden: ["a"] }, { cola: [] }, ["a", "b"]);
   assert.equal(malIndice.ok, false);
   assert.match(malIndice.motivo, /índice no coincide/);
+  // V533: estado sin cola releíble con libros bien = ámbar
+  // (colaDesfasada), no fallo de disco.
   const malEstado = verificarIndiceEstadoDisco(
     { orden: ["a", "b"] }, {}, ["a", "b"]);
   assert.equal(malEstado.ok, false);
-  assert.match(malEstado.motivo, /cola guardada/);
+  assert.equal(malEstado.librosOk, true);
+  assert.equal(malEstado.colaDesfasada, true);
+  assert.match(malEstado.motivo, /cola guardada no se pudo releer/);
   // En el bundle: niaDiscoGuardar verifica releyendo antes del ✓.
-  assert.match(html, /verificarIndiceEstadoDisco\(\s*await leerJsonDisco\(archivoIndicePerfil\(\)\)/);
+  assert.match(html, /verificacion = verificarIndiceEstadoDisco\(/);
   assert.match(html, /DISCO_VERIFICADO = true/);
 });
 

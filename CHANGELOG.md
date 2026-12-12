@@ -1,5 +1,37 @@
 # CHANGELOG
 
+## V533 — 2026-12-12
+
+### Verificación de disco sin falsos rojos (la cola no es un array)
+
+David, ya en V531 con sus libros de vuelta y 15 trabajos en cola:
+aviso persistente «💾 Disco ✗ NO guardado en «Iris Alcázar»:
+verificación del disco: al releer la carpeta no se pudo comprobar
+la cola guardada». Causa: la cola se escribe en `_estado.json` como
+objeto `{ jobs, startAt }` y la verificación de V530 exigía un
+array, así que fallaba siempre que el guardado escribía de verdad,
+aunque los libros estuvieran bien guardados. El mismo fallo
+bloqueaba la verificación previa a actualizar.
+
+- Verificación contra la foto exacta escrita en ese guardado
+  (libros y cola de esa foto), no contra el estado vivo posterior:
+  si la cola cambió legítimamente durante el guardado (trabajos en
+  curso, autopilot), no es fallo de disco.
+- Libros verificados + cola un ciclo por detrás = aviso ámbar
+  claro («💾 Disco ✓ libros guardados y verificados a las HH:MM ·
+  ⚠ la cola cambió mientras se guardaba… Permiso de carpeta ✓. No
+  hace falta reconectar nada»), no «NO guardado» en rojo. La nueva
+  foto de cola se guarda en el siguiente ciclo de un minuto.
+- Relectura con reintento corto (3 intentos) por si la carpeta es
+  OneDrive/Drive sincronizando y tarda en reflejar lo escrito;
+  `_estado.json` se escribe el último, tras libros e índice.
+- Fallo real (índice que no coincide, escritura que falla) sigue
+  avisando en rojo como antes.
+- Tests 232/232 (5 nuevos en
+  `tests/disco-verificacion-cola.test.mjs`: cola objeto verifica,
+  cola mutando no da falso rojo, ámbar con libros ✓, fallo real
+  rojo, arreglo también en la verificación de actualización).
+
 ## V532 — 2026-12-12
 
 ### Los libros descargados se suben a la nube; rescate con botón

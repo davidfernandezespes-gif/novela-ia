@@ -71,8 +71,8 @@ test("V529 bundle real: ninguna declaración top-level duplicada", () => {
 
 test("V529 correo en contexto bundle: sin carátulas -> zip -> leer -> restaurar conservando carátulas", async () => {
   // Bloque de backup tal como va inyectado en el bundle…
-  const ini = html.indexOf("// src/backup.js — V532");
-  const fin = html.indexOf("// src/drive.js — V532");
+  const ini = html.indexOf("// src/backup.js — V533");
+  const fin = html.indexOf("// src/drive.js — V533");
   assert.ok(ini >= 0 && fin > ini, "bloque backup localizable en el bundle");
   const bloqueBackup = html.slice(ini, fin);
   // …más el MiniZip del script principal (la otra crc32Bytes y su

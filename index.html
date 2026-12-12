@@ -868,7 +868,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V532</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V533</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -6999,13 +6999,13 @@ function partirLibroHumanizado(texto, totalCapitulos) {
   return { ok: true, capitulos: capitulos };
 }
 
-// src/backup.js — V532
+// src/backup.js — V533
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-const BACKUP_VERSION = "V532";
+const BACKUP_VERSION = "V533";
 const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 function snapshotId(fechaIso) {
@@ -7776,7 +7776,7 @@ function informeExportadoEnCarpetas(resultados, nombre) {
   return partes.join(". ");
 }
 
-// src/drive.js — V532
+// src/drive.js — V533
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -7786,7 +7786,7 @@ const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 const DRIVE_APP_PROP_KEY = "irisAlcazar";
 const DRIVE_APP_PROP_VALUE = "copia-drive";
-const DRIVE_VERSION = "V532";
+const DRIVE_VERSION = "V533";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json
@@ -7937,7 +7937,7 @@ function clientIdValido(id) {
   return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(id || "").trim());
 }
 
-// src/storage.js — V532
+// src/storage.js — V533
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -8108,6 +8108,17 @@ function estadoDiscoPrioritario(e) {
         limiteNavegador + " Pulsa «Reconectar carpeta» y concede el permiso; se reintenta solo cada minuto." +
         (d.hora ? " Último guardado bueno en disco: " + d.hora + " " + recuento + "." : "") };
   }
+  // V533: libros verificados y solo la cola un ciclo por detrás
+  // (cambió mientras se guardaba) no es «NO guardado» en rojo: es
+  // ámbar claro, con libros ✓ y hora, y la cola se guarda en el
+  // siguiente ciclo de un minuto.
+  if (d.librosVerificados && d.colaDesfasada) {
+    return { nivel: "aviso", persistente: false, boton: "",
+      texto: "💾 Disco ✓ libros guardados y verificados a las " + (d.hora || "") +
+        " " + recuento + " en «" + d.carpeta + "». ⚠ La cola cambió mientras se " +
+        "guardaba y va un ciclo por detrás: se guarda sola en el siguiente minuto. " +
+        "Permiso de carpeta ✓. No hace falta reconectar nada." };
+  }
   if (d.ultimoError) {
     return { nivel: "error", persistente: true, boton: "💾 Reconectar carpeta",
       texto: "💾 Disco ✗ NO guardado en «" + d.carpeta + "»: " + d.ultimoError +
@@ -8123,19 +8134,54 @@ function estadoDiscoPrioritario(e) {
   return { nivel: "aviso", persistente: false, boton: "",
     texto: "💾 Disco: carpeta «" + d.carpeta + "» conectada; primer guardado verificado en camino (cada minuto si algo cambió)." };
 }
-// Verificación tras escribir en el disco: el índice releído debe
-// listar exactamente los libros esperados y el estado releído debe
-// traer la cola. Si no, NO se da por guardado.
-function verificarIndiceEstadoDisco(indice, estado, idsEsperados) {
+// V533 (fallo real 2026-12-12 10:20): aviso rojo «NO guardado:
+// verificación del disco: no se pudo comprobar la cola guardada»
+// con los libros bien guardados y 15 trabajos encolados. Causa: la
+// cola se escribe en _estado.json como objeto { jobs, startAt }
+// (construirPayloadDrive) y la verificación de V530 exigía un array,
+// así que fallaba siempre que el guardado escribía de verdad. La
+// cola puede además cambiar legítimamente mientras se escribe
+// (trabajos en curso, autopilot): eso no es fallo de disco.
+// Verificación contra la FOTO exacta escrita en ese guardado
+// (foto.colaJobs), distinguiendo libros/cola/permiso: libros mal =
+// fallo; libros bien + cola desfasada o ilegible = ámbar, se guarda
+// la nueva foto en el siguiente ciclo.
+function colaGuardadaJobs(estado) {
+  if (!estado) return null;
+  if (Array.isArray(estado.cola)) return estado.cola; // formato antiguo
+  if (estado.cola && Array.isArray(estado.cola.jobs)) return estado.cola.jobs;
+  return null;
+}
+function verificarIndiceEstadoDisco(indice, estado, idsEsperados, foto) {
   const orden = indice && Array.isArray(indice.orden) ? indice.orden.slice().sort() : null;
   const esperados = (Array.isArray(idsEsperados) ? idsEsperados : []).slice().sort();
-  if (!orden || JSON.stringify(orden) !== JSON.stringify(esperados)) {
-    return { ok: false, motivo: "al releer la carpeta el índice no coincide con tus libros" };
+  const librosOk = !!orden && JSON.stringify(orden) === JSON.stringify(esperados);
+  if (!librosOk) {
+    return { ok: false, librosOk: false, colaOk: false, colaDesfasada: false,
+      motivo: "al releer la carpeta el índice no coincide con tus libros" };
   }
-  if (!estado || !Array.isArray(estado.cola)) {
-    return { ok: false, motivo: "al releer la carpeta no se pudo comprobar la cola guardada" };
+  const jobs = colaGuardadaJobs(estado);
+  if (!jobs) {
+    return { ok: false, librosOk: true, colaOk: false, colaDesfasada: true,
+      motivo: "libros verificados; la cola guardada no se pudo releer y se reintenta en el siguiente minuto" };
   }
-  return { ok: true, motivo: "" };
+  const fotoJobs = foto && Array.isArray(foto.colaJobs) ? foto.colaJobs : null;
+  if (fotoJobs) {
+    const clave = function (j) {
+      return [(j && j.label) || "", (j && j.bookId) || "", (j && j.btnId) || ""].join("|");
+    };
+    const escrita = fotoJobs.map(clave).sort();
+    const releida = jobs.map(clave).sort();
+    if (JSON.stringify(escrita) !== JSON.stringify(releida)) {
+      // La foto escrita no es la releída: o la carpeta (OneDrive/
+      // Drive sincronizando) aún refleja el ciclo anterior, o la
+      // cola cambió durante el guardado. Libros ✓, cola un ciclo
+      // por detrás: ámbar, no rojo.
+      return { ok: false, librosOk: true, colaOk: false, colaDesfasada: true,
+        motivo: "libros verificados; la cola va un ciclo por detrás y se guarda en el siguiente minuto" };
+    }
+  }
+  return { ok: true, librosOk: true, colaOk: true, colaDesfasada: false, motivo: "" };
 }
 // Lista de carpetas de copia en orden de escritura: principal del
 // disco primero, segunda y extras después (disco, OneDrive o Drive,
@@ -8889,7 +8935,7 @@ function resumenTokens(lista) {
   return total;
 }
 
-// src/jsonia.js — V532
+// src/jsonia.js — V533
 // JSON de la IA sin atascos. Fallo real de David (2026-12-11 19:43):
 // en la revisión automática, etapa 2/4 RAE cap. 4, el modelo local
 // respondió pero no como JSON válido; el ciclo entero se paró y la
@@ -8898,7 +8944,7 @@ function resumenTokens(lista) {
 // devuelva el modelo, escalada al momento (reparar → reintento con
 // instrucción correctiva → trozos más pequeños, con tope de
 // intentos) y salto de lo que se resista para seguir con el resto.
-const JSONIA_VERSION = "V532";
+const JSONIA_VERSION = "V533";
 
 // Se añade al prompt cuando la respuesta anterior no era JSON válido.
 // Nunca se reintenta la petición idéntica.
@@ -9192,7 +9238,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
   return { hechos, saltados };
 }
 
-// src/revision.js — V532
+// src/revision.js — V533
 // Revisión automática del libro (continuidad + RAE + lector 0), lógica
 // pura sin DOM: caché por hash, deduplicación y verificación de fallos,
 // correcciones por fragmentos verificados, parada temprana e informe.
@@ -9208,7 +9254,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
 // comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
 // tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
 // no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
-const REVISION_VERSION = "V532";
+const REVISION_VERSION = "V533";
 const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
 
 // Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
@@ -9498,13 +9544,13 @@ function trocearPorParrafos(texto, maxChars) {
   return bloques;
 }
 
-// src/actualizacion.js — V532
+// src/actualizacion.js — V533
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-const ACTUALIZACION_VERSION = "V532";
+const ACTUALIZACION_VERSION = "V533";
 
 function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -9713,7 +9759,7 @@ function debeAvisarFalloActualizacion(ultimoAviso, version, motivo) {
     String(ultimoAviso.motivo || "") === String(motivo || ""));
 }
 
-// src/ordenes.js — V532
+// src/ordenes.js — V533
 // Recuadro «💬 Dile a la IA qué hacer»: David escribe una orden con
 // sus palabras («revísame todos», «continúa con todos los capítulos
 // que faltan», «hazme la carátula de todos») y la app la convierte en
@@ -9724,7 +9770,7 @@ function debeAvisarFalloActualizacion(ultimoAviso, version, motivo) {
 // navegador (recuadro, llamada al motor, confirmación y encolado)
 // vive en src/glue.js. Nada se encola sin que David pulse «Hacerlo»,
 // y ninguna orden puede borrar libros ni texto.
-const ORDENES_VERSION = "V532";
+const ORDENES_VERSION = "V533";
 
 // Acciones reales de la app a las que puede llevar una orden. btnId es
 // el trabajo de la cola existente que la ejecuta sobre cada libro
@@ -10215,7 +10261,7 @@ function parseEstadoMovil(contenido) {
   return [];
 }
 
-// src/onedrive.js — V532
+// src/onedrive.js — V533
 // Copia automática en OneDrive (pura, sin DOM): validación de Client
 // IDs, URL de autorización OAuth con PKCE, nombres, rotación segura y
 // mensajes de error. La conexión (ventana de Microsoft, intercambio
@@ -10229,7 +10275,7 @@ function parseEstadoMovil(contenido) {
 // 10 + 1/hora 24 h + 1/día 14 días borrando solo copias de la app.
 // Ámbito mínimo: Files.ReadWrite.AppFolder (la app solo ve su
 // carpeta de aplicación en OneDrive, «Aplicaciones/Iris Alcázar»).
-const ONEDRIVE_VERSION = "V532";
+const ONEDRIVE_VERSION = "V533";
 const ONEDRIVE_SCOPE =
   "https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access";
 const ONEDRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
@@ -10377,7 +10423,7 @@ function mensajeErrorOneDrive(error) {
   return "No se pudo guardar la copia en OneDrive" + (status ? " (error " + status + ")" : "") + ". Se reintentará solo en el siguiente minuto.";
 }
 
-// src/progreso.js — V532
+// src/progreso.js — V533
 // Progreso visible de la escaleta (orden de David 2026-12-11 20:01:
 // «aqui tiene que poner por que capitulo va creando la escaleta»).
 // La escaleta se genera por bloques (una llamada al motor por bloque
@@ -10389,7 +10435,7 @@ function mensajeErrorOneDrive(error) {
 // guarda en el libro (sobrevive a pausa, guardado de cada minuto y
 // actualización automática con reanudación). La parte de navegador
 // (tarjeta, barra y pintado) vive en index.html.
-const PROGRESO_VERSION = "V532";
+const PROGRESO_VERSION = "V533";
 
 function enteroSeguro(v, defecto) {
   const n = Math.floor(+v);
@@ -10477,7 +10523,7 @@ function debeContinuarEscaleta(marca, total, escenasGuardadas) {
   return enteroSeguro(escenasGuardadas, 0) >= hechas;
 }
 
-// src/partes.js — V532
+// src/partes.js — V533
 // David (2026-12-12): «que se guarde en el ordenador, no en la
 // memoria del explorador, que vaya haciendo de a poco todos los
 // trabajos o los divida por partes las que necesite».
@@ -10494,7 +10540,7 @@ function debeContinuarEscaleta(marca, total, escenasGuardadas) {
 //    Drive/OneDrive, aviso ignorado, perfil) se guarda también en
 //    `_ajustes.json` dentro de las carpetas. Sin claves ni tokens:
 //    solo ajustes. El navegador queda como caché temporal.
-const PARTES_VERSION = "V532";
+const PARTES_VERSION = "V533";
 const AJUSTES_FILE = "_ajustes.json";
 
 // ---------- Trabajos por partes ----------
@@ -10700,7 +10746,7 @@ function textoDondeSeGuarda(hayCarpeta) {
     : "Todavía no hay carpeta de tu ordenador conectada: de momento solo hay caché en este navegador. Conecta tu carpeta y todo pasará a guardarse en tu ordenador, poco a poco y por partes.";
 }
 
-// src/glue.js — V532 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V533 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -16528,6 +16574,7 @@ let ESPEJO_ULTIMA_OK = 0;
 let CARPETAS_EXTRA = [];
 let DISCO_ULTIMO_RESUMEN = { libros: 0, palabras: 0 };
 let DISCO_VERIFICADO = false;
+let DISCO_COLA_DESFASADA = false; // V533: libros ✓, cola un ciclo por detrás (ámbar)
 let FILE_PENDING = false;   // hay carpeta guardada, pero el navegador pide volver a dar permiso
 let DIRTY = false;
 let DIRTY_IDS = new Set();  // libros pendientes de escribir (solo esos se reescriben)
@@ -16985,9 +17032,13 @@ function niaDiscoPintar() {
     libros: DISCO_ULTIMO_RESUMEN.libros,
     palabras: DISCO_ULTIMO_RESUMEN.palabras,
     verificada: DISCO_VERIFICADO,
+    librosVerificados: DISCO_VERIFICADO,
+    colaDesfasada: DISCO_COLA_DESFASADA,
   });
   let msg = estado.texto;
-  let sideMsg = estado.nivel === "ok"
+  let sideMsg = DISCO_COLA_DESFASADA && DISCO_VERIFICADO
+    ? "💾 Disco ✓ libros verificados " + hora + " · ⚠ cola un ciclo por detrás"
+    : estado.nivel === "ok"
     ? "💾 Disco ✓ guardado a las " + hora + " (" + DISCO_ULTIMO_RESUMEN.libros + " libros)"
     : estado.nivel === "error" || estado.persistente
       ? "💾 Disco ✗ NO guardado (mira el aviso de arriba)"
@@ -17074,7 +17125,8 @@ async function niaDiscoGuardar(opts) {
     const secundariaPendiente = !!ESPEJO_ERROR ||
       CARPETAS_EXTRA.some(x => x.permiso === "granted" && (x.error || x.sinCopia));
     if (!debeGuardarEnDisco(hash, DISCO_ULTIMO_HASH, !!opts.forzar) && !secundariaPendiente) {
-      DISCO_ULTIMO_ERROR = ""; DISCO_ULTIMO_RESUMEN = resumen; niaDiscoPintar();
+      DISCO_ULTIMO_ERROR = ""; DISCO_COLA_DESFASADA = false;
+      DISCO_ULTIMO_RESUMEN = resumen; niaDiscoPintar();
       return { ok: true, sinCambios: true, resumen: resumen, verificada: DISCO_VERIFICADO, ...estadoSecundarias() };
     }
     const forzarLibros = !!opts.forzar || secundariaPendiente;
@@ -17105,12 +17157,32 @@ async function niaDiscoGuardar(opts) {
       const fh = await DIR_HANDLE.getFileHandle(nombre);
       return JSON.parse(await (await fh.getFile()).text());
     };
-    const verificacion = verificarIndiceEstadoDisco(
-      await leerJsonDisco(archivoIndicePerfil()),
-      await leerJsonDisco(archivoEstadoPerfil()),
-      payload.libros.map(x => x.id));
-    if (!verificacion.ok) throw new Error("verificación del disco: " + verificacion.motivo);
-    DISCO_ULTIMO_HASH = hash;
+    // V533: verificar contra la foto exacta escrita (libros y cola
+    // de ESTE guardado), con reintento corto de relectura: la
+    // carpeta puede ser OneDrive/Drive sincronizando y tardar en
+    // reflejar lo recién escrito. _estado.json se escribe el último,
+    // tras libros e índice, para que la foto sea coherente.
+    const fotoEscrita = {
+      colaJobs: payload.cola && Array.isArray(payload.cola.jobs) ? payload.cola.jobs : [],
+    };
+    let verificacion = null;
+    for (let intento = 0; intento < 3; intento++) {
+      verificacion = verificarIndiceEstadoDisco(
+        await leerJsonDisco(archivoIndicePerfil()).catch(() => null),
+        await leerJsonDisco(archivoEstadoPerfil()).catch(() => null),
+        payload.libros.map(x => x.id), fotoEscrita);
+      if (verificacion.ok) break;
+      if (intento < 2) await new Promise(r => setTimeout(r, 400 * (intento + 1)));
+    }
+    if (!verificacion.librosOk) {
+      throw new Error("verificación del disco: " + verificacion.motivo);
+    }
+    // Libros verificados: guardado bueno aunque la cola vaya un
+    // ciclo por detrás (cambió durante el guardado). Ámbar claro,
+    // no rojo; la nueva foto de cola se guarda en el siguiente
+    // ciclo porque su huella ya no coincide con la de este guardado.
+    DISCO_COLA_DESFASADA = !!verificacion.colaDesfasada;
+    DISCO_ULTIMO_HASH = DISCO_COLA_DESFASADA ? null : hash;
     DISCO_ULTIMA_OK = Date.now();
     DISCO_ULTIMO_RESUMEN = resumen;
     DISCO_VERIFICADO = true;
@@ -17122,10 +17194,12 @@ async function niaDiscoGuardar(opts) {
     DIRTY = false;
     marcarCarpetaOk();
     niaDiscoPintar();
-    return { ok: true, resumen: resumen, verificada: true, ...estadoSecundarias() };
+    return { ok: true, resumen: resumen, verificada: true,
+      colaDesfasada: DISCO_COLA_DESFASADA, ...estadoSecundarias() };
   } catch (e) {
     DISCO_ULTIMO_ERROR = String(e && e.message || e).slice(0, 180);
     DISCO_VERIFICADO = false;
+    DISCO_COLA_DESFASADA = false;
     niaDiscoPintar();
     if (opts.interactivo) showBannerError("⚠ No se pudo guardar en el disco (carpeta «" + DIR_HANDLE.name + "»): " + DISCO_ULTIMO_ERROR + ". Se reintenta solo cada minuto; no cierres la pestaña hasta ver el ✓ del disco.");
     return { ok: false, error: e, ...estadoSecundarias() };
@@ -18428,7 +18502,7 @@ async function verificarGuardadoActualizacion() {
       return { ok: false, motivo: "al releer la carpeta «" + DIR_HANDLE.name + "» el índice no coincide con tus libros", huella: esperada };
     }
     const estado = await leerJsonEn(DIR_HANDLE, archivoEstadoPerfil());
-    if (!estado || !Array.isArray(estado.cola)) {
+    if (!colaGuardadaJobs(estado)) { // V533: cola {jobs} o array antiguo
       return { ok: false, motivo: "al releer la carpeta «" + DIR_HANDLE.name + "» no se pudo comprobar la cola guardada", huella: esperada };
     }
     const releidos = [];
@@ -18452,7 +18526,7 @@ async function verificarGuardadoActualizacion() {
         return { ok: false, motivo: "al releer la segunda carpeta «" + DIR_HANDLE_2.name + "» el índice no coincide con tus libros", huella: esperada };
       }
       const estado2 = await leerJsonEn(DIR_HANDLE_2, archivoEstadoPerfil());
-      if (!estado2 || !Array.isArray(estado2.cola)) {
+      if (!colaGuardadaJobs(estado2)) { // V533
         return { ok: false, motivo: "al releer la segunda carpeta «" + DIR_HANDLE_2.name + "» no se pudo comprobar la cola guardada", huella: esperada };
       }
     }

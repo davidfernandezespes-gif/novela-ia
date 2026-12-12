@@ -1,4 +1,4 @@
-// src/storage.js — V532
+// src/storage.js — V533
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -169,6 +169,17 @@ export function estadoDiscoPrioritario(e) {
         limiteNavegador + " Pulsa «Reconectar carpeta» y concede el permiso; se reintenta solo cada minuto." +
         (d.hora ? " Último guardado bueno en disco: " + d.hora + " " + recuento + "." : "") };
   }
+  // V533: libros verificados y solo la cola un ciclo por detrás
+  // (cambió mientras se guardaba) no es «NO guardado» en rojo: es
+  // ámbar claro, con libros ✓ y hora, y la cola se guarda en el
+  // siguiente ciclo de un minuto.
+  if (d.librosVerificados && d.colaDesfasada) {
+    return { nivel: "aviso", persistente: false, boton: "",
+      texto: "💾 Disco ✓ libros guardados y verificados a las " + (d.hora || "") +
+        " " + recuento + " en «" + d.carpeta + "». ⚠ La cola cambió mientras se " +
+        "guardaba y va un ciclo por detrás: se guarda sola en el siguiente minuto. " +
+        "Permiso de carpeta ✓. No hace falta reconectar nada." };
+  }
   if (d.ultimoError) {
     return { nivel: "error", persistente: true, boton: "💾 Reconectar carpeta",
       texto: "💾 Disco ✗ NO guardado en «" + d.carpeta + "»: " + d.ultimoError +
@@ -184,19 +195,54 @@ export function estadoDiscoPrioritario(e) {
   return { nivel: "aviso", persistente: false, boton: "",
     texto: "💾 Disco: carpeta «" + d.carpeta + "» conectada; primer guardado verificado en camino (cada minuto si algo cambió)." };
 }
-// Verificación tras escribir en el disco: el índice releído debe
-// listar exactamente los libros esperados y el estado releído debe
-// traer la cola. Si no, NO se da por guardado.
-export function verificarIndiceEstadoDisco(indice, estado, idsEsperados) {
+// V533 (fallo real 2026-12-12 10:20): aviso rojo «NO guardado:
+// verificación del disco: no se pudo comprobar la cola guardada»
+// con los libros bien guardados y 15 trabajos encolados. Causa: la
+// cola se escribe en _estado.json como objeto { jobs, startAt }
+// (construirPayloadDrive) y la verificación de V530 exigía un array,
+// así que fallaba siempre que el guardado escribía de verdad. La
+// cola puede además cambiar legítimamente mientras se escribe
+// (trabajos en curso, autopilot): eso no es fallo de disco.
+// Verificación contra la FOTO exacta escrita en ese guardado
+// (foto.colaJobs), distinguiendo libros/cola/permiso: libros mal =
+// fallo; libros bien + cola desfasada o ilegible = ámbar, se guarda
+// la nueva foto en el siguiente ciclo.
+export function colaGuardadaJobs(estado) {
+  if (!estado) return null;
+  if (Array.isArray(estado.cola)) return estado.cola; // formato antiguo
+  if (estado.cola && Array.isArray(estado.cola.jobs)) return estado.cola.jobs;
+  return null;
+}
+export function verificarIndiceEstadoDisco(indice, estado, idsEsperados, foto) {
   const orden = indice && Array.isArray(indice.orden) ? indice.orden.slice().sort() : null;
   const esperados = (Array.isArray(idsEsperados) ? idsEsperados : []).slice().sort();
-  if (!orden || JSON.stringify(orden) !== JSON.stringify(esperados)) {
-    return { ok: false, motivo: "al releer la carpeta el índice no coincide con tus libros" };
+  const librosOk = !!orden && JSON.stringify(orden) === JSON.stringify(esperados);
+  if (!librosOk) {
+    return { ok: false, librosOk: false, colaOk: false, colaDesfasada: false,
+      motivo: "al releer la carpeta el índice no coincide con tus libros" };
   }
-  if (!estado || !Array.isArray(estado.cola)) {
-    return { ok: false, motivo: "al releer la carpeta no se pudo comprobar la cola guardada" };
+  const jobs = colaGuardadaJobs(estado);
+  if (!jobs) {
+    return { ok: false, librosOk: true, colaOk: false, colaDesfasada: true,
+      motivo: "libros verificados; la cola guardada no se pudo releer y se reintenta en el siguiente minuto" };
   }
-  return { ok: true, motivo: "" };
+  const fotoJobs = foto && Array.isArray(foto.colaJobs) ? foto.colaJobs : null;
+  if (fotoJobs) {
+    const clave = function (j) {
+      return [(j && j.label) || "", (j && j.bookId) || "", (j && j.btnId) || ""].join("|");
+    };
+    const escrita = fotoJobs.map(clave).sort();
+    const releida = jobs.map(clave).sort();
+    if (JSON.stringify(escrita) !== JSON.stringify(releida)) {
+      // La foto escrita no es la releída: o la carpeta (OneDrive/
+      // Drive sincronizando) aún refleja el ciclo anterior, o la
+      // cola cambió durante el guardado. Libros ✓, cola un ciclo
+      // por detrás: ámbar, no rojo.
+      return { ok: false, librosOk: true, colaOk: false, colaDesfasada: true,
+        motivo: "libros verificados; la cola va un ciclo por detrás y se guarda en el siguiente minuto" };
+    }
+  }
+  return { ok: true, librosOk: true, colaOk: true, colaDesfasada: false, motivo: "" };
 }
 // Lista de carpetas de copia en orden de escritura: principal del
 // disco primero, segunda y extras después (disco, OneDrive o Drive,

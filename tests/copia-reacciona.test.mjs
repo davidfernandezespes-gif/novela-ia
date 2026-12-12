@@ -27,7 +27,7 @@ function libroFixture(id, titulo, conCaratula) {
 }
 
 test("V528 versión y textoSnapshot reutiliza el JSON sin reserializar", () => {
-  assert.equal(BACKUP_VERSION, "V532");
+  assert.equal(BACKUP_VERSION, "V533");
   const payload = { libros: [libroFixture("a", "El faro", true)], activo: "a" };
   const payloadJson = JSON.stringify(payload);
   const snap = makeSnapshot("Copia manual", JSON.parse(payloadJson), { payloadJson });

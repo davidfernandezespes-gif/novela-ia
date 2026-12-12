@@ -1,4 +1,4 @@
-// Iris Alcázar V532 — service worker.
+// Iris Alcázar V533 — service worker.
 // Red primero para recibir cada versión desplegada; la caché solo es
 // respaldo sin conexión. Al activarse borra las cachés de versiones
 // anteriores para que la PWA instalada no se quede con la vieja.
