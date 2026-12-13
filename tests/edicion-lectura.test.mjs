@@ -1,4 +1,4 @@
-// V537 — Editar a mano en el modo lectura. David (2026-12-12):
+// V538 — Editar a mano en el modo lectura. David (2026-12-12):
 // «Quiere en el modo lectura, poder editar la novela a mano, para
 // cambiar pequeñas cosas». Fixtures limpios, nunca libros reales.
 import { test } from "node:test";
@@ -18,9 +18,9 @@ const capFixture = () => ({
   resumen: "resumen viejo", resumenLen: 42,
 });
 
-test("V537: versión, botón y panel de edición en el lector", () => {
-  assert.equal(EDICION_VERSION, "V537");
-  assert.match(html, /id="niaVersionBadge"[^>]*>V537<\/span>/);
+test("V538: versión, botón y panel de edición en el lector", () => {
+  assert.equal(EDICION_VERSION, "V538");
+  assert.match(html, /id="niaVersionBadge"[^>]*>V538<\/span>/);
   assert.match(html, /id="btnReaderEdit"[^>]*>✏️ Editar a mano<\/button>/);
   assert.match(html, /id="readerEditPanel"/);
   assert.match(html, /id="readerEditTexto"/);
@@ -30,7 +30,7 @@ test("V537: versión, botón y panel de edición en el lector", () => {
   assert.match(html, /id="readerEditCount"/);
   assert.match(html, /id="readerEditStatus"/);
   // El módulo va inyectado en el bundle y la UI enganchada.
-  assert.match(html, /\/\/ src\/edicion\.js — V537/);
+  assert.match(html, /\/\/ src\/edicion\.js — V538/);
   assert.match(html, /function niaReaderEditarGuardar\(\)/);
   assert.match(html, /niaReaderEditInit\(\); \/\/ V537/);
 });

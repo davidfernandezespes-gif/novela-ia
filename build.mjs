@@ -1,4 +1,4 @@
-// build.mjs — V537
+// build.mjs — V538
 // Genera el index.html desplegable (un solo archivo, GitHub Pages) a
 // partir de src/*.js. Los módulos viven en src/ como fuente; el build
 // los inyecta en los marcadores /*__NIA_*__*/ de index.html, quitando
@@ -30,6 +30,7 @@ const parts = [
   ["/*__NIA_PARTES__*/", "src/partes.js"],
   ["/*__NIA_LOTE__*/", "src/lote.js"],
   ["/*__NIA_EDICION__*/", "src/edicion.js"],
+  ["/*__NIA_CONTRATO__*/", "src/contrato.js"],
   ["/*__NIA_GLUE__*/", "src/glue.js"],
 ];
 
@@ -42,7 +43,7 @@ const parts = [
 // queda exactamente una línea en blanco entre bloques (como en V499).
 function restoreMarkers(html) {
   if (html.includes("/*__NIA_HUMANIZADOR__*/")) return html; // ya es plantilla
-  const names = ["humanizador", "backup", "drive", "storage", "jsonia", "revision", "actualizacion", "ordenes", "onedrive", "progreso", "partes", "lote", "edicion", "glue"];
+  const names = ["humanizador", "backup", "drive", "storage", "jsonia", "revision", "actualizacion", "ordenes", "onedrive", "progreso", "partes", "lote", "edicion", "contrato", "glue"];
   const lines = html.split("\n");
   const startOf = (name, i) => {
     const h = lines.findIndex((l) => new RegExp(`^// src/${name}\\.js — V\\d+`).test(l));

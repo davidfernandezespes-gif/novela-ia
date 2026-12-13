@@ -1,5 +1,52 @@
 # CHANGELOG
 
+## V538 — 2026-12-13
+
+### Contrato del primer capítulo
+
+David pasó un reel de Instagram (@virginiaargumosa) y pidió
+«utiliza esto en la App de novelas ia»: en el primer capítulo
+deben quedar claros 4 elementos — protagonista y su deseo, tono
+de la historia, voz del narrador (quién narra, desde dónde, qué
+voz) y conflicto (qué se opone a que consiga su deseo). El primer
+capítulo es un contrato de expectativas con el lector.
+
+- **Biblia**: al generar la Biblia (manual y lote automatizado,
+  mismo botón) el prompt exige definir los 4 elementos y los
+  guarda en `bible.contrato` {protagonistaDeseo, tono,
+  vozNarrador, conflicto}. La idea del lote y las ideas manuales
+  ya nacen pidiendo los 4 elementos. Libros antiguos sin ese
+  campo siguen igual: se aprovechan equivalentes (género → tono,
+  voz/POV/tiempo → voz del narrador) y lo que no conste sale
+  «sin definir», sin inventar nada ni tocar libros existentes.
+- **Capítulo 1**: al redactarlo (y al reescribirlo conservando
+  hechos) el prompt ordena dejar los 4 elementos establecidos en
+  ese capítulo, con los valores de la Biblia, mostrados en escena
+  y nunca como una ficha, sin romper estilo ni género. Si algún
+  elemento no consta, la IA lo establece de forma coherente.
+- **Revisión final**: comprobación ligera nueva al terminar los
+  cuatro auditores: ¿el capítulo 1 deja claros los 4 elementos?
+  Informe con ✓/⚠ por elemento y nota breve. Solo avisa: nunca
+  reescribe el capítulo 1 por esto. Caché por huella del capítulo
+  1: si no cambió, no se gasta IA en repetirla.
+- **UI**: tarjeta «Contrato del primer capítulo» en la pestaña
+  Biblia, con los 4 elementos de un vistazo («sin definir» si no
+  constan) y ✓/⚠ cuando la revisión ya lo comprobó.
+- **Manual o automático, elemento a elemento** (David, 2026-12-13:
+  «Pero que pueda yo poner las ideas o que sean automáticas»): en
+  la tarjeta, cada elemento se elige «✏️ Lo pongo yo» o
+  «🤖 Automático (lo pone la IA)», con modo mixto. Lo que David
+  escriba es canon: el prompt de la Biblia lo lleva como intocable
+  y la IA solo completa los automáticos/vacíos, sin pisar los
+  suyos nunca. Editar a mano en un libro existente se guarda con
+  el guardado verificado de siempre y manda en adelante; volver a
+  automático no borra el texto. En el lote todo sigue automático
+  sin pedirle nada.
+- Tests nuevos en `tests/contrato-cap1.test.mjs` (prompt Biblia,
+  prompt capítulo 1, comprobación de revisión, tarjeta y libro
+  antiguo sin contrato, manual/automático/mixto) con fixtures
+  limpios.
+
 ## V537 — 2026-12-12
 
 ### Editar a mano en el modo lectura

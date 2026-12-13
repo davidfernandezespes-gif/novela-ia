@@ -868,7 +868,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V537</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V538</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1242,6 +1242,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
           </div>
           <div style="margin-top:14px"><label for="bibleCanonTa">Hoja de Canon (memoria permanente de continuidad)</label><p class="desc" style="margin-bottom:6px">Nombres exactos, rasgos físicos, cicatrices, objetos y hechos clave que la IA respetará de principio a fin.</p><textarea id="bibleCanonTa" rows="5" style="font-family:Georgia,serif"></textarea></div>
         </div>
+        <div class="card" id="contratoCap1Card"><div id="contratoCap1Box"></div></div>
         <div class="card">
           <h2 id="bibleCharsHeading">Reparto de personajes (0)</h2>
           <div id="bibleCharsList" class="grid2" style="margin-top:12px"></div>
@@ -4031,6 +4032,27 @@ function renderBiblePage() {
   $("#bibleLenguajeSel").value = bb.lenguaje || "natural";
   $("#bibleSituationTa").value = bb.situacion || "";
   $("#bibleCanonTa").value = CUR_BOOK.canon || "";
+  const contratoBox = $("#contratoCap1Box");
+  if (contratoBox && typeof tarjetaContratoHtml === "function") {
+    contratoBox.innerHTML = tarjetaContratoHtml(CUR_BOOK); // V538
+    // V538: manual/automático por elemento. Guardado verificado
+    // existente (saveStore → disco primero y nubes); la IA respeta
+    // lo manual como canon y solo completa lo automático/vacío.
+    contratoBox.querySelectorAll("[data-contrato-modo]").forEach(sel => {
+      sel.onchange = () => {
+        const campo = sel.getAttribute("data-contrato-modo");
+        const ta = contratoBox.querySelector('[data-contrato-valor="' + campo + '"]');
+        fijarContratoElemento(CUR_BOOK, campo, sel.value, ta ? ta.value : "");
+        saveStore(); renderBiblePage();
+      };
+    });
+    contratoBox.querySelectorAll("[data-contrato-valor]").forEach(ta => {
+      ta.onchange = () => {
+        fijarContratoElemento(CUR_BOOK, ta.getAttribute("data-contrato-valor"), "manual", ta.value);
+        saveStore();
+      };
+    });
+  }
   $("#bibleLgbtOtherInp").value = bb.lgbtOtro || "";
   const gRow = $("#bibleGenresChips"); gRow.innerHTML = "";
   Object.keys(GENEROS_MAP).forEach(g => {
@@ -5533,7 +5555,7 @@ async function ejecutarLoteAutomatizado(control) {
         const saga = (s.saga || {})[sp.grupo] || {};
         const ctx = sp.parte > 1 ? " Es la parte " + sp.parte + " de 3 de la trilogía «" + (saga.titulo || "") + "». Continúa esta premisa: " + (saga.premisa || "") : (sp.parte === 1 ? " Es la parte 1 de una trilogía." : "");
         const prompt = "Inventa una " + sp.formato + " original en español del género " + sp.gen + ". Orientación: " + sp.orient + ". Intensidad: " + sp.intens + ". Punto de vista: " + sp.pov + "." + ctx +
-          " Sin personas reales ni marcas. Devuelve {\"titulo\":\"...\",\"premisa\":\"4 a 6 frases con protagonista, conflicto, tono y final abierto\"}.";
+            " Sin personas reales ni marcas. Devuelve {\"titulo\":\"...\",\"premisa\":\"4 a 6 frases con el contrato del primer capítulo claro: protagonista y su deseo, tono de la historia, voz del narrador, conflicto central que se opone a su deseo, y final abierto\"}. " + instruccionContratoBiblia();
         let raw = "";
         try { raw = await runPrompt(prompt, "default", SIS, { maxTokens: 800 }); } catch (e) { raw = ""; }
         if (loteParado(control)) break;
@@ -6015,14 +6037,15 @@ function orientationProblems(b, obj) {
   return probs;
 }
 async function extractBibleNow(resetFirst, attempt = 1) {
-  if (resetFirst) { CUR_BOOK.bible.sinopsis = ""; CUR_BOOK.bible.mundo = ""; CUR_BOOK.bible.personajes = []; CUR_BOOK.canon = ""; }
+  if (resetFirst) { CUR_BOOK.bible.sinopsis = ""; CUR_BOOK.bible.mundo = ""; CUR_BOOK.bible.personajes = []; CUR_BOOK.bible.contrato = {}; CUR_BOOK.canon = ""; }
   const src = (CUR_BOOK.bible.braindump || CUR_BOOK.bible.sinopsis || "").trim(); if (!src) return;
   const st = $("#bibleActionStatus"); st.style.display = "";
   st.textContent = attempt > 1 ? "Corrigiendo incoherencias con la orientación marcada..." : "Extrayendo personajes, mundo, sinopsis y Hoja de Canon...";
   const npjHint = CUR_BOOK.bible.npj ? `Devuelve exactamente ${CUR_BOOK.bible.npj} personajes.` : "Devuelve entre 3 y 8 personajes clave.";
   const fix = attempt > 1 && EXTRACT_FIX ? "\nERROR EN LA RESPUESTA ANTERIOR: " + EXTRACT_FIX + ". Corrígelo ahora: las NOTAS mandan; no inventes parejas ni cambies géneros ni orientaciones.\n" : "";
   const prompt = buildPlanRules(CUR_BOOK) + "\n\n" +
-    "Analiza estas notas y devuelve SOLO JSON válido {\"sinopsis\":\"...\",\"mundo\":\"...\",\"canon\":\"...\",\"personajes\":[{\"nombre\":\"...\",\"descripcion\":\"...\"}]}.\n" +
+    "Analiza estas notas y devuelve SOLO JSON válido {\"sinopsis\":\"...\",\"mundo\":\"...\",\"canon\":\"...\",\"personajes\":[{\"nombre\":\"...\",\"descripcion\":\"...\"}],\"contrato\":{\"protagonistaDeseo\":\"...\",\"tono\":\"...\",\"vozNarrador\":\"...\",\"conflicto\":\"...\"}}.\n" +
+    instruccionContratoBiblia(CUR_BOOK) + "\n" +
     "Usa exactamente los personajes, géneros y relaciones que aparecen en las NOTAS. No inventes personajes ni parejas que no estén en ellas.\n" +
     npjHint + "\n" + orientationBlock(CUR_BOOK.bible, false) + "\n" + generoManda(CUR_BOOK.bible) + fix + "\nNOTAS:\n" + JSON.stringify(src.slice(0, 10000));
   let raw = "", motivo = "";
@@ -6059,6 +6082,7 @@ async function extractBibleNow(resetFirst, attempt = 1) {
   if (obj.mundo) CUR_BOOK.bible.mundo = obj.mundo;
   if (obj.canon) CUR_BOOK.canon = obj.canon;
   if (Array.isArray(obj.personajes) && obj.personajes.length) CUR_BOOK.bible.personajes = obj.personajes;
+  aplicarContratoBiblia(CUR_BOOK, obj); // V538: contrato del primer capítulo
   saveStore(); renderBiblePage();
   st.textContent = probs.length
     ? "Biblia actualizada, PERO revisa esto (no coincide con la orientación marcada): " + probs.join("; ") + ". Pulsa «Borrar ideas generadas» y vuelve a extraer, o edita el personaje a mano."
@@ -6070,7 +6094,7 @@ $("#btnRegenBibleZero").onclick = () => { if (!window.confirm("¿Regenerar la Bi
 $("#btnClearBibleGen").onclick = () => {
   const st = $("#bibleActionStatus");
   if (!confirm("¿Borrar la sinopsis, el mundo, los personajes y el canon generados? Tu braindump se mantiene.")) return;
-  CUR_BOOK.bible.sinopsis = ""; CUR_BOOK.bible.mundo = ""; CUR_BOOK.bible.personajes = []; CUR_BOOK.canon = "";
+  CUR_BOOK.bible.sinopsis = ""; CUR_BOOK.bible.mundo = ""; CUR_BOOK.bible.personajes = []; CUR_BOOK.bible.contrato = {}; CUR_BOOK.canon = "";
   archiveBookDraft("Antes de borrar ideas");
   saveStore(); renderBiblePage(); renderChaptersPage();
   st.style.display = ""; st.textContent = "Ideas generadas borradas. Tu braindump sigue ahí: pulsa «Extraer» para crearlas de nuevo.";
@@ -6530,8 +6554,8 @@ async function draftChapterByIndex(idx, keepFacts, bookOverride = null) {
   const minCap = rangoCap[0], maxCap = rangoCap[1];
   const exigenciaPal = " EXTENSIÓN OBLIGATORIA: al menos " + minCap + " palabras (ideal entre " + minCap + " y " + maxCap + "). Un capítulo más corto no sirve: si la escena se queda corta, amplíala con acción, diálogo y detalle concreto, sin repetir ni rellenar.";
   const basePrompt = keepFacts
-    ? "Reescribe el capítulo " + (idx + 1) + " (\"" + resolvedTitle + "\") conservando exactamente los mismos hechos, personajes y sucesos. Ajusta el registro del lenguaje a las reglas de LENGUAJE del sistema:\n\"\"\"" + (existingCap.texto || "") + "\"\"\""
-    : "Escribe el capítulo " + (idx + 1) + " (\"" + resolvedTitle + "\") en español. " + buildBookStyleDirective(targetBook) + " " + (planDesc ? "Plan: " + planDesc + ". " : "") + (velCap.duplicarCanonEnCapitulo ? "Canon: " + truncarContexto(targetBook.canon || "", velCap.canonChars) + ". " : "") + "Sinopsis: " + truncarContexto(targetBook.bible.sinopsis || targetBook.bible.braindump || "", velCap.sinopsisChars) + ". " + (diarioTexto(targetBook, idx, velCap.diarioChars) ? "Lo que ya ha pasado en la novela (diario):\n" + diarioTexto(targetBook, idx, velCap.diarioChars) + "\n" : "") + (prevTxt ? "Final anterior:\n" + prevTxt : "") + exigenciaPal;
+    ? "Reescribe el capítulo " + (idx + 1) + " (\"" + resolvedTitle + "\") conservando exactamente los mismos hechos, personajes y sucesos. Ajusta el registro del lenguaje a las reglas de LENGUAJE del sistema:" + (idx === 0 ? instruccionCapitulo1Contrato(targetBook) : "") + "\n\"\"\"" + (existingCap.texto || "") + "\"\"\""
+    : "Escribe el capítulo " + (idx + 1) + " (\"" + resolvedTitle + "\") en español. " + buildBookStyleDirective(targetBook) + " " + (planDesc ? "Plan: " + planDesc + ". " : "") + (velCap.duplicarCanonEnCapitulo ? "Canon: " + truncarContexto(targetBook.canon || "", velCap.canonChars) + ". " : "") + "Sinopsis: " + truncarContexto(targetBook.bible.sinopsis || targetBook.bible.braindump || "", velCap.sinopsisChars) + ". " + (diarioTexto(targetBook, idx, velCap.diarioChars) ? "Lo que ya ha pasado en la novela (diario):\n" + diarioTexto(targetBook, idx, velCap.diarioChars) + "\n" : "") + (prevTxt ? "Final anterior:\n" + prevTxt : "") + (idx === 0 ? instruccionCapitulo1Contrato(targetBook) : "") + exigenciaPal;
 
   try {
     // Se pasa la Biblia del libro que se redacta, no la que esté en pantalla en ese momento
@@ -7511,13 +7535,13 @@ function partirLibroHumanizado(texto, totalCapitulos) {
   return { ok: true, capitulos: capitulos };
 }
 
-// src/backup.js — V537
+// src/backup.js — V538
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-const BACKUP_VERSION = "V537";
+const BACKUP_VERSION = "V538";
 const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 function snapshotId(fechaIso) {
@@ -8321,7 +8345,7 @@ function informeExportadoEnCarpetas(resultados, nombre) {
   return partes.join(". ");
 }
 
-// src/drive.js — V537
+// src/drive.js — V538
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -8331,7 +8355,7 @@ const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 const DRIVE_APP_PROP_KEY = "irisAlcazar";
 const DRIVE_APP_PROP_VALUE = "copia-drive";
-const DRIVE_VERSION = "V537";
+const DRIVE_VERSION = "V538";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json
@@ -8482,7 +8506,7 @@ function clientIdValido(id) {
   return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(id || "").trim());
 }
 
-// src/storage.js — V537
+// src/storage.js — V538
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -9480,7 +9504,7 @@ function resumenTokens(lista) {
   return total;
 }
 
-// src/jsonia.js — V537
+// src/jsonia.js — V538
 // JSON de la IA sin atascos. Fallo real de David (2026-12-11 19:43):
 // en la revisión automática, etapa 2/4 RAE cap. 4, el modelo local
 // respondió pero no como JSON válido; el ciclo entero se paró y la
@@ -9489,7 +9513,7 @@ function resumenTokens(lista) {
 // devuelva el modelo, escalada al momento (reparar → reintento con
 // instrucción correctiva → trozos más pequeños, con tope de
 // intentos) y salto de lo que se resista para seguir con el resto.
-const JSONIA_VERSION = "V537";
+const JSONIA_VERSION = "V538";
 
 // Se añade al prompt cuando la respuesta anterior no era JSON válido.
 // Nunca se reintenta la petición idéntica.
@@ -9783,7 +9807,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
   return { hechos, saltados };
 }
 
-// src/revision.js — V537
+// src/revision.js — V538
 // Revisión automática del libro (continuidad + RAE + lector 0), lógica
 // pura sin DOM: caché por hash, deduplicación y verificación de fallos,
 // correcciones por fragmentos verificados, parada temprana e informe.
@@ -9799,7 +9823,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
 // comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
 // tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
 // no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
-const REVISION_VERSION = "V537";
+const REVISION_VERSION = "V538";
 const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
 
 // Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
@@ -10089,13 +10113,13 @@ function trocearPorParrafos(texto, maxChars) {
   return bloques;
 }
 
-// src/actualizacion.js — V537
+// src/actualizacion.js — V538
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-const ACTUALIZACION_VERSION = "V537";
+const ACTUALIZACION_VERSION = "V538";
 
 function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -10304,7 +10328,7 @@ function debeAvisarFalloActualizacion(ultimoAviso, version, motivo) {
     String(ultimoAviso.motivo || "") === String(motivo || ""));
 }
 
-// src/ordenes.js — V537
+// src/ordenes.js — V538
 // Recuadro «💬 Dile a la IA qué hacer»: David escribe una orden con
 // sus palabras («revísame todos», «continúa con todos los capítulos
 // que faltan», «hazme la carátula de todos») y la app la convierte en
@@ -10315,7 +10339,7 @@ function debeAvisarFalloActualizacion(ultimoAviso, version, motivo) {
 // navegador (recuadro, llamada al motor, confirmación y encolado)
 // vive en src/glue.js. Nada se encola sin que David pulse «Hacerlo»,
 // y ninguna orden puede borrar libros ni texto.
-const ORDENES_VERSION = "V537";
+const ORDENES_VERSION = "V538";
 
 // Acciones reales de la app a las que puede llevar una orden. btnId es
 // el trabajo de la cola existente que la ejecuta sobre cada libro
@@ -10806,7 +10830,7 @@ function parseEstadoMovil(contenido) {
   return [];
 }
 
-// src/onedrive.js — V537
+// src/onedrive.js — V538
 // Copia automática en OneDrive (pura, sin DOM): validación de Client
 // IDs, URL de autorización OAuth con PKCE, nombres, rotación segura y
 // mensajes de error. La conexión (ventana de Microsoft, intercambio
@@ -10820,7 +10844,7 @@ function parseEstadoMovil(contenido) {
 // 10 + 1/hora 24 h + 1/día 14 días borrando solo copias de la app.
 // Ámbito mínimo: Files.ReadWrite.AppFolder (la app solo ve su
 // carpeta de aplicación en OneDrive, «Aplicaciones/Iris Alcázar»).
-const ONEDRIVE_VERSION = "V537";
+const ONEDRIVE_VERSION = "V538";
 const ONEDRIVE_SCOPE =
   "https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access";
 const ONEDRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
@@ -10968,7 +10992,7 @@ function mensajeErrorOneDrive(error) {
   return "No se pudo guardar la copia en OneDrive" + (status ? " (error " + status + ")" : "") + ". Se reintentará solo en el siguiente minuto.";
 }
 
-// src/progreso.js — V537
+// src/progreso.js — V538
 // Progreso visible de la escaleta (orden de David 2026-12-11 20:01:
 // «aqui tiene que poner por que capitulo va creando la escaleta»).
 // La escaleta se genera por bloques (una llamada al motor por bloque
@@ -10980,7 +11004,7 @@ function mensajeErrorOneDrive(error) {
 // guarda en el libro (sobrevive a pausa, guardado de cada minuto y
 // actualización automática con reanudación). La parte de navegador
 // (tarjeta, barra y pintado) vive en index.html.
-const PROGRESO_VERSION = "V537";
+const PROGRESO_VERSION = "V538";
 
 function enteroSeguro(v, defecto) {
   const n = Math.floor(+v);
@@ -11068,7 +11092,7 @@ function debeContinuarEscaleta(marca, total, escenasGuardadas) {
   return enteroSeguro(escenasGuardadas, 0) >= hechas;
 }
 
-// src/partes.js — V537
+// src/partes.js — V538
 // David (2026-12-12): «que se guarde en el ordenador, no en la
 // memoria del explorador, que vaya haciendo de a poco todos los
 // trabajos o los divida por partes las que necesite».
@@ -11085,7 +11109,7 @@ function debeContinuarEscaleta(marca, total, escenasGuardadas) {
 //    Drive/OneDrive, aviso ignorado, perfil) se guarda también en
 //    `_ajustes.json` dentro de las carpetas. Sin claves ni tokens:
 //    solo ajustes. El navegador queda como caché temporal.
-const PARTES_VERSION = "V537";
+const PARTES_VERSION = "V538";
 const AJUSTES_FILE = "_ajustes.json";
 
 // ---------- Trabajos por partes ----------
@@ -11291,7 +11315,7 @@ function textoDondeSeGuarda(hayCarpeta) {
     : "Todavía no hay carpeta de tu ordenador conectada: de momento solo hay caché en este navegador. Conecta tu carpeta y todo pasará a guardarse en tu ordenador, poco a poco y por partes.";
 }
 
-// src/lote.js — V537
+// src/lote.js — V538
 // David (2026-12-12): lote de libros automatizado. Él elige el
 // número de libros («diez, veinte, cien, mil, diez mil, los que
 // sea»), el trabajo se titula «Lote de libros automatizado» (nunca
@@ -11301,7 +11325,7 @@ function textoDondeSeGuarda(hayCarpeta) {
 // crea y encola vive en el script principal y guarda el estado del
 // lote en el libro de control, así sobrevive a recargas y a la
 // actualización automática sin duplicar libros ni capítulos.
-const LOTE_VERSION = "V537";
+const LOTE_VERSION = "V538";
 const LOTE_TITULO = "Lote de libros automatizado";
 // A partir de aquí el lote es «grande»: confirmación extra con el
 // número exacto, para que un cero de más no lance miles sin querer.
@@ -11834,7 +11858,7 @@ function estadoLoteParaInforme(entrada, libros, ahora, destinos, versionApp) {
   };
 }
 
-// src/edicion.js — V537
+// src/edicion.js — V538
 // David (2026-12-12, ya en Tenerife): «Quiere en el modo lectura,
 // poder editar la novela a mano, para cambiar pequeñas cosas».
 // Piezas puras, sin DOM: contar palabras, detectar si la IA está
@@ -11844,7 +11868,7 @@ function estadoLoteParaInforme(entrada, libros, ahora, destinos, versionApp) {
 // va a «Exportados». El texto del capítulo es plano (párrafos
 // separados por saltos de línea, «§§» para subtítulos): se edita
 // tal cual, sin conversión que pierda estructura.
-const EDICION_VERSION = "V537";
+const EDICION_VERSION = "V538";
 const EDICION_HISTORIAL_MAX = 5;
 
 function contarPalabrasEdicion(texto) {
@@ -11932,7 +11956,7 @@ function nombreCopiaCapituloAntes(tituloLibro, capIdx) {
 }
 function contenidoCopiaCapituloAntes(tituloLibro, capIdx, cap, fecha) {
   const c = cap || {};
-  return "Copia del capítulo ANTES de editarlo a mano en el lector (V537)\n" +
+  return "Copia del capítulo ANTES de editarlo a mano en el lector (V538)\n" +
     "Libro: " + String(tituloLibro || "Sin título") + "\n" +
     "Capítulo: " + (Number(capIdx) + 1) + (c.titulo ? " — " + c.titulo : "") + "\n" +
     "Fecha: " + String(fecha || new Date().toISOString()) + "\n" +
@@ -11951,7 +11975,248 @@ function guardadoEdicionConfirmado(resultados) {
   return { ok: buenos.length > 0, destinosOk: buenos.length, destinosTotal: lista.length };
 }
 
-// src/glue.js — V537 (solo navegador, lo inyecta build.mjs en index.html)
+// src/contrato.js — V538
+// David (2026-12-13) pasó un reel de Instagram (@virginiaargumosa)
+// y pidió: «utiliza esto en la App de novelas ia». El reel dice que
+// en el primer capítulo deben quedar claros 4 elementos: 1) el
+// protagonista y su deseo, 2) el tono de la historia, 3) la voz del
+// narrador (quién narra, desde dónde, qué voz) y 4) el conflicto
+// (qué se opone a que el protagonista consiga su deseo). El primer
+// capítulo es un contrato de expectativas con el lector que conviene
+// no romper. Piezas puras, sin DOM: el contrato vive en
+// bible.contrato {protagonistaDeseo, tono, vozNarrador, conflicto};
+// los libros antiguos sin ese campo siguen funcionando (se leen los
+// equivalentes que ya hubiera: género → tono, voz/POV/tiempo → voz
+// del narrador) y lo que no conste se muestra «sin definir».
+const CONTRATO_VERSION = "V538";
+
+const CONTRATO_CAMPOS = [
+  { id: "protagonistaDeseo", etiqueta: "Protagonista y su deseo",
+    ayuda: "quién protagoniza y qué quiere conseguir de verdad" },
+  { id: "tono", etiqueta: "Tono de la historia",
+    ayuda: "el tono que el lector debe esperar (humor, suspense, ternura…)" },
+  { id: "vozNarrador", etiqueta: "Voz del narrador",
+    ayuda: "quién narra, desde dónde y con qué voz" },
+  { id: "conflicto", etiqueta: "Conflicto central",
+    ayuda: "qué se opone a que el protagonista consiga su deseo" },
+];
+
+function textoContrato(v) {
+  return typeof v === "string" ? v.trim() : "";
+}
+
+// Lee el contrato de un libro sin tocarlo. Compatibilidad hacia
+// atrás: si bible.contrato no existe (libro antiguo), se aprovechan
+// los campos equivalentes que ya tuviera la Biblia y el resto queda
+// vacío («sin definir» en la tarjeta), sin inventar nada.
+function contratoDeLibro(book) {
+  const b = (book && book.bible) || {};
+  const c = (b.contrato && typeof b.contrato === "object") ? b.contrato : {};
+  const generos = [...(Array.isArray(b.genero) ? b.genero : []),
+    ...(Array.isArray(b.subgenero) ? b.subgenero : [])].filter(Boolean);
+  const vozEquivalente = textoContrato(b.voz) ||
+    [textoContrato(b.pov), textoContrato(b.tiempo) ? "en " + textoContrato(b.tiempo) : ""]
+      .filter(Boolean).join(", ");
+  return {
+    protagonistaDeseo: textoContrato(c.protagonistaDeseo),
+    tono: textoContrato(c.tono) || generos.join(" + "),
+    vozNarrador: textoContrato(c.vozNarrador) || vozEquivalente,
+    conflicto: textoContrato(c.conflicto),
+  };
+}
+
+function contratoCompleto(book) {
+  const c = contratoDeLibro(book);
+  return CONTRATO_CAMPOS.every(function (campo) { return !!c[campo.id]; });
+}
+
+// Instrucción para el prompt que genera la Biblia (manual y lote):
+// exige los 4 elementos definidos y el campo JSON "contrato".
+function instruccionContratoBiblia(book) {
+  const manuales = CONTRATO_CAMPOS.filter(function (campo) {
+    return modoContrato(book, campo.id) === "manual" && contratoDeLibro(book)[campo.id];
+  });
+  const canonManual = manuales.length
+    ? " ELEMENTOS PUESTOS A MANO POR EL AUTOR (canon intocable, cópialos tal cual en el contrato y no los cambies ni los reescribas): " +
+      manuales.map(function (campo) {
+        return campo.etiqueta + ": «" + contratoDeLibro(book)[campo.id] + "»";
+      }).join("; ") + ". Genera automáticamente solo los elementos que no estén en esa lista."
+    : "";
+  return "CONTRATO DEL PRIMER CAPÍTULO (obligatorio): define explícitamente estos 4 elementos, " +
+    "porque el primer capítulo es un contrato de expectativas con el lector y debe dejarlos claros sin romperlos después: " +
+    "1) protagonista y su deseo (quién protagoniza y qué quiere conseguir de verdad), " +
+    "2) tono de la historia (el que el lector debe esperar), " +
+    "3) voz del narrador (quién narra, desde dónde y con qué voz), " +
+    "4) conflicto central (qué se opone a que el protagonista consiga su deseo). " +
+    "Devuélvelos en el campo \"contrato\" del JSON: " +
+    "{\"contrato\":{\"protagonistaDeseo\":\"...\",\"tono\":\"...\",\"vozNarrador\":\"...\",\"conflicto\":\"...\"}}. " +
+    "Cada elemento en 1 o 2 frases concretas, coherente con las notas, el género y los personajes; ninguno vacío." + canonManual;
+}
+
+// Aplica el contrato que devuelva la IA al extraer la Biblia. Solo
+// pisa los elementos que vengan con texto; si la respuesta no trae
+// contrato (modelo viejo o respuesta incompleta), el libro queda
+// como estaba. Devuelve cuántos elementos se guardaron.
+function aplicarContratoBiblia(book, obj) {
+  if (!book || !obj || typeof obj !== "object") return 0;
+  const c = (obj.contrato && typeof obj.contrato === "object") ? obj.contrato : null;
+  if (!c) return 0;
+  if (!book.bible || typeof book.bible !== "object") book.bible = {};
+  if (!book.bible.contrato || typeof book.bible.contrato !== "object") book.bible.contrato = {};
+  let guardados = 0;
+  for (const campo of CONTRATO_CAMPOS) {
+    // Lo puesto a mano por David es canon: la IA nunca lo pisa,
+    // solo completa los elementos en automático/vacíos (modo mixto).
+    if (modoContrato(book, campo.id) === "manual" && textoContrato(book.bible.contrato[campo.id])) continue;
+    const v = textoContrato(c[campo.id]);
+    if (v) { book.bible.contrato[campo.id] = v; guardados++; }
+  }
+  return guardados;
+}
+
+// Instrucción para redactar el capítulo 1: los 4 elementos quedan
+// establecidos en ese capítulo, con los valores de la Biblia, en
+// escena (sin convertirlo en una ficha) y sin romper estilo/género.
+function instruccionCapitulo1Contrato(book) {
+  const c = contratoDeLibro(book);
+  const linea = function (etiqueta, valor) {
+    return etiqueta + ": " + (valor || "(sin definir en la Biblia: establécelo tú de forma clara y coherente con la sinopsis)");
+  };
+  return " CONTRATO DEL PRIMER CAPÍTULO: este capítulo es un contrato de expectativas con el lector; " +
+    "antes de que termine deben quedar claros estos 4 elementos, mostrados en escena con acción, diálogo y detalle concreto, " +
+    "nunca como una ficha ni como explicación del narrador, y sin romper el estilo ni el género del libro: " +
+    "1) " + linea("protagonista y su deseo", c.protagonistaDeseo) + "; " +
+    "2) " + linea("tono de la historia", c.tono) + " (que se note desde las primeras páginas y sea el tono que seguirá la novela); " +
+    "3) " + linea("voz del narrador", c.vozNarrador) + " (que se reconozca quién narra, desde dónde y con qué voz); " +
+    "4) " + linea("conflicto central", c.conflicto) + " (que se vea qué se opone a que el protagonista consiga su deseo). " +
+    "No rompas después estas expectativas: lo que prometas aquí es lo que la novela debe cumplir.";
+}
+
+// Prompt de la comprobación en la revisión final: solo avisa, no
+// reescribe. Pide JSON con claro sí/no y nota breve por elemento.
+function promptComprobacionContrato(book, textoCap1) {
+  const c = contratoDeLibro(book);
+  const esperado = CONTRATO_CAMPOS.map(function (campo) {
+    return "- " + campo.etiqueta + ": " + (c[campo.id] || "(sin definir en la Biblia)");
+  }).join("\n");
+  return "Eres un lector 0 profesional. Comprueba si el PRIMER CAPÍTULO de esta novela deja claros los 4 elementos del contrato con el lector. " +
+    "No reescribas nada: solo juzga si un lector que termina este capítulo ya sabe cada elemento. " +
+    "Lo que la Biblia promete:\n" + esperado + "\n" +
+    "Devuelve SOLO JSON válido {\"protagonistaDeseo\":{\"claro\":true,\"nota\":\"...\"},\"tono\":{\"claro\":true,\"nota\":\"...\"}," +
+    "\"vozNarrador\":{\"claro\":true,\"nota\":\"...\"},\"conflicto\":{\"claro\":true,\"nota\":\"...\"}} " +
+    "con claro true/false y una nota breve en español por elemento (qué se ve o qué falta). " +
+    "Si un elemento no consta en la Biblia, juzga igualmente si el capítulo lo deja claro.\n" +
+    "PRIMER CAPÍTULO:\n" + JSON.stringify(String(textoCap1 || "").slice(0, 12000));
+}
+
+// Interpreta la respuesta de la comprobación (objeto ya parseado).
+// Lo que no venga o no se entienda cuenta como no claro, con nota.
+function evaluarContratoCap1(obj) {
+  const o = (obj && typeof obj === "object") ? obj : {};
+  return CONTRATO_CAMPOS.map(function (campo) {
+    const r = (o[campo.id] && typeof o[campo.id] === "object") ? o[campo.id] : {};
+    const claro = r.claro === true || r.claro === "true" || r.claro === "sí" || r.claro === "si";
+    return {
+      id: campo.id, etiqueta: campo.etiqueta, claro: claro,
+      nota: textoContrato(r.nota) || (claro ? "queda claro en el capítulo 1" : "no consta en la respuesta de la comprobación"),
+    };
+  });
+}
+
+// Texto para el informe/diario de la revisión: ✓/⚠ por elemento.
+// Solo aviso: nunca se reescribe el capítulo por esto.
+function textoInformeContrato(resultados) {
+  const lista = Array.isArray(resultados) ? resultados : [];
+  if (!lista.length) return "Contrato del primer capítulo: ⚠ no se pudo comprobar.";
+  const lineas = lista.map(function (r) {
+    return (r.claro ? "✓ " : "⚠ ") + r.etiqueta + ": " + r.nota;
+  });
+  const claros = lista.filter(function (r) { return r.claro; }).length;
+  return "Contrato del primer capítulo (" + claros + " de " + lista.length + " claros):\n" +
+    lineas.join("\n") +
+    (claros < lista.length
+      ? "\nSolo es un aviso: no he reescrito el capítulo 1. Si quieres, refuerza a mano el elemento marcado o regenera el capítulo."
+      : "");
+}
+
+// David (2026-12-13): «Pero que pueda yo poner las ideas o que sean
+// automáticas». Cada elemento puede ir a mano (lo escribe él, es
+// canon y la IA lo respeta tal cual) o automático (lo genera la IA
+// al hacer la Biblia); modo mixto incluido. El modo vive en
+// bible.contratoModo {campo: "manual"|"automatico"}; sin marca =
+// automático (libros antiguos y lote, que nunca pide nada).
+function modoContrato(book, campoId) {
+  const m = book && book.bible && book.bible.contratoModo;
+  return (m && m[campoId] === "manual") ? "manual" : "automatico";
+}
+
+// Fija un elemento desde la tarjeta de la Biblia. Manual: guarda el
+// texto de David como canon. Automático: la IA podrá completarlo
+// (si ya había un valor generado, se conserva hasta que la IA lo
+// regenere; nunca se borra texto por cambiar el modo).
+function fijarContratoElemento(book, campoId, modo, valor) {
+  if (!book || !CONTRATO_CAMPOS.some(function (c) { return c.id === campoId; })) return false;
+  if (!book.bible || typeof book.bible !== "object") book.bible = {};
+  if (!book.bible.contrato || typeof book.bible.contrato !== "object") book.bible.contrato = {};
+  if (!book.bible.contratoModo || typeof book.bible.contratoModo !== "object") book.bible.contratoModo = {};
+  if (modo === "manual") {
+    book.bible.contratoModo[campoId] = "manual";
+    if (typeof valor === "string") book.bible.contrato[campoId] = valor.trim();
+  } else {
+    book.bible.contratoModo[campoId] = "automatico";
+  }
+  return true;
+}
+
+// Elementos que la IA debe generar: automáticos y aún vacíos.
+function camposContratoPendientes(book) {
+  const c = contratoDeLibro(book);
+  return CONTRATO_CAMPOS
+    .filter(function (campo) { return modoContrato(book, campo.id) !== "manual" && !c[campo.id]; })
+    .map(function (campo) { return campo.id; });
+}
+
+function escContrato(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+// Tarjeta «Contrato del primer capítulo» para la ficha/Biblia: los 4
+// elementos de un vistazo, «sin definir» si no constan. Si ya se
+// comprobó en la revisión, se pinta ✓/⚠ junto a cada elemento.
+function tarjetaContratoHtml(book) {
+  const c = contratoDeLibro(book);
+  const informe = (book && book.contratoCap1Informe && Array.isArray(book.contratoCap1Informe.resultados))
+    ? book.contratoCap1Informe.resultados : [];
+  const marca = function (id) {
+    const r = informe.find(function (x) { return x && x.id === id; });
+    return r ? (r.claro ? " ✓" : " ⚠") : "";
+  };
+  const filas = CONTRATO_CAMPOS.map(function (campo) {
+    const valor = c[campo.id];
+    const modo = modoContrato(book, campo.id);
+    const manual = modo === "manual";
+    return "<div style=\"margin-top:8px\">" +
+      "<div class=\"row\" style=\"gap:8px;align-items:center;flex-wrap:wrap\">" +
+      "<strong>" + escContrato(campo.etiqueta) + marca(campo.id) + "</strong>" +
+      "<select data-contrato-modo=\"" + campo.id + "\" aria-label=\"Modo: " + escContrato(campo.etiqueta) + "\">" +
+      "<option value=\"automatico\"" + (manual ? "" : " selected") + ">🤖 Automático (lo pone la IA)</option>" +
+      "<option value=\"manual\"" + (manual ? " selected" : "") + ">✏️ Lo pongo yo</option></select>" +
+      (manual ? "<span style=\"font-size:.78rem;color:var(--muted)\">canon tuyo: la IA lo respeta tal cual</span>"
+              : "<span style=\"font-size:.78rem;color:var(--muted)\">la IA lo completa al generar la Biblia</span>") +
+      "</div>" +
+      "<textarea rows=\"2\" data-contrato-valor=\"" + campo.id + "\" style=\"width:100%;margin-top:4px\"" +
+      (manual ? "" : " disabled") +
+      " placeholder=\"" + (manual ? escContrato(campo.ayuda) : (valor ? "" : "sin definir todavía: lo generará la IA")) + "\">" +
+      escContrato(valor) + "</textarea></div>";
+  }).join("");
+  return "<strong>Contrato del primer capítulo</strong>" +
+    "<div class=\"desc\" style=\"margin:2px 0 0\">Lo que el capítulo 1 debe dejar claro al lector: protagonista y deseo, tono, voz del narrador y conflicto. Cada elemento lo puedes poner tú a mano o dejarlo automático para que lo genere la IA; puedes mezclar. Lo que escribas tú es canon y la IA solo completa el resto, sin pisarlo. Se comprueba en la revisión final (solo avisa, no reescribe).</div>" +
+    filas;
+}
+
+// src/glue.js — V538 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -14700,7 +14965,7 @@ if (typeof document !== "undefined") {
   setTimeout(function () { if (niaOneDriveEstado().connected) niaOneDriveCopiar({}); }, 6000);
 }
 
-// ---------- V537: editar a mano en el modo lectura ----------
+// ---------- V538: editar a mano en el modo lectura ----------
 // David (2026-12-12): «Quiere en el modo lectura, poder editar la
 // novela a mano, para cambiar pequeñas cosas». Botón «✏️ Editar a
 // mano» en el lector: editor con el texto completo del capítulo,
@@ -15484,7 +15749,7 @@ function buildIdeasPrompt(batch, ctx) {
     (ctx.hints ? "Pistas del autor: " + ctx.hints + "\n" : "") +
     (ctx.lgbtList ? "Temática LGBTQ+ a integrar: " + ctx.lgbtList + "\n" : "") +
     `Cada idea debe poder contarse en exactamente ${CUR_BOOK.numCaps || 30} capítulos (formato: ${FORMAT_RULES[CUR_BOOK.bible && CUR_BOOK.bible.formato] ? (CUR_BOOK.bible.formato) : "novela"}). Ajusta la cantidad de tramas y giros a ese número; no menciones el número de capítulos en el texto.\n` +
-    `Cada idea incluye título, resumen de 2-3 frases, inicio, desarrollo y fin.\n` +
+    `Cada idea incluye título, resumen de 2-3 frases, inicio, desarrollo y fin. En el resumen deben quedar claros el protagonista y su deseo, el tono, la voz del narrador y el conflicto central (contrato del primer capítulo).\n` +
     `Devuelve SOLO un array JSON de ${total} elementos: [{"titulo":"...","genero":"...","resumen":"...","inicio":"...","desarrollo":"...","fin":"..."}]`;
 }
 
@@ -16775,6 +17040,7 @@ async function runUnifiedTotalPipeline(isResuming, targetBook) {
       respaldo: job.respaldoMotivo || "",
       saltados: job.saltados,
     });
+    if (job.contratoTexto) job.informeTexto += "\n\n" + job.contratoTexto; // V538
   };
 
   const prevCur = CUR_BOOK;
@@ -16989,6 +17255,34 @@ async function runUnifiedTotalPipeline(isResuming, targetBook) {
       }
       job.stage = "fin";
       saveSpecificBook(book);
+    }
+
+    // V538: comprobación ligera del contrato del primer capítulo.
+    // Solo avisa (✓/⚠ por elemento en el informe y en la tarjeta de
+    // la Biblia); nunca reescribe el capítulo 1 por esto. Con caché
+    // por huella: si el capítulo 1 no cambió, no se gasta IA.
+    try {
+      const cap1 = (book.capitulos || [])[0];
+      if (cap1 && cap1.texto && cap1.texto.trim()) {
+        const huellaCap1 = hashTexto(cap1.texto);
+        if (book.contratoCap1Informe && book.contratoCap1Informe.huella === huellaCap1) {
+          job.contratoTexto = textoInformeContrato(book.contratoCap1Informe.resultados);
+        } else {
+          progreso("Contrato cap. 1", 1, 1, 0, 1, "comprobando protagonista y deseo, tono, voz del narrador y conflicto…");
+          await gate();
+          const rawContrato = await runPrompt(promptComprobacionContrato(book, cap1.texto), "strict",
+            "Eres un lector 0 profesional. Devuelves solo JSON válido en español.", { maxTokens: 900 });
+          const resultados = evaluarContratoCap1(extraerJsonIA(rawContrato));
+          book.contratoCap1Informe = { fecha: new Date().toISOString(), huella: huellaCap1, resultados };
+          job.contratoTexto = textoInformeContrato(resultados);
+          saveSpecificBook(book, true);
+          if (CUR_BOOK && CUR_BOOK.id === book.id) renderBiblePage();
+        }
+      }
+    } catch (eContrato) {
+      if (eContrato && eContrato.name === "AbortError") throw eContrato;
+      job.contratoTexto = "Contrato del primer capítulo: ⚠ no se pudo comprobar (" +
+        String((eContrato && eContrato.message) || eContrato).slice(0, 140) + "). Solo es un aviso; no se ha tocado el capítulo 1.";
     }
 
     job.status = "completed";

@@ -1,4 +1,4 @@
-// src/glue.js — V537 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V538 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -2747,7 +2747,7 @@ if (typeof document !== "undefined") {
   setTimeout(function () { if (niaOneDriveEstado().connected) niaOneDriveCopiar({}); }, 6000);
 }
 
-// ---------- V537: editar a mano en el modo lectura ----------
+// ---------- V538: editar a mano en el modo lectura ----------
 // David (2026-12-12): «Quiere en el modo lectura, poder editar la
 // novela a mano, para cambiar pequeñas cosas». Botón «✏️ Editar a
 // mano» en el lector: editor con el texto completo del capítulo,

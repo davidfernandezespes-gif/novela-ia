@@ -1,4 +1,4 @@
-// src/edicion.js — V537
+// src/edicion.js — V538
 // David (2026-12-12, ya en Tenerife): «Quiere en el modo lectura,
 // poder editar la novela a mano, para cambiar pequeñas cosas».
 // Piezas puras, sin DOM: contar palabras, detectar si la IA está
@@ -8,7 +8,7 @@
 // va a «Exportados». El texto del capítulo es plano (párrafos
 // separados por saltos de línea, «§§» para subtítulos): se edita
 // tal cual, sin conversión que pierda estructura.
-export const EDICION_VERSION = "V537";
+export const EDICION_VERSION = "V538";
 export const EDICION_HISTORIAL_MAX = 5;
 
 export function contarPalabrasEdicion(texto) {
@@ -96,7 +96,7 @@ export function nombreCopiaCapituloAntes(tituloLibro, capIdx) {
 }
 export function contenidoCopiaCapituloAntes(tituloLibro, capIdx, cap, fecha) {
   const c = cap || {};
-  return "Copia del capítulo ANTES de editarlo a mano en el lector (V537)\n" +
+  return "Copia del capítulo ANTES de editarlo a mano en el lector (V538)\n" +
     "Libro: " + String(tituloLibro || "Sin título") + "\n" +
     "Capítulo: " + (Number(capIdx) + 1) + (c.titulo ? " — " + c.titulo : "") + "\n" +
     "Fecha: " + String(fecha || new Date().toISOString()) + "\n" +
