@@ -1,4 +1,4 @@
-// src/oficio.js — V539
+// src/oficio.js — V540
 // David (2026-12-13) pidió revisar el perfil de Instagram
 // @johanna.48 (autora/ilustradora, consejos de escritura en
 // carruseles) y aplicar sus ideas a la app. Ideas aplicadas:
@@ -15,7 +15,7 @@
 // bible.oficioModo {campo: "manual"|"automatico"} como el
 // contrato V538. Libros antiguos sin esos campos siguen igual:
 // «sin definir», sin inventar ni tocar nada.
-export const OFICIO_VERSION = "V539";
+export const OFICIO_VERSION = "V540";
 
 // grupo: "siempre" | "mundo" (fantasía/ciencia ficción/distopía…)
 // | "misterio" (misterio/thriller/suspense). Solo se piden y se

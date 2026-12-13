@@ -1,4 +1,4 @@
-// src/contrato.js — V539
+// src/contrato.js — V540
 // David (2026-12-13) pasó un reel de Instagram (@virginiaargumosa)
 // y pidió: «utiliza esto en la App de novelas ia». El reel dice que
 // en el primer capítulo deben quedar claros 4 elementos: 1) el
@@ -11,7 +11,7 @@
 // los libros antiguos sin ese campo siguen funcionando (se leen los
 // equivalentes que ya hubiera: género → tono, voz/POV/tiempo → voz
 // del narrador) y lo que no conste se muestra «sin definir».
-export const CONTRATO_VERSION = "V539";
+export const CONTRATO_VERSION = "V540";
 
 export const CONTRATO_CAMPOS = [
   { id: "protagonistaDeseo", etiqueta: "Protagonista y su deseo",

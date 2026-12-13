@@ -1,5 +1,69 @@
 # CHANGELOG
 
+## V540 — 2026-12-13
+
+### Mercado y venta (estrategia comercial)
+
+David pegó un texto de estrategia para vender novelas y pidió
+aplicarlo a la app. Nuevo módulo `src/mercado.js`, datos en
+`bible.mercado` + `bible.mercadoModo` (manual/automático como
+contrato V538 y oficio V539; lo manual de David es canon).
+Libros antiguos sin esos campos siguen igual («sin definir»).
+Sin promesas de ventas y sin publicar nada: la cuenta de KDP,
+los datos fiscales/bancarios y el botón Publicar son de David.
+
+- **Nicho antes de escribir**: la Biblia define nicho
+  hambriento concreto, lector voraz objetivo, género exacto de
+  venta y promesa comercial («si escribes para todo el mundo,
+  no le vendes a nadie»). Las ideas manuales y las del lote
+  nacen ya con nicho y promesa.
+- **Serie/universo**: plan de serie y gancho de continuidad en
+  la Biblia; la escaleta cierra cada capítulo tirando del
+  siguiente y el último deja la puerta al siguiente libro sin
+  dejar el final cojo. Las trilogías del lote (~15 %, como ya
+  existían) nacen enlazadas con su plan de serie y comparten
+  nicho y promesa entre partes.
+- **Portada y sinopsis que venden**: sinopsis de venta con
+  gancho en 3 segundos, género claro, conflicto y promesa sin
+  destripar el final; el prompt de portada exige gritar el
+  género exacto en miniatura de móvil (título enorme, contraste
+  brutal, pocos elementos) con los códigos visuales del nicho
+  como los más vendidos de la categoría, sin copiar ninguna
+  portada concreta ni marcas.
+- **Edición profesional / lector cero sin piedad**: la revisión
+  final añade una comprobación ✓/⚠ con caché por huella
+  (puntos de aburrimiento con capítulos concretos, ritmo sin
+  caídas, promesa de venta cumplida, gancho al siguiente
+  libro). Solo avisa: nunca reescribe capítulos terminados.
+- **Lista de correo**: página final del libro («Antes de que
+  te vayas») con invitación a la lista a cambio de un relato
+  corto o el primer capítulo del siguiente libro. Texto y
+  enlace editables a mano (canon); si David no pone nada, texto
+  genérico sin inventar direcciones. Entra en las
+  exportaciones EPUB, DOCX y PDF, con interruptor en la
+  tarjeta para apagarla. Regenerar la Biblia ya no borra el
+  mercado, para no perder su enlace puesto a mano.
+- **Números KDP (verificados 2026-12-13)**: ficha de
+  lanzamiento orientativa con precio digital en la banda
+  2,69–12,99 € de Amazon.es (70 % de regalías; el tope subió
+  en julio de 2026, ya no 9,99), Kindle+ (antes Kindle
+  Unlimited, renombrado en octubre de 2026) con cobro por
+  página leída KENP, aviso de exclusividad de KDP Select
+  (90 días renovables, hasta 5 días gratis por periodo),
+  categorías, 7 palabras clave y declaración obligatoria del
+  contenido generado por IA (texto/portada). Incluye el
+  **paquete de publicación** listo para subir a mano: EPUB,
+  portada, sinopsis, categorías, 7 palabras clave, precio y
+  declaración IA, con ✓/○ de qué pieza falta.
+- **Cuota diaria**: contador amable de palabras de hoy frente
+  a la meta orientativa de 1.000/día (borrador de 70.000 en
+  unos 2 meses) en la evolución del lote, y en la tarjeta las
+  palabras del libro y los días que faltan para 70.000. Sin
+  presión ni avisos.
+- **UI**: tarjeta «Mercado y venta» en la pestaña Biblia con
+  los 14 campos manual/automático, la ficha de lanzamiento y
+  el paquete visibles, y el resumen del último lector cero.
+
 ## V539 — 2026-12-13
 
 ### Oficio de escritura (@johanna.48)

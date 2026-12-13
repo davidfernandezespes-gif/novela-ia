@@ -18,9 +18,9 @@ const capFixture = () => ({
   resumen: "resumen viejo", resumenLen: 42,
 });
 
-test("V539: versión, botón y panel de edición en el lector", () => {
-  assert.equal(EDICION_VERSION, "V539");
-  assert.match(html, /id="niaVersionBadge"[^>]*>V539<\/span>/);
+test("V540: versión, botón y panel de edición en el lector", () => {
+  assert.equal(EDICION_VERSION, "V540");
+  assert.match(html, /id="niaVersionBadge"[^>]*>V540<\/span>/);
   assert.match(html, /id="btnReaderEdit"[^>]*>✏️ Editar a mano<\/button>/);
   assert.match(html, /id="readerEditPanel"/);
   assert.match(html, /id="readerEditTexto"/);
@@ -30,7 +30,7 @@ test("V539: versión, botón y panel de edición en el lector", () => {
   assert.match(html, /id="readerEditCount"/);
   assert.match(html, /id="readerEditStatus"/);
   // El módulo va inyectado en el bundle y la UI enganchada.
-  assert.match(html, /\/\/ src\/edicion\.js — V539/);
+  assert.match(html, /\/\/ src\/edicion\.js — V540/);
   assert.match(html, /function niaReaderEditarGuardar\(\)/);
   assert.match(html, /niaReaderEditInit\(\); \/\/ V537/);
 });
