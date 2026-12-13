@@ -1,5 +1,77 @@
 # CHANGELOG
 
+## V539 — 2026-12-13
+
+### Oficio de escritura (@johanna.48)
+
+David pidió revisar el perfil de Instagram @johanna.48
+(autora/ilustradora, consejos de escritura en carruseles) y
+aplicar sus ideas a la app. Nuevo módulo `src/oficio.js`, datos en
+`bible.oficio` + `bible.oficioModo` (manual/automático como el
+contrato V538; lo manual de David es canon y la IA solo completa
+el resto). Libros antiguos sin esos campos siguen igual («sin
+definir», sin tocar nada). En el lote todo automático.
+
+- **Biblia**: personajes a fondo (herida, contradicciones,
+  motivación en su descripción, para que actúen por sí mismos y
+  no como marionetas); protagonista memorable y activo (deseo y
+  miedo profundos, defectos y manías, evolución obligatoria);
+  deuteragonista espejo/confidente/rival con contraste que genera
+  conflicto cotidiano. Solo donde aplica el género: mundo
+  inventado (fantasía/ciencia ficción/distopía…) con reglas de
+  límites/coste/consecuencias, historia y cicatrices y entorno
+  que moldea a su gente; misterio/thriller con plan de pistas
+  (clave escondida a plena vista, falsas por mala interpretación
+  de un hecho real con sospechosos que ocultan por motivos
+  válidos) y giro final que duele, cambia al protagonista y trae
+  sus pistas plantadas desde el principio.
+- **Escaleta**: puntos clave por capítulo en el campo «que»,
+  ritmo equilibrado (ni arrastrarse ni acelerar todo), contraste
+  del deuteragonista y evolución repartida; en misterio ritmo
+  dos pasos adelante y uno atrás (cada respuesta abre una
+  pregunta) y pistas del giro sembradas en capítulos tempranos
+  como detalle mundano; en romance, tensión por obstáculo
+  sostenido sin declararse pronto.
+- **Redacción de capítulos**: base breve siempre (personajes
+  desde sus heridas, protagonista activo que paga consecuencias,
+  ritmo equilibrado) y reglas de escena solo cuando el plan las
+  pide: beso sin clase de anatomía (pulso, nervios, tensión
+  antes del contacto, imperfecciones reales), acción con frases
+  cortas, entorno a favor/en contra y precio corporal/emocional,
+  tensión romántica por querer y no poder. Reglas del mundo con
+  coste recordadas en cada capítulo si constan.
+- **Revisión final**: comprobación ligera nueva ✓/⚠ (pistas del
+  giro plantadas en misterio, protagonista activo con evolución,
+  deuteragonista con contraste, ritmo de capítulos y reglas con
+  coste en mundo inventado), con caché por huella de escaleta y
+  primer/último capítulo. Solo avisa: nunca reescribe capítulos
+  terminados por esto.
+- **UI**: tarjeta «Oficio de escritura» en la pestaña Biblia,
+  solo con los campos que aplican al género, cada uno «✏️ Lo
+  pongo yo» o «🤖 Automático», y resumen ✓/⚠ de la última
+  revisión.
+- **Escritores reconocidos** (artículo de consejos de Zafón,
+  García Márquez, Rosa Montero, Redondo, Adón, Ferrero, Clara
+  Sánchez, Care Santos, Almudena Grandes, Maruja Torres, Chirbes,
+  Allende…), sin duplicar lo anterior: «huevecillo» de Rosa
+  Montero (idea nuclear/germen definida en la Biblia antes de
+  escalar, manual o automática en la tarjeta), reflexión previa
+  (mapa de relaciones, puntos de giro, qué mostrar y qué no,
+  dosificación de la intriga en Biblia/escaleta), lector objetivo
+  y conversación con el lector (claridad sin explicar intenciones
+  fuera del texto), atmósfera al servicio de acción/personajes y
+  espacio que moldea cómo sienten y actúan, emoción central y
+  tema que importa/asusta definidos en la Biblia y comprobados
+  en revisión ✓/⚠ sin reescribir, y estilo con simplicidad con
+  significado, «escribe como hablas» y ritmo de la puntuación que
+  marca la respiración (el estilo se perfila en la revisión). Lo
+  de años de maduración/trabajo diario humano no se aplica tal
+  cual: en la app son las fases reflexión→borrador→revisión, sin
+  esperas reales.
+- Tests nuevos en `tests/oficio-johanna.test.mjs` (géneros,
+  libro antiguo, prompt Biblia, manual/automático/mixto,
+  escaleta, escenas, revisión y tarjeta) con fixtures limpios.
+
 ## V538 — 2026-12-13
 
 ### Contrato del primer capítulo

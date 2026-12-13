@@ -64,8 +64,8 @@ function carpetaFalsa(nombre, opts = {}) {
 }
 
 test("V532 versión y textos en claro (nube y límite Descargas)", () => {
-  assert.equal(BACKUP_VERSION, "V538");
-  assert.match(html, /id="niaVersionBadge"[^>]*>V538<\/span>/);
+  assert.equal(BACKUP_VERSION, "V539");
+  assert.match(html, /id="niaVersionBadge"[^>]*>V539<\/span>/);
   assert.match(html, /Libros descargados, a la nube/);
   assert.match(html, /subcarpeta <b>«Exportados»<\/b>/);
   assert.match(html, /no puede vigilar la carpeta Descargas de Windows/);

@@ -868,7 +868,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V538</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V539</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1243,6 +1243,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
           <div style="margin-top:14px"><label for="bibleCanonTa">Hoja de Canon (memoria permanente de continuidad)</label><p class="desc" style="margin-bottom:6px">Nombres exactos, rasgos físicos, cicatrices, objetos y hechos clave que la IA respetará de principio a fin.</p><textarea id="bibleCanonTa" rows="5" style="font-family:Georgia,serif"></textarea></div>
         </div>
         <div class="card" id="contratoCap1Card"><div id="contratoCap1Box"></div></div>
+        <div class="card" id="oficioCard"><div id="oficioBox"></div></div>
         <div class="card">
           <h2 id="bibleCharsHeading">Reparto de personajes (0)</h2>
           <div id="bibleCharsList" class="grid2" style="margin-top:12px"></div>
@@ -4053,6 +4054,24 @@ function renderBiblePage() {
       };
     });
   }
+  const oficioBox = $("#oficioBox");
+  if (oficioBox && typeof tarjetaOficioHtml === "function") {
+    oficioBox.innerHTML = tarjetaOficioHtml(CUR_BOOK); // V539
+    oficioBox.querySelectorAll("[data-oficio-modo]").forEach(sel => {
+      sel.onchange = () => {
+        const campo = sel.getAttribute("data-oficio-modo");
+        const ta = oficioBox.querySelector('[data-oficio-valor="' + campo + '"]');
+        fijarOficioElemento(CUR_BOOK, campo, sel.value, ta ? ta.value : "");
+        saveStore(); renderBiblePage();
+      };
+    });
+    oficioBox.querySelectorAll("[data-oficio-valor]").forEach(ta => {
+      ta.onchange = () => {
+        fijarOficioElemento(CUR_BOOK, ta.getAttribute("data-oficio-valor"), "manual", ta.value);
+        saveStore();
+      };
+    });
+  }
   $("#bibleLgbtOtherInp").value = bb.lgbtOtro || "";
   const gRow = $("#bibleGenresChips"); gRow.innerHTML = "";
   Object.keys(GENEROS_MAP).forEach(g => {
@@ -6037,7 +6056,7 @@ function orientationProblems(b, obj) {
   return probs;
 }
 async function extractBibleNow(resetFirst, attempt = 1) {
-  if (resetFirst) { CUR_BOOK.bible.sinopsis = ""; CUR_BOOK.bible.mundo = ""; CUR_BOOK.bible.personajes = []; CUR_BOOK.bible.contrato = {}; CUR_BOOK.canon = ""; }
+  if (resetFirst) { CUR_BOOK.bible.sinopsis = ""; CUR_BOOK.bible.mundo = ""; CUR_BOOK.bible.personajes = []; CUR_BOOK.bible.contrato = {}; CUR_BOOK.bible.oficio = {}; CUR_BOOK.canon = ""; }
   const src = (CUR_BOOK.bible.braindump || CUR_BOOK.bible.sinopsis || "").trim(); if (!src) return;
   const st = $("#bibleActionStatus"); st.style.display = "";
   st.textContent = attempt > 1 ? "Corrigiendo incoherencias con la orientación marcada..." : "Extrayendo personajes, mundo, sinopsis y Hoja de Canon...";
@@ -6045,7 +6064,7 @@ async function extractBibleNow(resetFirst, attempt = 1) {
   const fix = attempt > 1 && EXTRACT_FIX ? "\nERROR EN LA RESPUESTA ANTERIOR: " + EXTRACT_FIX + ". Corrígelo ahora: las NOTAS mandan; no inventes parejas ni cambies géneros ni orientaciones.\n" : "";
   const prompt = buildPlanRules(CUR_BOOK) + "\n\n" +
     "Analiza estas notas y devuelve SOLO JSON válido {\"sinopsis\":\"...\",\"mundo\":\"...\",\"canon\":\"...\",\"personajes\":[{\"nombre\":\"...\",\"descripcion\":\"...\"}],\"contrato\":{\"protagonistaDeseo\":\"...\",\"tono\":\"...\",\"vozNarrador\":\"...\",\"conflicto\":\"...\"}}.\n" +
-    instruccionContratoBiblia(CUR_BOOK) + "\n" +
+    instruccionContratoBiblia(CUR_BOOK) + "\n" + instruccionOficioBiblia(CUR_BOOK) + "\n" +
     "Usa exactamente los personajes, géneros y relaciones que aparecen en las NOTAS. No inventes personajes ni parejas que no estén en ellas.\n" +
     npjHint + "\n" + orientationBlock(CUR_BOOK.bible, false) + "\n" + generoManda(CUR_BOOK.bible) + fix + "\nNOTAS:\n" + JSON.stringify(src.slice(0, 10000));
   let raw = "", motivo = "";
@@ -6083,6 +6102,7 @@ async function extractBibleNow(resetFirst, attempt = 1) {
   if (obj.canon) CUR_BOOK.canon = obj.canon;
   if (Array.isArray(obj.personajes) && obj.personajes.length) CUR_BOOK.bible.personajes = obj.personajes;
   aplicarContratoBiblia(CUR_BOOK, obj); // V538: contrato del primer capítulo
+  aplicarOficioBiblia(CUR_BOOK, obj); // V539: oficio de escritura (@johanna.48)
   saveStore(); renderBiblePage();
   st.textContent = probs.length
     ? "Biblia actualizada, PERO revisa esto (no coincide con la orientación marcada): " + probs.join("; ") + ". Pulsa «Borrar ideas generadas» y vuelve a extraer, o edita el personaje a mano."
@@ -6094,7 +6114,7 @@ $("#btnRegenBibleZero").onclick = () => { if (!window.confirm("¿Regenerar la Bi
 $("#btnClearBibleGen").onclick = () => {
   const st = $("#bibleActionStatus");
   if (!confirm("¿Borrar la sinopsis, el mundo, los personajes y el canon generados? Tu braindump se mantiene.")) return;
-  CUR_BOOK.bible.sinopsis = ""; CUR_BOOK.bible.mundo = ""; CUR_BOOK.bible.personajes = []; CUR_BOOK.bible.contrato = {}; CUR_BOOK.canon = "";
+  CUR_BOOK.bible.sinopsis = ""; CUR_BOOK.bible.mundo = ""; CUR_BOOK.bible.personajes = []; CUR_BOOK.bible.contrato = {}; CUR_BOOK.bible.oficio = {}; CUR_BOOK.canon = "";
   archiveBookDraft("Antes de borrar ideas");
   saveStore(); renderBiblePage(); renderChaptersPage();
   st.style.display = ""; st.textContent = "Ideas generadas borradas. Tu braindump sigue ahí: pulsa «Extraer» para crearlas de nuevo.";
@@ -6167,7 +6187,7 @@ $("#btnGenChaptersOutline").onclick = async () => {
       listBox.innerHTML = `<div class="info-box">${esc(textoProgresoEscaleta(ESC_PROGRESO))}</div>`;
       const promptBatch =
         buildPlanRules(libro) + "\n\n" + `Genera exactamente ${countInBatch} capítulos numerados del ${start} al ${end} en JSON válido ` +
-        `[{"capitulo":${start},"titulo":"...","que":"...","pov":"...","tono":"..."}] para esta obra:\n${ctx}`;
+        `[{"capitulo":${start},"titulo":"...","que":"...","pov":"...","tono":"..."}] para esta obra:\n${ctx}` + instruccionOficioEscaleta(libro, start, end, totalCaps);
       // Avance capítulo a capítulo con la respuesta en streaming:
       // cada escena que llega mueve el indicador, sin esperar al bloque.
       STREAM_HOOK = (parcial) => {
@@ -6554,8 +6574,8 @@ async function draftChapterByIndex(idx, keepFacts, bookOverride = null) {
   const minCap = rangoCap[0], maxCap = rangoCap[1];
   const exigenciaPal = " EXTENSIÓN OBLIGATORIA: al menos " + minCap + " palabras (ideal entre " + minCap + " y " + maxCap + "). Un capítulo más corto no sirve: si la escena se queda corta, amplíala con acción, diálogo y detalle concreto, sin repetir ni rellenar.";
   const basePrompt = keepFacts
-    ? "Reescribe el capítulo " + (idx + 1) + " (\"" + resolvedTitle + "\") conservando exactamente los mismos hechos, personajes y sucesos. Ajusta el registro del lenguaje a las reglas de LENGUAJE del sistema:" + (idx === 0 ? instruccionCapitulo1Contrato(targetBook) : "") + "\n\"\"\"" + (existingCap.texto || "") + "\"\"\""
-    : "Escribe el capítulo " + (idx + 1) + " (\"" + resolvedTitle + "\") en español. " + buildBookStyleDirective(targetBook) + " " + (planDesc ? "Plan: " + planDesc + ". " : "") + (velCap.duplicarCanonEnCapitulo ? "Canon: " + truncarContexto(targetBook.canon || "", velCap.canonChars) + ". " : "") + "Sinopsis: " + truncarContexto(targetBook.bible.sinopsis || targetBook.bible.braindump || "", velCap.sinopsisChars) + ". " + (diarioTexto(targetBook, idx, velCap.diarioChars) ? "Lo que ya ha pasado en la novela (diario):\n" + diarioTexto(targetBook, idx, velCap.diarioChars) + "\n" : "") + (prevTxt ? "Final anterior:\n" + prevTxt : "") + (idx === 0 ? instruccionCapitulo1Contrato(targetBook) : "") + exigenciaPal;
+    ? "Reescribe el capítulo " + (idx + 1) + " (\"" + resolvedTitle + "\") conservando exactamente los mismos hechos, personajes y sucesos. Ajusta el registro del lenguaje a las reglas de LENGUAJE del sistema:" + (idx === 0 ? instruccionCapitulo1Contrato(targetBook) : "") + instruccionOficioCapitulo(targetBook, planDesc + " " + (existingCap.texto || "").slice(0, 400)) + "\n\"\"\"" + (existingCap.texto || "") + "\"\"\""
+    : "Escribe el capítulo " + (idx + 1) + " (\"" + resolvedTitle + "\") en español. " + buildBookStyleDirective(targetBook) + " " + (planDesc ? "Plan: " + planDesc + ". " : "") + (velCap.duplicarCanonEnCapitulo ? "Canon: " + truncarContexto(targetBook.canon || "", velCap.canonChars) + ". " : "") + "Sinopsis: " + truncarContexto(targetBook.bible.sinopsis || targetBook.bible.braindump || "", velCap.sinopsisChars) + ". " + (diarioTexto(targetBook, idx, velCap.diarioChars) ? "Lo que ya ha pasado en la novela (diario):\n" + diarioTexto(targetBook, idx, velCap.diarioChars) + "\n" : "") + (prevTxt ? "Final anterior:\n" + prevTxt : "") + (idx === 0 ? instruccionCapitulo1Contrato(targetBook) : "") + instruccionOficioCapitulo(targetBook, planDesc) + exigenciaPal;
 
   try {
     // Se pasa la Biblia del libro que se redacta, no la que esté en pantalla en ese momento
@@ -7535,13 +7555,13 @@ function partirLibroHumanizado(texto, totalCapitulos) {
   return { ok: true, capitulos: capitulos };
 }
 
-// src/backup.js — V538
+// src/backup.js — V539
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-const BACKUP_VERSION = "V538";
+const BACKUP_VERSION = "V539";
 const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 function snapshotId(fechaIso) {
@@ -8345,7 +8365,7 @@ function informeExportadoEnCarpetas(resultados, nombre) {
   return partes.join(". ");
 }
 
-// src/drive.js — V538
+// src/drive.js — V539
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -8355,7 +8375,7 @@ const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 const DRIVE_APP_PROP_KEY = "irisAlcazar";
 const DRIVE_APP_PROP_VALUE = "copia-drive";
-const DRIVE_VERSION = "V538";
+const DRIVE_VERSION = "V539";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json
@@ -8506,7 +8526,7 @@ function clientIdValido(id) {
   return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(id || "").trim());
 }
 
-// src/storage.js — V538
+// src/storage.js — V539
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -9504,7 +9524,7 @@ function resumenTokens(lista) {
   return total;
 }
 
-// src/jsonia.js — V538
+// src/jsonia.js — V539
 // JSON de la IA sin atascos. Fallo real de David (2026-12-11 19:43):
 // en la revisión automática, etapa 2/4 RAE cap. 4, el modelo local
 // respondió pero no como JSON válido; el ciclo entero se paró y la
@@ -9513,7 +9533,7 @@ function resumenTokens(lista) {
 // devuelva el modelo, escalada al momento (reparar → reintento con
 // instrucción correctiva → trozos más pequeños, con tope de
 // intentos) y salto de lo que se resista para seguir con el resto.
-const JSONIA_VERSION = "V538";
+const JSONIA_VERSION = "V539";
 
 // Se añade al prompt cuando la respuesta anterior no era JSON válido.
 // Nunca se reintenta la petición idéntica.
@@ -9807,7 +9827,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
   return { hechos, saltados };
 }
 
-// src/revision.js — V538
+// src/revision.js — V539
 // Revisión automática del libro (continuidad + RAE + lector 0), lógica
 // pura sin DOM: caché por hash, deduplicación y verificación de fallos,
 // correcciones por fragmentos verificados, parada temprana e informe.
@@ -9823,7 +9843,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
 // comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
 // tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
 // no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
-const REVISION_VERSION = "V538";
+const REVISION_VERSION = "V539";
 const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
 
 // Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
@@ -10113,13 +10133,13 @@ function trocearPorParrafos(texto, maxChars) {
   return bloques;
 }
 
-// src/actualizacion.js — V538
+// src/actualizacion.js — V539
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-const ACTUALIZACION_VERSION = "V538";
+const ACTUALIZACION_VERSION = "V539";
 
 function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -10328,7 +10348,7 @@ function debeAvisarFalloActualizacion(ultimoAviso, version, motivo) {
     String(ultimoAviso.motivo || "") === String(motivo || ""));
 }
 
-// src/ordenes.js — V538
+// src/ordenes.js — V539
 // Recuadro «💬 Dile a la IA qué hacer»: David escribe una orden con
 // sus palabras («revísame todos», «continúa con todos los capítulos
 // que faltan», «hazme la carátula de todos») y la app la convierte en
@@ -10339,7 +10359,7 @@ function debeAvisarFalloActualizacion(ultimoAviso, version, motivo) {
 // navegador (recuadro, llamada al motor, confirmación y encolado)
 // vive en src/glue.js. Nada se encola sin que David pulse «Hacerlo»,
 // y ninguna orden puede borrar libros ni texto.
-const ORDENES_VERSION = "V538";
+const ORDENES_VERSION = "V539";
 
 // Acciones reales de la app a las que puede llevar una orden. btnId es
 // el trabajo de la cola existente que la ejecuta sobre cada libro
@@ -10830,7 +10850,7 @@ function parseEstadoMovil(contenido) {
   return [];
 }
 
-// src/onedrive.js — V538
+// src/onedrive.js — V539
 // Copia automática en OneDrive (pura, sin DOM): validación de Client
 // IDs, URL de autorización OAuth con PKCE, nombres, rotación segura y
 // mensajes de error. La conexión (ventana de Microsoft, intercambio
@@ -10844,7 +10864,7 @@ function parseEstadoMovil(contenido) {
 // 10 + 1/hora 24 h + 1/día 14 días borrando solo copias de la app.
 // Ámbito mínimo: Files.ReadWrite.AppFolder (la app solo ve su
 // carpeta de aplicación en OneDrive, «Aplicaciones/Iris Alcázar»).
-const ONEDRIVE_VERSION = "V538";
+const ONEDRIVE_VERSION = "V539";
 const ONEDRIVE_SCOPE =
   "https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access";
 const ONEDRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
@@ -10992,7 +11012,7 @@ function mensajeErrorOneDrive(error) {
   return "No se pudo guardar la copia en OneDrive" + (status ? " (error " + status + ")" : "") + ". Se reintentará solo en el siguiente minuto.";
 }
 
-// src/progreso.js — V538
+// src/progreso.js — V539
 // Progreso visible de la escaleta (orden de David 2026-12-11 20:01:
 // «aqui tiene que poner por que capitulo va creando la escaleta»).
 // La escaleta se genera por bloques (una llamada al motor por bloque
@@ -11004,7 +11024,7 @@ function mensajeErrorOneDrive(error) {
 // guarda en el libro (sobrevive a pausa, guardado de cada minuto y
 // actualización automática con reanudación). La parte de navegador
 // (tarjeta, barra y pintado) vive en index.html.
-const PROGRESO_VERSION = "V538";
+const PROGRESO_VERSION = "V539";
 
 function enteroSeguro(v, defecto) {
   const n = Math.floor(+v);
@@ -11092,7 +11112,7 @@ function debeContinuarEscaleta(marca, total, escenasGuardadas) {
   return enteroSeguro(escenasGuardadas, 0) >= hechas;
 }
 
-// src/partes.js — V538
+// src/partes.js — V539
 // David (2026-12-12): «que se guarde en el ordenador, no en la
 // memoria del explorador, que vaya haciendo de a poco todos los
 // trabajos o los divida por partes las que necesite».
@@ -11109,7 +11129,7 @@ function debeContinuarEscaleta(marca, total, escenasGuardadas) {
 //    Drive/OneDrive, aviso ignorado, perfil) se guarda también en
 //    `_ajustes.json` dentro de las carpetas. Sin claves ni tokens:
 //    solo ajustes. El navegador queda como caché temporal.
-const PARTES_VERSION = "V538";
+const PARTES_VERSION = "V539";
 const AJUSTES_FILE = "_ajustes.json";
 
 // ---------- Trabajos por partes ----------
@@ -11315,7 +11335,7 @@ function textoDondeSeGuarda(hayCarpeta) {
     : "Todavía no hay carpeta de tu ordenador conectada: de momento solo hay caché en este navegador. Conecta tu carpeta y todo pasará a guardarse en tu ordenador, poco a poco y por partes.";
 }
 
-// src/lote.js — V538
+// src/lote.js — V539
 // David (2026-12-12): lote de libros automatizado. Él elige el
 // número de libros («diez, veinte, cien, mil, diez mil, los que
 // sea»), el trabajo se titula «Lote de libros automatizado» (nunca
@@ -11325,7 +11345,7 @@ function textoDondeSeGuarda(hayCarpeta) {
 // crea y encola vive en el script principal y guarda el estado del
 // lote en el libro de control, así sobrevive a recargas y a la
 // actualización automática sin duplicar libros ni capítulos.
-const LOTE_VERSION = "V538";
+const LOTE_VERSION = "V539";
 const LOTE_TITULO = "Lote de libros automatizado";
 // A partir de aquí el lote es «grande»: confirmación extra con el
 // número exacto, para que un cero de más no lance miles sin querer.
@@ -11858,7 +11878,7 @@ function estadoLoteParaInforme(entrada, libros, ahora, destinos, versionApp) {
   };
 }
 
-// src/edicion.js — V538
+// src/edicion.js — V539
 // David (2026-12-12, ya en Tenerife): «Quiere en el modo lectura,
 // poder editar la novela a mano, para cambiar pequeñas cosas».
 // Piezas puras, sin DOM: contar palabras, detectar si la IA está
@@ -11868,7 +11888,7 @@ function estadoLoteParaInforme(entrada, libros, ahora, destinos, versionApp) {
 // va a «Exportados». El texto del capítulo es plano (párrafos
 // separados por saltos de línea, «§§» para subtítulos): se edita
 // tal cual, sin conversión que pierda estructura.
-const EDICION_VERSION = "V538";
+const EDICION_VERSION = "V539";
 const EDICION_HISTORIAL_MAX = 5;
 
 function contarPalabrasEdicion(texto) {
@@ -11975,7 +11995,7 @@ function guardadoEdicionConfirmado(resultados) {
   return { ok: buenos.length > 0, destinosOk: buenos.length, destinosTotal: lista.length };
 }
 
-// src/contrato.js — V538
+// src/contrato.js — V539
 // David (2026-12-13) pasó un reel de Instagram (@virginiaargumosa)
 // y pidió: «utiliza esto en la App de novelas ia». El reel dice que
 // en el primer capítulo deben quedar claros 4 elementos: 1) el
@@ -11988,7 +12008,7 @@ function guardadoEdicionConfirmado(resultados) {
 // los libros antiguos sin ese campo siguen funcionando (se leen los
 // equivalentes que ya hubiera: género → tono, voz/POV/tiempo → voz
 // del narrador) y lo que no conste se muestra «sin definir».
-const CONTRATO_VERSION = "V538";
+const CONTRATO_VERSION = "V539";
 
 const CONTRATO_CAMPOS = [
   { id: "protagonistaDeseo", etiqueta: "Protagonista y su deseo",
@@ -12216,7 +12236,351 @@ function tarjetaContratoHtml(book) {
     filas;
 }
 
-// src/glue.js — V538 (solo navegador, lo inyecta build.mjs en index.html)
+// src/oficio.js — V539
+// David (2026-12-13) pidió revisar el perfil de Instagram
+// @johanna.48 (autora/ilustradora, consejos de escritura en
+// carruseles) y aplicar sus ideas a la app. Ideas aplicadas:
+// escenas de beso sin anatomía (pulso, nervios, imperfecciones),
+// escaleta con puntos clave, personajes con heridas y
+// contradicciones que actúan por sí mismos, misterio con pistas
+// falsas motivadas y ritmo dos-pasos-adelante-uno-atrás, giro con
+// pistas plantadas a plena vista, mundo con reglas/coste,
+// cicatrices y entorno que moldea, protagonista memorable
+// (deseo, miedo, defectos, manías, evolución), deuteragonista
+// espejo/rival, acción con frases cortas y precio corporal,
+// tensión romántica por obstáculo sostenido y ritmo equilibrado.
+// Piezas puras, sin DOM: vive en bible.oficio {campo: texto} y
+// bible.oficioModo {campo: "manual"|"automatico"} como el
+// contrato V538. Libros antiguos sin esos campos siguen igual:
+// «sin definir», sin inventar ni tocar nada.
+const OFICIO_VERSION = "V539";
+
+// grupo: "siempre" | "mundo" (fantasía/ciencia ficción/distopía…)
+// | "misterio" (misterio/thriller/suspense). Solo se piden y se
+// muestran los campos que aplican al género del libro.
+const OFICIO_CAMPOS = [
+  { id: "huevecillo", grupo: "siempre", etiqueta: "Huevecillo (idea nuclear)",
+    ayuda: "el germen de la novela en una frase: la idea que lo sostiene todo" },
+  { id: "emocionCentral", grupo: "siempre", etiqueta: "Emoción central y tema que importa",
+    ayuda: "qué emoción busca la novela y qué tema que importa o asusta toca" },
+  { id: "lectorObjetivo", grupo: "siempre", etiqueta: "Lector objetivo",
+    ayuda: "a quién va dirigida y cómo hay que contarle la historia" },
+  { id: "mapaRelaciones", grupo: "siempre", etiqueta: "Mapa de relaciones",
+    ayuda: "quién es quién para quién: alianzas, deudas, secretos y tensiones" },
+  { id: "deseoProfundo", grupo: "siempre", etiqueta: "Deseo profundo del protagonista",
+    ayuda: "lo que quiere de verdad, debajo de lo que dice querer" },
+  { id: "miedoProfundo", grupo: "siempre", etiqueta: "Miedo profundo del protagonista",
+    ayuda: "lo que más teme perder o descubrir de sí mismo" },
+  { id: "defectosManias", grupo: "siempre", etiqueta: "Defectos, manías y heridas",
+    ayuda: "defectos, manías y la herida que explica cómo actúa" },
+  { id: "evolucionProtagonista", grupo: "siempre", etiqueta: "Evolución del protagonista",
+    ayuda: "cómo debe cambiar del primer capítulo al último" },
+  { id: "deuteragonista", grupo: "siempre", etiqueta: "Deuteragonista (espejo/rival)",
+    ayuda: "segundo personaje clave: contraste con el protagonista y qué conflicto cotidiano genera" },
+  { id: "reglasMundo", grupo: "mundo", etiqueta: "Reglas del mundo (límites y coste)",
+    ayuda: "sistema de reglas del mundo inventado: límites, coste y consecuencias" },
+  { id: "cicatricesMundo", grupo: "mundo", etiqueta: "Historia y cicatrices del mundo",
+    ayuda: "guerras pasadas, leyendas y conflictos sin resolver que aún pesan" },
+  { id: "entornoMoldea", grupo: "mundo", etiqueta: "El entorno moldea a su gente",
+    ayuda: "clima, geografía y arquitectura -> cultura, ropa y carácter" },
+  { id: "planPistas", grupo: "misterio", etiqueta: "Plan de pistas (misterio)",
+    ayuda: "pista clave escondida y pistas falsas con motivo para ocultar" },
+  { id: "giroFinal", grupo: "misterio", etiqueta: "Giro final y sus pistas plantadas",
+    ayuda: "el giro, por qué duele/importa y qué pistas se siembran desde el principio" },
+];
+
+function textoOficio(v) {
+  return typeof v === "string" ? v.trim() : "";
+}
+
+function generosOficio(book) {
+  const b = (book && book.bible) || {};
+  return [...(Array.isArray(b.genero) ? b.genero : []),
+    ...(Array.isArray(b.subgenero) ? b.subgenero : [])]
+    .filter(Boolean).join(" ").toLowerCase();
+}
+
+// Sin género marcado se mira la sinopsis/notas como pista débil,
+// para que un libro de misterio sin clasificar no pierda el plan.
+function textoGeneroOficio(book) {
+  const b = (book && book.bible) || {};
+  const g = generosOficio(book);
+  if (g) return g;
+  return (textoOficio(b.sinopsis) + " " + textoOficio(b.braindump)).toLowerCase().slice(0, 600);
+}
+
+function esMundoInventado(book) {
+  return /fantas|ciencia ficci|distop|postapocal|cyberpunk|steampunk|space opera|romantasy|realismo mágico|realismo magico|sobrenatural|horror cósmico|horror cosmico/.test(textoGeneroOficio(book));
+}
+
+function esMisterioOficio(book) {
+  return /misterio|thriller|suspense|novela negra|policiaca|psicológico|psicologico/.test(textoGeneroOficio(book));
+}
+
+function esRomanceOficio(book) {
+  return /romance|romántica|romantica|erótica|erotica|romantasy/.test(textoGeneroOficio(book));
+}
+
+function camposOficioAplicables(book) {
+  return OFICIO_CAMPOS.filter(function (campo) {
+    if (campo.grupo === "mundo") return esMundoInventado(book);
+    if (campo.grupo === "misterio") return esMisterioOficio(book);
+    return true;
+  });
+}
+
+function oficioDeLibro(book) {
+  const b = (book && book.bible) || {};
+  const o = (b.oficio && typeof b.oficio === "object") ? b.oficio : {};
+  const salida = {};
+  for (const campo of OFICIO_CAMPOS) salida[campo.id] = textoOficio(o[campo.id]);
+  return salida;
+}
+
+function modoOficio(book, campoId) {
+  const m = book && book.bible && book.bible.oficioModo;
+  return (m && m[campoId] === "manual") ? "manual" : "automatico";
+}
+
+function fijarOficioElemento(book, campoId, modo, valor) {
+  if (!book || !OFICIO_CAMPOS.some(function (c) { return c.id === campoId; })) return false;
+  if (!book.bible || typeof book.bible !== "object") book.bible = {};
+  if (!book.bible.oficio || typeof book.bible.oficio !== "object") book.bible.oficio = {};
+  if (!book.bible.oficioModo || typeof book.bible.oficioModo !== "object") book.bible.oficioModo = {};
+  if (modo === "manual") {
+    book.bible.oficioModo[campoId] = "manual";
+    if (typeof valor === "string") book.bible.oficio[campoId] = valor.trim();
+  } else {
+    book.bible.oficioModo[campoId] = "automatico";
+  }
+  return true;
+}
+
+// Instrucción para el prompt que genera la Biblia (manual y lote):
+// personajes a fondo + campo JSON "oficio" solo con lo que aplica
+// al género. Lo manual de David es canon intocable (como V538).
+function instruccionOficioBiblia(book) {
+  const aplicables = camposOficioAplicables(book);
+  const manuales = aplicables.filter(function (campo) {
+    return modoOficio(book, campo.id) === "manual" && oficioDeLibro(book)[campo.id];
+  });
+  const canonManual = manuales.length
+    ? " ELEMENTOS PUESTOS A MANO POR EL AUTOR (canon intocable, cópialos tal cual en \"oficio\" y no los cambies): " +
+      manuales.map(function (campo) {
+        return campo.etiqueta + ": «" + oficioDeLibro(book)[campo.id] + "»";
+      }).join("; ") + ". Genera automáticamente solo los demás."
+    : "";
+  const lista = aplicables.map(function (campo) {
+    return "\"" + campo.id + "\":\"" + campo.ayuda + "\"";
+  }).join(",");
+  let extra = "";
+  if (esMundoInventado(book)) {
+    extra += " El mundo inventado necesita reglas con límites, coste y consecuencias (nada de poder gratis), historia con cicatrices (guerras pasadas, leyendas, conflictos sin resolver) y un entorno que moldee a su gente (clima, geografía y arquitectura se notan en la cultura, la ropa y el carácter).";
+  }
+  if (esMisterioOficio(book)) {
+    extra += " Como es misterio/thriller, planifica las pistas: la pista clave escondida a plena vista en un momento cotidiano o de tensión; pistas falsas que sean mala interpretación de un hecho real, con sospechosos inocentes que tengan motivos válidos para ocultar algo; y un giro final que duela e importe, cambie la situación del protagonista y cuyas pistas queden plantadas desde el principio pareciendo detalles mundanos.";
+  }
+  return "OFICIO DE ESCRITURA (obligatorio): antes de escalar nada, define el huevecillo: la idea nuclear o germen de la novela en una frase, la que lo sostiene todo; todo lo demás crece de ahí. " +
+    "Reflexiona la estructura previa: mapa de relaciones entre personajes, puntos de giro, qué se muestra y qué no, y cómo se dosifica la intriga. " +
+    "Define el lector objetivo (la forma de contar se adapta a quién va dirigido) y la emoción central: cada novela busca emocionar y tocar un tema que importa o asusta. " +
+    "Conoce a los personajes a fondo para que actúen por sí mismos y no como marionetas: en la descripción de cada personaje incluye su herida, sus contradicciones y su motivación. " +
+    "El protagonista debe ser memorable y activo, nunca pasivo: deseo y miedo profundos, defectos y manías reconocibles y una evolución obligatoria al final. " +
+    "Define también un deuteragonista: segundo personaje clave como espejo, confidente o rival del protagonista, con un contraste de carácter que genere conflicto cotidiano y diálogo natural. " +
+    "Devuelve además el campo \"oficio\" del JSON con estos elementos, cada uno en 1 o 2 frases concretas y ninguno vacío: {\"oficio\":{" + lista + "}}." +
+    extra + canonManual;
+}
+
+// Aplica el oficio que devuelva la IA. Solo pisa campos con texto
+// y nunca lo manual de David. Sin campo oficio, el libro queda
+// como estaba (compatibilidad con respuestas/modelos viejos).
+function aplicarOficioBiblia(book, obj) {
+  if (!book || !obj || typeof obj !== "object") return 0;
+  const o = (obj.oficio && typeof obj.oficio === "object") ? obj.oficio : null;
+  if (!o) return 0;
+  if (!book.bible || typeof book.bible !== "object") book.bible = {};
+  if (!book.bible.oficio || typeof book.bible.oficio !== "object") book.bible.oficio = {};
+  let guardados = 0;
+  for (const campo of OFICIO_CAMPOS) {
+    if (modoOficio(book, campo.id) === "manual" && textoOficio(book.bible.oficio[campo.id])) continue;
+    const v = textoOficio(o[campo.id]);
+    if (v) { book.bible.oficio[campo.id] = v; guardados++; }
+  }
+  return guardados;
+}
+
+// Instrucción para la escaleta: puntos clave por capítulo, ritmo
+// equilibrado y, según género, pistas/giro sembrados a tiempo.
+function instruccionOficioEscaleta(book, desde, hasta, total) {
+  const o = oficioDeLibro(book);
+  let s = " OFICIO DE ESCALETA: respeta el huevecillo de la Biblia" +
+    (o.huevecillo ? " («" + o.huevecillo + "»)" : "") +
+    " y el mapa de relaciones" + (o.mapaRelaciones ? " (" + o.mapaRelaciones + ")" : "") +
+    "; marca los puntos de giro donde la historia cambia de rumbo, decide qué se muestra y qué se guarda, y dosifica la intriga sin soltarlo todo de golpe ni guardarlo todo para el final. " +
+    "En el campo \"que\" de cada capítulo deja los puntos clave de la escena (qué cambia, qué se decide, qué queda abierto), no solo un resumen. " +
+    "Ritmo equilibrado: ningún capítulo se arrastra sin avance ni acelera todo de golpe; alterna detalle y avance, y cierra cada capítulo con algo que tire del siguiente. " +
+    "El deuteragonista debe aparecer con su contraste frente al protagonista generando conflicto cotidiano" +
+    (o.deuteragonista ? " (" + o.deuteragonista + ")" : "") + ". " +
+    "La evolución del protagonista se reparte por la escaleta: al final no puede ser el mismo que al principio" +
+    (o.evolucionProtagonista ? " (" + o.evolucionProtagonista + ")" : "") + ".";
+  if (esMisterioOficio(book)) {
+    s += " MISTERIO, ritmo dos pasos adelante y uno atrás: cada respuesta abre una pregunta nueva. " +
+      "Esconde la pista clave en un momento de tensión o cotidiano, sin señalarla; las pistas falsas nacen de malinterpretar un hecho real y los sospechosos inocentes ocultan algo por motivos válidos." +
+      (o.planPistas ? " Plan de pistas de la Biblia: " + o.planPistas + "." : "");
+    if (desde <= Math.max(3, Math.ceil((total || hasta) / 3))) {
+      s += " Siembra ya en estos capítulos tempranos las pistas del giro final, disfrazadas de detalle mundano" +
+        (o.giroFinal ? " (giro: " + o.giroFinal + ")" : "") + "; al releer deben encajar, pero ahora nadie debe notarlas.";
+    }
+  }
+  if (esRomanceOficio(book)) {
+    s += " TENSIÓN ROMÁNTICA: nace de querer estar juntos y no poder; mantén un obstáculo sostenido entre ellos y no los declares pronto: que cada acercamiento cueste algo.";
+  }
+  return s;
+}
+
+// Tipo de escena según el plan del capítulo (y el género): las
+// reglas de beso/acción/tensión solo entran cuando la escena lo
+// pide, para no inflar cada prompt.
+function tipoEscenaOficio(book, planDesc) {
+  const t = String(planDesc || "").toLowerCase();
+  const tipos = [];
+  if (/beso|besa|besan|besarse|labios|primer beso/.test(t)) tipos.push("beso");
+  if (/persecuci|pelea|lucha|batalla|huida|huye|escapa|disparo|ataque|combate|golpe|explosi/.test(t)) tipos.push("accion");
+  if (esRomanceOficio(book) || /tensión romántica|tension romantica|atracción|atraccion|deseo|enamor/.test(t)) tipos.push("tensionRomantica");
+  return tipos;
+}
+
+// Instrucción para redactar un capítulo: base breve siempre
+// (personajes desde sus heridas + ritmo) y reglas de escena solo
+// si el plan las pide.
+function instruccionOficioCapitulo(book, planDesc) {
+  const o = oficioDeLibro(book);
+  let s = " OFICIO: los personajes actúan desde sus heridas, contradicciones y motivaciones, no como marionetas del argumento" +
+    (o.defectosManias ? " (protagonista: " + o.defectosManias + ")" : "") +
+    "; el protagonista es activo, decide y paga las consecuencias" +
+    (o.miedoProfundo ? ", con su miedo profundo pesando en lo que hace (" + o.miedoProfundo + ")" : "") +
+    ". Ritmo equilibrado: ni arrastrarse en detalle sin avance ni acelerar todo; cada escena cambia algo. " +
+    "Atmósfera al servicio de la acción y los personajes, nunca se los come: el espacio moldea cómo sienten y actúan, no es decorado. " +
+    "Estilo: simplicidad con significado, escribe como hablas, con el ritmo de la puntuación marcando la respiración; claridad sin explicar intenciones fuera del texto: que se entienda por lo que pasa, no por lo que el narrador anuncia." +
+    (o.emocionCentral ? " Emoción central que debe latir en la escena: " + o.emocionCentral + "." : "") +
+    (o.lectorObjetivo ? " Cuenta pensando en tu lector: " + o.lectorObjetivo + "." : "");
+  const tipos = tipoEscenaOficio(book, planDesc);
+  if (tipos.includes("beso")) {
+    s += " ESCENA DE BESO/ROMANCE: nada de clase de anatomía; transmite pulso y nervios. La tensión empieza antes del contacto (miradas, respiración, la pausa de casi). Imperfecciones reales bienvenidas: narices que chocan, risa nerviosa, manos que tiemblan.";
+  }
+  if (tipos.includes("accion")) {
+    s += " ESCENA DE ACCIÓN: frases cortas para acelerar; usa el entorno a favor y en contra; el cuerpo y las emociones pagan el precio real (cansancio, heridas, miedo); que importe quién gana y quién pierde.";
+  }
+  if (tipos.includes("tensionRomantica")) {
+    s += " TENSIÓN ROMÁNTICA: nace de querer estar juntos y no poder; mantén el obstáculo vivo en la escena y no lo resuelvas con una declaración temprana.";
+  }
+  if (esMundoInventado(book) && o.reglasMundo) {
+    s += " Reglas del mundo con coste, sin excepciones gratis: " + o.reglasMundo + ".";
+  }
+  return s;
+}
+
+// Comprobaciones de la revisión final: solo avisan (✓/⚠), nunca
+// reescriben capítulos terminados. Solo las que aplican al género.
+function comprobacionesOficio(book) {
+  const lista = [
+    { id: "protagonistaActivo", etiqueta: "Protagonista activo con evolución" },
+    { id: "deuteragonistaContraste", etiqueta: "Deuteragonista con contraste" },
+    { id: "ritmoCapitulos", etiqueta: "Ritmo de los capítulos" },
+    { id: "emocionCentralCheck", etiqueta: "Emoción central que emociona" },
+  ];
+  if (esMisterioOficio(book)) lista.unshift(
+    { id: "pistasGiro", etiqueta: "Pistas del giro plantadas desde el principio" });
+  if (esMundoInventado(book)) lista.push(
+    { id: "reglasCoste", etiqueta: "Reglas del mundo con coste" });
+  return lista;
+}
+
+function promptComprobacionOficio(book, material) {
+  const o = oficioDeLibro(book);
+  const prometido = camposOficioAplicables(book)
+    .map(function (campo) { return "- " + campo.etiqueta + ": " + (o[campo.id] || "(sin definir en la Biblia)"); })
+    .join("\n");
+  const checks = comprobacionesOficio(book);
+  const forma = "{" + checks.map(function (c) {
+    return "\"" + c.id + "\":{\"claro\":true,\"nota\":\"...\"}";
+  }).join(",") + "}";
+  return "Eres un lector 0 profesional. Comprueba el oficio de esta novela sin reescribir nada: solo juzga y avisa. " +
+    "Lo que la Biblia promete:\n" + prometido + "\n" +
+    "Comprueba: " + checks.map(function (c) { return c.etiqueta; }).join("; ") + ". " +
+    "Para las pistas del giro, mira si están sembradas en capítulos tempranos pareciendo detalle mundano y si el giro importa y cambia al protagonista. " +
+    "Para el ritmo, si algún capítulo se arrastra o acelera todo. " +
+    "Para la emoción central, si la novela emociona de verdad y toca su tema, o se queda fría. " +
+    "El estilo se perfila revisando: valora también si la prosa es simple con significado y respira bien. " +
+    "Devuelve SOLO JSON válido " + forma + " con claro true/false y una nota breve en español por comprobación (qué se ve o qué falta). " +
+    "Si algo no consta en la Biblia, juzga igualmente si la novela lo cumple.\n" +
+    "MATERIAL (escaleta y extractos):\n" + JSON.stringify(String(material || "").slice(0, 14000));
+}
+
+function evaluarOficio(book, obj) {
+  const o = (obj && typeof obj === "object") ? obj : {};
+  return comprobacionesOficio(book).map(function (check) {
+    const r = (o[check.id] && typeof o[check.id] === "object") ? o[check.id] : {};
+    const claro = r.claro === true || r.claro === "true" || r.claro === "sí" || r.claro === "si";
+    return {
+      id: check.id, etiqueta: check.etiqueta, claro: claro,
+      nota: textoOficio(r.nota) || (claro ? "se cumple" : "no consta en la respuesta de la comprobación"),
+    };
+  });
+}
+
+function textoInformeOficio(resultados) {
+  const lista = Array.isArray(resultados) ? resultados : [];
+  if (!lista.length) return "Oficio de escritura: ⚠ no se pudo comprobar.";
+  const lineas = lista.map(function (r) {
+    return (r.claro ? "✓ " : "⚠ ") + r.etiqueta + ": " + r.nota;
+  });
+  const claros = lista.filter(function (r) { return r.claro; }).length;
+  return "Oficio de escritura (" + claros + " de " + lista.length + " bien):\n" +
+    lineas.join("\n") +
+    (claros < lista.length
+      ? "\nSolo es un aviso: no he reescrito ningún capítulo por esto."
+      : "");
+}
+
+function escOficio(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+// Tarjeta «Oficio de escritura» en la Biblia: solo los campos que
+// aplican al género, manual/automático como el contrato V538.
+function tarjetaOficioHtml(book) {
+  const o = oficioDeLibro(book);
+  const informe = (book && book.oficioInforme && Array.isArray(book.oficioInforme.resultados))
+    ? book.oficioInforme.resultados : [];
+  const filas = camposOficioAplicables(book).map(function (campo) {
+    const valor = o[campo.id];
+    const manual = modoOficio(book, campo.id) === "manual";
+    return "<div style=\"margin-top:8px\">" +
+      "<div class=\"row\" style=\"gap:8px;align-items:center;flex-wrap:wrap\">" +
+      "<strong>" + escOficio(campo.etiqueta) + "</strong>" +
+      "<select data-oficio-modo=\"" + campo.id + "\" aria-label=\"Modo: " + escOficio(campo.etiqueta) + "\">" +
+      "<option value=\"automatico\"" + (manual ? "" : " selected") + ">🤖 Automático (lo pone la IA)</option>" +
+      "<option value=\"manual\"" + (manual ? " selected" : "") + ">✏️ Lo pongo yo</option></select>" +
+      (manual ? "<span style=\"font-size:.78rem;color:var(--muted)\">canon tuyo: la IA lo respeta tal cual</span>"
+              : "<span style=\"font-size:.78rem;color:var(--muted)\">la IA lo completa al generar la Biblia</span>") +
+      "</div>" +
+      "<textarea rows=\"2\" data-oficio-valor=\"" + campo.id + "\" style=\"width:100%;margin-top:4px\"" +
+      (manual ? "" : " disabled") +
+      " placeholder=\"" + (manual ? escOficio(campo.ayuda) : (valor ? "" : "sin definir todavía: lo generará la IA")) + "\">" +
+      escOficio(valor) + "</textarea></div>";
+  }).join("");
+  const checks = informe.length
+    ? "<div class=\"desc\" style=\"margin-top:8px\">Última revisión: " +
+      informe.map(function (r) { return (r.claro ? "✓ " : "⚠ ") + escOficio(r.etiqueta); }).join(" · ") + "</div>"
+    : "";
+  return "<strong>Oficio de escritura</strong>" +
+    "<div class=\"desc\" style=\"margin:2px 0 0\">Personajes a fondo, deuteragonista con contraste y, según el género, reglas del mundo o plan de pistas y giro. Cada elemento lo puedes poner tú a mano o dejarlo automático; lo tuyo es canon y la IA solo completa el resto. La revisión final lo comprueba con ✓/⚠ y solo avisa, no reescribe.</div>" +
+    filas + checks;
+}
+
+// src/glue.js — V539 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -17041,6 +17405,7 @@ async function runUnifiedTotalPipeline(isResuming, targetBook) {
       saltados: job.saltados,
     });
     if (job.contratoTexto) job.informeTexto += "\n\n" + job.contratoTexto; // V538
+    if (job.oficioTexto) job.informeTexto += "\n\n" + job.oficioTexto; // V539
   };
 
   const prevCur = CUR_BOOK;
@@ -17283,6 +17648,37 @@ async function runUnifiedTotalPipeline(isResuming, targetBook) {
       if (eContrato && eContrato.name === "AbortError") throw eContrato;
       job.contratoTexto = "Contrato del primer capítulo: ⚠ no se pudo comprobar (" +
         String((eContrato && eContrato.message) || eContrato).slice(0, 140) + "). Solo es un aviso; no se ha tocado el capítulo 1.";
+    }
+
+    // V539: comprobación ligera de oficio (@johanna.48). Solo
+    // avisa ✓/⚠; nunca reescribe capítulos terminados. Caché por
+    // huella de escaleta + primer/último capítulo.
+    try {
+      const capsOficio = (book.capitulos || []).filter(c => c && c.texto && c.texto.trim());
+      if (capsOficio.length) {
+        const escTxt = (book.escenas || []).map(e => (e.titulo || "") + ": " + (e.que || "")).join("\n");
+        const materialOficio = "ESCALETA:\n" + escTxt.slice(0, 7000) +
+          "\nPRIMER CAPÍTULO (extracto):\n" + capsOficio[0].texto.slice(0, 3000) +
+          "\nÚLTIMO CAPÍTULO (extracto):\n" + capsOficio[capsOficio.length - 1].texto.slice(-3000);
+        const huellaOficio = hashTexto(materialOficio);
+        if (book.oficioInforme && book.oficioInforme.huella === huellaOficio) {
+          job.oficioTexto = textoInformeOficio(book.oficioInforme.resultados);
+        } else {
+          progreso("Oficio", 1, 1, 0, 1, "comprobando pistas, protagonista, deuteragonista y ritmo…");
+          await gate();
+          const rawOficio = await runPrompt(promptComprobacionOficio(book, materialOficio), "strict",
+            "Eres un lector 0 profesional. Devuelves solo JSON válido en español.", { maxTokens: 900 });
+          const resultadosOficio = evaluarOficio(book, extraerJsonIA(rawOficio));
+          book.oficioInforme = { fecha: new Date().toISOString(), huella: huellaOficio, resultados: resultadosOficio };
+          job.oficioTexto = textoInformeOficio(resultadosOficio);
+          saveSpecificBook(book, true);
+          if (CUR_BOOK && CUR_BOOK.id === book.id) renderBiblePage();
+        }
+      }
+    } catch (eOficio) {
+      if (eOficio && eOficio.name === "AbortError") throw eOficio;
+      job.oficioTexto = "Oficio de escritura: ⚠ no se pudo comprobar (" +
+        String((eOficio && eOficio.message) || eOficio).slice(0, 140) + "). Solo es un aviso; no se ha tocado ningún capítulo.";
     }
 
     job.status = "completed";
