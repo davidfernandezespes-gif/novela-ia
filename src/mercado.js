@@ -1,4 +1,4 @@
-// src/mercado.js — V540
+// src/mercado.js — V541
 // David (2026-12-13) pegó un texto de estrategia comercial para
 // vender novelas: nicho hambriento antes de escribir, serie o
 // universo que multiplica el retorno, portada y sinopsis que
@@ -22,7 +22,7 @@
 // bible.mercadoModo {campo: "manual"|"automatico"} como el
 // contrato V538 y el oficio V539. Libros antiguos sin esos
 // campos siguen igual: «sin definir», sin inventar ni tocar nada.
-export const MERCADO_VERSION = "V540";
+export const MERCADO_VERSION = "V541";
 
 export const MERCADO_CAMPOS = [
   { id: "nicho", etiqueta: "Nicho hambriento",

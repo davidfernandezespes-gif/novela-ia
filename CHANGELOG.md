@@ -1,5 +1,41 @@
 # CHANGELOG
 
+## V541 — 2026-12-13
+
+### Pack de promoción para redes (@johanna.48)
+
+David pidió otra vez analizar el perfil @johanna.48. Su oficio
+de escritura ya entró en V539 y mercado/venta en V540, sin
+publicaciones nuevas desde la revisión de hoy; lo que quedaba
+sin aplicar era su forma de presentar y vender sus libros en
+redes. Nuevo módulo `src/promocion.js`, datos en
+`bible.promocion` + `bible.promocionModo` (manual/automático
+como contrato/oficio/mercado; lo manual de David es canon).
+Libros antiguos sin esos campos siguen igual («sin definir»).
+La app prepara textos listos para copiar; nunca publica en
+redes ni inventa enlaces.
+
+- **Frase gancho de una línea** con el tropo claro, **etiquetas
+  de género y tropos** visibles y **«si amas…, este libro es
+  para ti»** con comparables de vibra/género en genérico, sin
+  copiar títulos ni marcas ajenas.
+- **Tarjetas de personaje**: una por protagonista, 3-4 rasgos
+  con gancho, su conflicto y una frase suya si consta.
+- **Estética y vibra coherentes** por libro (paleta, ambiente,
+  reclamo visual con los personajes) para que todas las piezas
+  se reconozcan como del mismo libro.
+- **Textos cortos listos para redes**: presentar el libro,
+  presentar un personaje y gancho de capítulo, con llamada a
+  la acción simple editable (sin inventar enlaces) pegada al
+  copiar. Copiar cada texto o el pack entero con un toque.
+- **Tarjeta «Promoción»** en la Biblia, tras Mercado y venta,
+  con botón «Generar pack de promoción». El pack también nace
+  con la Biblia (manual y lote) reutilizando nicho, promesa y
+  sinopsis de venta de V540 como contexto, sin duplicarlos.
+- **Lote**: al terminar cada libro se genera el pack solo, sin
+  pedir nada; si falla no bloquea el lote, queda pendiente y
+  se reintenta cuando el libro vuelva a pasar por la fase.
+
 ## V540 — 2026-12-13
 
 ### Mercado y venta (estrategia comercial)

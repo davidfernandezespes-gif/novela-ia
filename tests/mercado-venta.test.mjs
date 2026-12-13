@@ -1,4 +1,4 @@
-// V540 — Mercado y venta. David (2026-12-13) pegó un texto de
+// V541 — Mercado y venta. David (2026-12-13) pegó un texto de
 // estrategia comercial: nicho hambriento, serie/universo,
 // portada y sinopsis que venden en miniatura, lectores cero sin
 // piedad, lista de correo, números KDP y cuota diaria. Datos
@@ -31,10 +31,10 @@ const libro = (genero, subgenero = [], caps = []) => ({
 });
 const capPalabras = (n) => ({ titulo: "Cap", texto: Array(n).fill("palabra").join(" ") });
 
-test("V540: versión, módulo en el bundle y tarjeta en la Biblia", () => {
-  assert.equal(MERCADO_VERSION, "V540");
-  assert.match(html, /id="niaVersionBadge"[^>]*>V540<\/span>/);
-  assert.match(html, /\/\/ src\/mercado\.js — V540/);
+test("V541: versión, módulo en el bundle y tarjeta en la Biblia", () => {
+  assert.equal(MERCADO_VERSION, "V541");
+  assert.match(html, /id="niaVersionBadge"[^>]*>V541<\/span>/);
+  assert.match(html, /\/\/ src\/mercado\.js — V541/);
   assert.match(html, /id="mercadoCard"/);
   assert.match(html, /id="mercadoBox"/);
   assert.match(html, /tarjetaMercadoHtml\(CUR_BOOK\)/);

@@ -1,4 +1,4 @@
-// V540 — Oficio de escritura (@johanna.48). David (2026-12-13)
+// V541 — Oficio de escritura (@johanna.48). David (2026-12-13)
 // pidió revisar ese perfil y aplicar sus ideas: beso sin anatomía,
 // personajes a fondo, misterio con pistas, giro plantado, mundo
 // con reglas/coste, protagonista memorable, deuteragonista,
@@ -23,10 +23,10 @@ const libro = (genero, subgenero = []) => ({
   capitulos: [{ titulo: "Cap 1", texto: "Texto." }],
 });
 
-test("V540: versión, módulo en el bundle y tarjeta en la Biblia", () => {
-  assert.equal(OFICIO_VERSION, "V540");
-  assert.match(html, /id="niaVersionBadge"[^>]*>V540<\/span>/);
-  assert.match(html, /\/\/ src\/oficio\.js — V540/);
+test("V541: versión, módulo en el bundle y tarjeta en la Biblia", () => {
+  assert.equal(OFICIO_VERSION, "V541");
+  assert.match(html, /id="niaVersionBadge"[^>]*>V541<\/span>/);
+  assert.match(html, /\/\/ src\/oficio\.js — V541/);
   assert.match(html, /id="oficioCard"/);
   assert.match(html, /id="oficioBox"/);
   assert.match(html, /tarjetaOficioHtml\(CUR_BOOK\)/);

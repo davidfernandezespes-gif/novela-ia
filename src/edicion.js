@@ -1,4 +1,4 @@
-// src/edicion.js — V540
+// src/edicion.js — V541
 // David (2026-12-12, ya en Tenerife): «Quiere en el modo lectura,
 // poder editar la novela a mano, para cambiar pequeñas cosas».
 // Piezas puras, sin DOM: contar palabras, detectar si la IA está
@@ -8,7 +8,7 @@
 // va a «Exportados». El texto del capítulo es plano (párrafos
 // separados por saltos de línea, «§§» para subtítulos): se edita
 // tal cual, sin conversión que pierda estructura.
-export const EDICION_VERSION = "V540";
+export const EDICION_VERSION = "V541";
 export const EDICION_HISTORIAL_MAX = 5;
 
 export function contarPalabrasEdicion(texto) {
