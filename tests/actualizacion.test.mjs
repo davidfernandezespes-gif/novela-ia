@@ -25,7 +25,7 @@ const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
 
 test("V514 detección: solo una versión publicada mayor cuenta como nueva", () => {
-  assert.equal(ACTUALIZACION_VERSION, "V541");
+  assert.equal(ACTUALIZACION_VERSION, "V542");
   assert.equal(numeroVersion("V514"), 514);
   assert.equal(numeroVersion("sin versión"), 0);
   assert.equal(versionDesdeHtml('<div>Iris Alcázar <span>V515</span> <span id="brandBook"></span></div>'), "V515");
@@ -92,7 +92,7 @@ test("V514 reanudación: solo los trabajos de la marca se reanudan solos", () =>
 });
 
 test("V514 integración: comprueba al arrancar y periódicamente, guarda y recarga sola", () => {
-  assert.match(html, />V541<\/span> <span id="brandBook"/);
+  assert.match(html, />V542<\/span> <span id="brandBook"/);
   assert.match(html, /comprobarVersionNueva\(\)/);
   assert.match(html, /setTimeout\(comprobarVersionNueva, 8000\)/);
   assert.match(html, /setInterval\(\(\) => \{ if \(!document\.hidden\) comprobarVersionNueva\(\); \}, 60 \* 1000\)/);
@@ -109,7 +109,7 @@ test("V514 integración: comprueba al arrancar y periódicamente, guarda y recar
   // cola pendiente y se relanza sola; la no reanudable hace esperar.
   assert.match(html, /trabajoReanudableActualizacion\(JOB_RUNNING\)/);
   assert.match(html, /\.\.\.\(JOB_RUNNING \? \[JOB_RUNNING\] : \[\]\),\s*\n\s*\.\.\.JOB_QUEUE/);
-  assert.match(html, /todo guardado y reanudado/);
+  assert.match(html, /Continuando en automático/); // V542
 });
 
 test("V514 service worker: caché nueva y activación sin quedarse con la vieja", () => {

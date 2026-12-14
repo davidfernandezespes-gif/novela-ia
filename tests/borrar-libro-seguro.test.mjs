@@ -15,8 +15,8 @@ import { BACKUP_VERSION, decisionBorradoTrasCopia } from "../src/backup.js";
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf-8");
 
 test("V535: versión", () => {
-  assert.equal(BACKUP_VERSION, "V541");
-  assert.match(html, /id="niaVersionBadge"[^>]*>V541<\/span>/);
+  assert.equal(BACKUP_VERSION, "V542");
+  assert.match(html, /id="niaVersionBadge"[^>]*>V542<\/span>/);
 });
 
 test("cabecera sin botón Borrar libro: ni creado ni recolocado", () => {

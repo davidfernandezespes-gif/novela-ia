@@ -1,5 +1,38 @@
 # CHANGELOG
 
+## V542 — 2026-12-14
+
+### Todo en automático tras actualizar o reabrir
+
+David pidió: «Quiero que si se actualice, se ponga todo en
+automático y continúe todo a terminar lo pendiente». Ya existía
+(V528-V541): cuenta atrás de 15 s, pausa de todas las tareas,
+guardado verificado releyendo y reanudación de la cola tras
+actualizar. Huecos que quedaban y se cierran:
+
+- **Al reabrir sin actualización ya no sale ningún diálogo**:
+  antes un `confirm()` bloqueaba el arranque y «Cancelar»
+  descartaba la cola guardada. Ahora todo lo pendiente reanudable
+  arranca solo, igual que tras actualizar.
+- **Nada se queda en pausa**: cola pausada, trabajos en pausa
+  (`hold`/`autoHold` esperando reintento), hora de inicio
+  programada, piloto automático apagado y lote pausado se ponen en
+  automático al arrancar y continúan hasta terminar lo pendiente.
+  Lo cancelado por David (lote o ciclo) no se reactiva.
+- **Sin duplicar**: misma tarea+libro solo entra una vez, en el
+  orden guardado; cada trabajo por partes, revisión y fase del
+  lote continúa desde su última parte guardada, como ya hacía.
+- **Ciclos parados por fallo** (sin IA, JSON inválido) se
+  reactivan solos al reabrir, recuperando su intento automático.
+- **Fallos de IA/red sin descarte**: fuera el tope de 100
+  reintentos que tiraba el trabajo; espera escalonada (5 s, 15 s,
+  60 s, 5 min) y sigue solo, sin bloquear a los demás ni repetir
+  el aviso de error.
+- **La cola guardada conserva** pausa y reintentos de cada
+  trabajo, y en la barra se ve «🤖 Continuando en automático:
+  X pendientes…» con el recuento. Si la actualización no puede
+  guardar, tampoco se queda nada parado: todo sigue en automático.
+
 ## V541 — 2026-12-13
 
 ### Pack de promoción para redes (@johanna.48)

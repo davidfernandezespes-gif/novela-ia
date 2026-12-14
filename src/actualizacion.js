@@ -1,10 +1,10 @@
-// src/actualizacion.js — V541
+// src/actualizacion.js — V542
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-export const ACTUALIZACION_VERSION = "V541";
+export const ACTUALIZACION_VERSION = "V542";
 
 export function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -211,4 +211,78 @@ export function debeAvisarFalloActualizacion(ultimoAviso, version, motivo) {
   if (!ultimoAviso || typeof ultimoAviso !== "object") return true;
   return !(String(ultimoAviso.version || "") === String(version || "") &&
     String(ultimoAviso.motivo || "") === String(motivo || ""));
+}
+
+// ===== V542: todo en automático tras actualizar o reabrir =====
+// David (2026-12-14): «Quiero que si se actualice, se ponga todo en
+// automático y continúe todo a terminar lo pendiente». Huecos que
+// quedaban: al reabrir sin actualización salía un confirm() que
+// bloqueaba (y Cancelar descartaba la cola); tras actualizar, la
+// cola pausada, los trabajos en pausa (hold/autoHold), la hora
+// programada, el piloto apagado y el lote pausado seguían parados
+// hasta que David tocaba algo. Desde V542, al arrancar (actualice o
+// no) todo lo pendiente reanudable se pone en marcha solo, sin
+// diálogos y sin duplicar: misma tarea+libro solo entra una vez, en
+// el orden guardado, y cada fase continúa desde la última parte
+// guardada (eso ya lo hacen partes/pipeline/lote al reejecutarse).
+export function planReanudacionAutomatica(entrada) {
+  const e = entrada || {};
+  const vistos = new Set();
+  const reanudar = [];
+  let duplicados = 0;
+  for (const t of (Array.isArray(e.trabajos) ? e.trabajos : [])) {
+    const seguro = trabajoSeguro(t);
+    if (!seguro || !seguro.btnId) continue;
+    const clave = seguro.btnId + "\u0000" + (seguro.bookId || "");
+    if (vistos.has(clave)) { duplicados++; continue; }
+    vistos.add(clave);
+    // Nada queda en pausa ni esperando su reintento: arranca ya. Si
+    // la IA sigue caída, el reintento escalonado de la cola lo
+    // vuelve a esperar solo, sin bloquear a los demás.
+    reanudar.push({ ...seguro, hold: false, autoHold: false, nextRetryAt: 0 });
+  }
+  return {
+    reanudar,
+    duplicados,
+    colaPausada: false,
+    programadaPara: 0,
+    pilotoOn: true,
+    loteReactivar: debeReactivarLote(e.lote),
+    pendientes: reanudar.length,
+  };
+}
+
+// El lote se reactiva solo si quedó a medias, aunque estuviera en
+// pausa. Cancelado o terminado por David no se toca jamás.
+export function debeReactivarLote(lote) {
+  if (!lote || typeof lote !== "object") return false;
+  const total = Math.max(0, Math.floor(Number(lote.total) || 0));
+  const completados = Math.max(0, Math.floor(Number(lote.completados) || 0));
+  return total > 0 && completados < total && lote.cancelado !== true && lote.terminado !== true;
+}
+
+// Ciclos (pipeline/revisión) parados por un fallo: se reactivan
+// solos al arrancar, incluido el de JSON inválido que ya gastó su
+// reanudación automática en la sesión anterior (al reabrir se le
+// devuelve el intento; la escalada de V515 sigue protegiendo dentro
+// de la sesión). Lo cancelado por David a mano no se reactiva.
+export function ciclosPausadosReactivables(libros) {
+  return (Array.isArray(libros) ? libros : []).filter(b => {
+    const j = b && b.pipelineJob;
+    return !!(j && j.status === "paused" && !/Cancelado por el usuario/i.test(j.lastError || ""));
+  }).map(b => b.id);
+}
+
+export function textoContinuandoAutomatico(plan, trasActualizacion, version) {
+  const p = plan || {};
+  const n = Number(p.pendientes) || 0;
+  const partes = [];
+  if (n) partes.push(n + (n === 1 ? " trabajo pendiente" : " trabajos pendientes"));
+  if (p.loteReactivar) partes.push("el lote de libros");
+  const base = trasActualizacion
+    ? "✓ Actualizada a " + String(version || "").toUpperCase() + ". "
+    : "";
+  if (!partes.length) return base + "🤖 Todo en automático: no queda nada pendiente.";
+  return base + "🤖 Continuando en automático: " + partes.join(" y ") +
+    ", sin que tengas que tocar nada, hasta terminar lo pendiente.";
 }

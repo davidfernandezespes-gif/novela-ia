@@ -1,4 +1,4 @@
-// src/promocion.js — V541
+// src/promocion.js — V542
 // David pidió otra vez analizar el perfil @johanna.48 para la
 // app. Su oficio de escritura ya entró en V539 y el mercado/
 // venta en V540; no había publicaciones nuevas. Lo que quedaba
@@ -19,7 +19,7 @@
 // siguen igual: «sin definir», sin inventar ni tocar nada. La
 // app prepara textos listos para copiar; nunca publica en
 // redes ni inventa enlaces.
-export const PROMOCION_VERSION = "V541";
+export const PROMOCION_VERSION = "V542";
 
 export const PROMOCION_CAMPOS = [
   { id: "fraseGancho", etiqueta: "Frase gancho (una línea)",

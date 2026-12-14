@@ -15,9 +15,9 @@ const html = readFileSync(new URL("../index.html", import.meta.url), "utf-8");
 const glue = readFileSync(new URL("../src/glue.js", import.meta.url), "utf-8");
 
 test("V531 versión y archivo de ajustes en la carpeta", () => {
-  assert.equal(PARTES_VERSION, "V541");
+  assert.equal(PARTES_VERSION, "V542");
   assert.equal(AJUSTES_FILE, "_ajustes.json");
-  assert.match(html, /id="niaVersionBadge"[^>]*>V541<\/span>/);
+  assert.match(html, /id="niaVersionBadge"[^>]*>V542<\/span>/);
 });
 
 test("dividir en partes: lotes con número, sin perder elementos", () => {
