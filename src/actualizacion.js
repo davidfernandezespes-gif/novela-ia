@@ -1,10 +1,10 @@
-// src/actualizacion.js — V542
+// src/actualizacion.js — V543
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-export const ACTUALIZACION_VERSION = "V542";
+export const ACTUALIZACION_VERSION = "V543";
 
 export function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -67,6 +67,11 @@ export function crearMarcaActualizacion(datos) {
     // V528: recuento verificado antes de recargar, para anunciarlo al volver.
     libros: Number(d.libros) || 0,
     palabras: Number(d.palabras) || 0,
+    // V543: inventario de pendientes guardado antes de recargar,
+    // para reanudar exacto y enseñar el número real (novelas por
+    // crear incluidas) al volver.
+    inventario: d.inventario && typeof d.inventario === "object"
+      ? resumenInventarioPendientes(d.inventario) : null,
   };
 }
 
@@ -285,4 +290,183 @@ export function textoContinuandoAutomatico(plan, trasActualizacion, version) {
   if (!partes.length) return base + "🤖 Todo en automático: no queda nada pendiente.";
   return base + "🤖 Continuando en automático: " + partes.join(" y ") +
     ", sin que tengas que tocar nada, hasta terminar lo pendiente.";
+}
+
+// ===== V543: buscar TODO lo pendiente y ponerse con ello =====
+// David (2026-12-14): «cuando se actualice la App se guarde todo
+// antes, se actualice, y busque todo todo lo pendiente y se ponga
+// con las tareas pendientes» + «que me cree las novelas que puse a
+// trabajar en pendiente, las que le había dicho que creará».
+// Inventario puro de TODAS las fuentes de pendientes reales:
+// cola de trabajos (incl. no reanudables, que quedan anotados),
+// novelas por crear del lote (número GUARDADO, jamás cambiado
+// aquí), libro del lote en curso y saltados, faltas por libro
+// (Biblia/escaleta/redactar/revisión) de libros en automático,
+// ciclos parados por fallo, pack de promoción pendiente, carátula
+// a medias, órdenes del buzón móvil sin procesar y guardado en
+// carpetas pendiente. Sin duplicar: lo que ya está en la cola no
+// se cuenta otra vez como falta. Lo cancelado por David (lote o
+// ciclo) y los libros en modo manual no se tocan: quedan fuera
+// de lo accionable y solo se anotan como respetados.
+export function inventarioPendientes(entrada) {
+  const e = entrada || {};
+  const items = [];
+  const enCola = new Set();
+  const trabajos = Array.isArray(e.trabajos) ? e.trabajos : [];
+  let cola = 0, noReanudables = 0;
+  for (const t of trabajos) {
+    const seguro = trabajoSeguro(t);
+    if (!seguro) continue;
+    if (t.reanudable === false || !seguro.btnId) {
+      noReanudables++;
+      items.push({ tipo: "no-reanudable", accion: "anotado", bookId: seguro.bookId,
+        btnId: seguro.btnId, etiqueta: seguro.label || seguro.btnId || "trabajo sin nombre" });
+      continue;
+    }
+    const clave = seguro.btnId + "\u0000" + (seguro.bookId || "");
+    if (enCola.has(clave)) continue;
+    enCola.add(clave);
+    cola++;
+    items.push({ tipo: "cola", accion: "reanudar", bookId: seguro.bookId,
+      btnId: seguro.btnId, etiqueta: seguro.label || seguro.btnId });
+  }
+  // Novelas por crear: manda el número guardado en el PC de David.
+  const lote = e.lote && typeof e.lote === "object" ? e.lote : null;
+  let novelasPorCrear = 0, loteEnCurso = 0, loteSaltados = 0, loteRespetado = "";
+  if (lote) {
+    const total = Math.max(0, Math.floor(Number(lote.total) || 0));
+    const siguiente = Math.min(total, Math.max(0, Math.floor(Number(lote.siguiente) || 0)));
+    const completados = Math.max(0, Math.floor(Number(lote.completados) || 0));
+    if (lote.cancelado === true) loteRespetado = "cancelado";
+    else if (lote.terminado === true || (total > 0 && completados >= total)) loteRespetado = "terminado";
+    else if (total > 0) {
+      novelasPorCrear = Math.max(0, total - siguiente);
+      loteEnCurso = lote.actual && lote.actual.bookId ? 1 : 0;
+      loteSaltados = Array.isArray(lote.saltados) ? lote.saltados.length : 0;
+      if (novelasPorCrear) items.push({ tipo: "novelas-por-crear", accion: "crear",
+        cantidad: novelasPorCrear, total: total,
+        etiqueta: novelasPorCrear + " novela(s) por crear de las " + total + " que mandaste crear" });
+      if (loteEnCurso) items.push({ tipo: "lote-en-curso", accion: "reanudar",
+        bookId: String(lote.actual.bookId),
+        etiqueta: "novela del lote en curso «" + String(lote.actual.titulo || "") + "»" +
+          (lote.actual.fase ? " (" + lote.actual.fase + ")" : "") });
+      if (loteSaltados) items.push({ tipo: "lote-saltados", accion: "reintentar",
+        cantidad: loteSaltados,
+        etiqueta: loteSaltados + " novela(s) del lote saltadas, se reintentan al final" });
+    }
+  }
+  let faltas = 0, ciclos = 0, promocion = 0, caratulas = 0, manualesRespetados = 0;
+  for (const b of (Array.isArray(e.libros) ? e.libros : [])) {
+    if (!b || !b.id || b.loteAutomatizado) continue;
+    const titulo = String(b.titulo || "Sin título");
+    const j = b.pipelineJob;
+    if (j && j.status === "paused") {
+      if (/Cancelado por el usuario/i.test(j.lastError || "")) {
+        items.push({ tipo: "ciclo-cancelado", accion: "respetado", bookId: b.id,
+          etiqueta: "ciclo de «" + titulo + "» cancelado por ti: no se toca" });
+      } else {
+        ciclos++;
+        items.push({ tipo: "ciclo", accion: "reanudar", bookId: b.id,
+          etiqueta: "ciclo parado por fallo de «" + titulo + "»" });
+      }
+    }
+    if (b.promocionEstado === "pendiente") {
+      promocion++;
+      items.push({ tipo: "promocion", accion: "reintentar", bookId: b.id,
+        btnId: "niaPromocionPendiente",
+        etiqueta: "pack de promoción pendiente de «" + titulo + "»" });
+    }
+    if (/generando/i.test(String(b.caratulaEstado || "")) && !b.caratulaDataUrl &&
+        !enCola.has("btnGenCoverArt\u0000" + b.id)) {
+      caratulas++;
+      items.push({ tipo: "caratula", accion: "reintentar", bookId: b.id,
+        btnId: "btnGenCoverArt",
+        etiqueta: "carátula a medias de «" + titulo + "»" });
+    }
+    const listaFaltas = Array.isArray(b.faltas) ? b.faltas : [];
+    if (!listaFaltas.length) continue;
+    // Los libros del lote los completa el propio lote (en curso /
+    // saltados / por crear): sus faltas no se cuentan otra vez.
+    if (b.loteOrigen) continue;
+    if (b.modo === "manual") { manualesRespetados++; continue; }
+    for (const f of listaFaltas) {
+      if (!f || !f.btn) continue;
+      if (enCola.has(f.btn + "\u0000" + b.id)) continue; // ya está en la cola: no duplicar
+      faltas++;
+      items.push({ tipo: "falta", accion: "encolar", bookId: b.id, btnId: f.btn,
+        etiqueta: String(f.label || f.btn) + " de «" + titulo + "»" });
+    }
+  }
+  const ordenes = Math.max(0, Math.floor(Number(e.ordenesSinProcesar) || 0));
+  if (ordenes) items.push({ tipo: "ordenes-movil", accion: "procesar", cantidad: ordenes,
+    etiqueta: ordenes + " orden(es) del buzón móvil sin procesar" });
+  const guardado = e.guardadoPendiente && typeof e.guardadoPendiente === "object"
+    ? e.guardadoPendiente : {};
+  const destinosFallidos = Array.isArray(guardado.destinosFallidos)
+    ? guardado.destinosFallidos.filter(Boolean).map(String) : [];
+  const guardadoPendiente = guardado.sucio === true || destinosFallidos.length > 0;
+  if (guardadoPendiente) items.push({ tipo: "guardado", accion: "reintentar",
+    etiqueta: "guardado en carpetas pendiente" +
+      (destinosFallidos.length ? " (" + destinosFallidos.join(", ") + ")" : "") });
+  const accionables = items.filter(i => i.accion !== "respetado");
+  return {
+    items: items,
+    total: accionables.length,
+    cola: cola,
+    noReanudables: noReanudables,
+    novelasPorCrear: novelasPorCrear,
+    loteTotal: lote ? Math.max(0, Math.floor(Number(lote.total) || 0)) : 0,
+    loteEnCurso: loteEnCurso,
+    loteSaltados: loteSaltados,
+    loteRespetado: loteRespetado,
+    faltas: faltas,
+    ciclos: ciclos,
+    promocion: promocion,
+    caratulas: caratulas,
+    manualesRespetados: manualesRespetados,
+    ordenesSinProcesar: ordenes,
+    guardadoPendiente: guardadoPendiente,
+  };
+}
+
+export function textoInventarioPendientes(inv, trasActualizacion, version) {
+  const i = inv || {};
+  const base = trasActualizacion
+    ? "✓ Actualizada a " + String(version || "").toUpperCase() + ". "
+    : "";
+  if (!i.total) return base + "🔎 Buscando pendientes… 0 encontrados. Todo en automático, nada que hacer.";
+  const partes = [];
+  if (i.novelasPorCrear) partes.push(i.novelasPorCrear.toLocaleString("es-ES") +
+    " novela(s) por crear de las " + Number(i.loteTotal || 0).toLocaleString("es-ES") + " que mandaste crear");
+  if (i.loteEnCurso) partes.push("la novela del lote en curso");
+  if (i.loteSaltados) partes.push(i.loteSaltados + " saltada(s) para reintentar al final");
+  if (i.cola) partes.push(i.cola + " trabajo(s) en cola");
+  if (i.faltas) partes.push(i.faltas + " paso(s) que faltan en tus libros");
+  if (i.ciclos) partes.push(i.ciclos + " ciclo(s) parado(s) por fallo");
+  if (i.promocion) partes.push(i.promocion + " pack(s) de promoción");
+  if (i.caratulas) partes.push(i.caratulas + " carátula(s) a medias");
+  if (i.ordenesSinProcesar) partes.push(i.ordenesSinProcesar + " orden(es) del móvil");
+  if (i.guardadoPendiente) partes.push("el guardado en carpetas");
+  if (i.noReanudables) partes.push(i.noReanudables + " anotado(s) que no se pueden reanudar solos (quedan guardados, no se descartan)");
+  return base + "🔎 Buscando pendientes… " + i.total + " encontrado(s): " +
+    partes.join(", ") + ". Me pongo con todo en automático, sin duplicar nada.";
+}
+
+// Resumen compacto del inventario para guardarlo en la marca de
+// actualización (antes de recargar) y poder reanudar exacto.
+export function resumenInventarioPendientes(inv) {
+  const i = inv || {};
+  return {
+    total: Number(i.total) || 0,
+    cola: Number(i.cola) || 0,
+    novelasPorCrear: Number(i.novelasPorCrear) || 0,
+    loteTotal: Number(i.loteTotal) || 0,
+    faltas: Number(i.faltas) || 0,
+    ciclos: Number(i.ciclos) || 0,
+    promocion: Number(i.promocion) || 0,
+    caratulas: Number(i.caratulas) || 0,
+    ordenesSinProcesar: Number(i.ordenesSinProcesar) || 0,
+    guardadoPendiente: i.guardadoPendiente === true,
+    noReanudables: Number(i.noReanudables) || 0,
+  };
 }

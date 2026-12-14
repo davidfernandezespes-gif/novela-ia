@@ -31,10 +31,10 @@ const libro = (genero, subgenero = [], caps = []) => ({
 });
 const capPalabras = (n) => ({ titulo: "Cap", texto: Array(n).fill("palabra").join(" ") });
 
-test("V542: versión, módulo en el bundle y tarjeta en la Biblia", () => {
-  assert.equal(MERCADO_VERSION, "V542");
-  assert.match(html, /id="niaVersionBadge"[^>]*>V542<\/span>/);
-  assert.match(html, /\/\/ src\/mercado\.js — V542/);
+test("V543: versión, módulo en el bundle y tarjeta en la Biblia", () => {
+  assert.equal(MERCADO_VERSION, "V543");
+  assert.match(html, /id="niaVersionBadge"[^>]*>V543<\/span>/);
+  assert.match(html, /\/\/ src\/mercado\.js — V543/);
   assert.match(html, /id="mercadoCard"/);
   assert.match(html, /id="mercadoBox"/);
   assert.match(html, /tarjetaMercadoHtml\(CUR_BOOK\)/);

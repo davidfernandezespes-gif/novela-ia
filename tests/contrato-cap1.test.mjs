@@ -30,10 +30,10 @@ const libroNuevo = () => ({
   capitulos: [{ titulo: "Día 1", texto: "Loli contó los días que le quedaban." }],
 });
 
-test("V542: versión, módulo en el bundle y tarjeta en la Biblia", () => {
-  assert.equal(CONTRATO_VERSION, "V542");
-  assert.match(html, /id="niaVersionBadge"[^>]*>V542<\/span>/);
-  assert.match(html, /\/\/ src\/contrato\.js — V542/);
+test("V543: versión, módulo en el bundle y tarjeta en la Biblia", () => {
+  assert.equal(CONTRATO_VERSION, "V543");
+  assert.match(html, /id="niaVersionBadge"[^>]*>V543<\/span>/);
+  assert.match(html, /\/\/ src\/contrato\.js — V543/);
   assert.match(html, /id="contratoCap1Card"/);
   assert.match(html, /id="contratoCap1Box"/);
   assert.match(html, /tarjetaContratoHtml\(CUR_BOOK\)/);

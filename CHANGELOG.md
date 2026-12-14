@@ -1,5 +1,44 @@
 # CHANGELOG
 
+## V543 — 2026-12-14
+
+### Guardar todo, actualizar y buscar TODO lo pendiente
+
+David pidió: «cuando se actualice la App se guarde todo antes,
+se actualice, y busque todo todo lo pendiente y se ponga con
+las tareas pendientes», y aclaró: «que me cree las novelas que
+puse a trabajar en pendiente, las que le había dicho que
+creará». El guardado completo verificado antes de actualizar
+ya existía (V528) y no se toca; se refuerza guardando también
+el **inventario de pendientes** en la marca de reanudación.
+
+- **Inventario visible al arrancar** (tras actualizar y al
+  reabrir): «🔎 Buscando pendientes… X encontrados: N novela(s)
+  por crear de las M que mandaste crear, la novela del lote en
+  curso, trabajos en cola, pasos que faltan, ciclos parados,
+  promoción, carátulas a medias, órdenes del móvil, guardado…».
+  El número de novelas por crear es el **guardado en su PC**,
+  tal cual: la app no lo cambia nunca.
+- **Fuentes auditadas (9)**: cola de trabajos, novelas por
+  crear del lote, libro del lote en curso, saltados del lote,
+  faltas por libro (Biblia/escaleta/redactar/revisión) en
+  libros automáticos, ciclos parados por fallo, pack de
+  promoción pendiente, carátula a medias, buzón móvil y
+  guardado en carpetas pendiente.
+- **Huecos cerrados**: la promoción pendiente de libros fuera
+  del lote ahora se encola y se reintenta sola (antes solo la
+  reintentaba el lote); la carátula a medias y las faltas se
+  encolan al arrancar sin duplicar lo ya en cola; el buzón
+  móvil se revisa al momento, no a los 8 segundos; el guardado
+  pendiente se reintenta al arrancar; y los trabajos que no se
+  pueden reanudar solos quedan **anotados y guardados** (antes
+  solo en una copia que la cola sobrescribía), contados en el
+  inventario y vueltos a mirar en cada arranque.
+- Sin duplicar (lo que ya está en cola no se cuenta como
+  falta; las novelas ya creadas no se recrean: el lote sigue
+  creando una a una desde donde iba) y sin tocar lo cancelado
+  por David ni los libros en modo manual.
+
 ## V542 — 2026-12-14
 
 ### Todo en automático tras actualizar o reabrir

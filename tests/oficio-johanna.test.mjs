@@ -23,10 +23,10 @@ const libro = (genero, subgenero = []) => ({
   capitulos: [{ titulo: "Cap 1", texto: "Texto." }],
 });
 
-test("V542: versión, módulo en el bundle y tarjeta en la Biblia", () => {
-  assert.equal(OFICIO_VERSION, "V542");
-  assert.match(html, /id="niaVersionBadge"[^>]*>V542<\/span>/);
-  assert.match(html, /\/\/ src\/oficio\.js — V542/);
+test("V543: versión, módulo en el bundle y tarjeta en la Biblia", () => {
+  assert.equal(OFICIO_VERSION, "V543");
+  assert.match(html, /id="niaVersionBadge"[^>]*>V543<\/span>/);
+  assert.match(html, /\/\/ src\/oficio\.js — V543/);
   assert.match(html, /id="oficioCard"/);
   assert.match(html, /id="oficioBox"/);
   assert.match(html, /tarjetaOficioHtml\(CUR_BOOK\)/);

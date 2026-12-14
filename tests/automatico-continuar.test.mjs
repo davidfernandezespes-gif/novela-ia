@@ -1,4 +1,4 @@
-// V542 — David (2026-12-14): «si se actualice, se ponga todo en
+// V543 — David (2026-12-14): «si se actualice, se ponga todo en
 // automático y continúe todo a terminar lo pendiente». Tras
 // actualizar y tras recargar/reabrir: sin diálogos, sin pausas que
 // se queden, sin duplicar y sin descartar por fallos.
@@ -15,8 +15,8 @@ import {
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
-test("V542 plan: todo lo pendiente se reanuda despausado, sin duplicar y en orden", () => {
-  assert.equal(ACTUALIZACION_VERSION, "V542");
+test("V543 plan: todo lo pendiente se reanuda despausado, sin duplicar y en orden", () => {
+  assert.equal(ACTUALIZACION_VERSION, "V543");
   const plan = planReanudacionAutomatica({
     trabajos: [
       { label: "Redactar pendientes", bookId: "libro-1", btnId: "btnAutoWriteBook", hold: true },
@@ -38,7 +38,7 @@ test("V542 plan: todo lo pendiente se reanuda despausado, sin duplicar y en orde
   assert.equal(plan.loteReactivar, true);
 });
 
-test("V542 lote: se reactiva aunque esté en pausa; cancelado o terminado no se toca", () => {
+test("V543 lote: se reactiva aunque esté en pausa; cancelado o terminado no se toca", () => {
   assert.equal(debeReactivarLote({ total: 10, completados: 2, pausado: true }), true);
   assert.equal(debeReactivarLote({ total: 10, completados: 2 }), true);
   assert.equal(debeReactivarLote({ total: 10, completados: 2, cancelado: true }), false);
@@ -47,7 +47,7 @@ test("V542 lote: se reactiva aunque esté en pausa; cancelado o terminado no se 
   assert.equal(debeReactivarLote({ total: 0, completados: 0 }), false);
 });
 
-test("V542 ciclos parados por fallo se reactivan; lo cancelado por David no", () => {
+test("V543 ciclos parados por fallo se reactivan; lo cancelado por David no", () => {
   const libros = [
     { id: "a", pipelineJob: { status: "paused", lastError: "sin IA" } },
     { id: "b", pipelineJob: { status: "paused", lastError: "JSON inválido", autoReanudosJson: 1 } },
@@ -58,18 +58,18 @@ test("V542 ciclos parados por fallo se reactivan; lo cancelado por David no", ()
   assert.deepEqual(ciclosPausadosReactivables(libros), ["a", "b"]);
 });
 
-test("V542 texto visible: continuando en automático con los pendientes", () => {
+test("V543 texto visible: continuando en automático con los pendientes", () => {
   const plan = planReanudacionAutomatica({
     trabajos: [{ label: "X", bookId: "1", btnId: "btnAutoWriteBook" }],
     lote: { total: 5, completados: 1, pausado: true },
   });
-  assert.match(textoContinuandoAutomatico(plan, true, "V542"),
-    /Actualizada a V542\. 🤖 Continuando en automático: 1 trabajo pendiente y el lote de libros/);
+  assert.match(textoContinuandoAutomatico(plan, true, "V543"),
+    /Actualizada a V543\. 🤖 Continuando en automático: 1 trabajo pendiente y el lote de libros/);
   assert.match(textoContinuandoAutomatico({ pendientes: 0 }, false, ""),
     /Todo en automático: no queda nada pendiente/);
 });
 
-test("V542 arranque sin diálogos: resumeSavedQueue ya no pregunta ni descarta", () => {
+test("V543 arranque sin diálogos: resumeSavedQueue ya no pregunta ni descarta", () => {
   const ini = html.indexOf("function resumeSavedQueue() {");
   const fin = html.indexOf("// Hora de inicio programada", ini);
   const cuerpo = html.slice(ini, fin);
@@ -82,18 +82,18 @@ test("V542 arranque sin diálogos: resumeSavedQueue ya no pregunta ni descarta",
   assert.ok(!html.includes('confirm("Tenías '), "fuera el diálogo de reanudar/descartar");
 });
 
-test("V542 la cola guardada conserva pausa y reintentos de cada trabajo", () => {
+test("V543 la cola guardada conserva pausa y reintentos de cada trabajo", () => {
   assert.match(html, /reintentosAuto: j\.reintentosAuto \|\| 0/);
   assert.match(html, /colaPausada: QUEUE_PAUSED/);
 });
 
-test("V542 fallos de IA/red: reintento escalonado sin tope que descarte lo pendiente", () => {
+test("V543 fallos de IA/red: reintento escalonado sin tope que descarte lo pendiente", () => {
   assert.ok(!html.includes("(job.reintentosAuto || 0) < 100"), "sin tope de 100 reintentos");
   assert.match(html, /sin tope de reintentos: lo pendiente no se descarta/);
   assert.match(html, /esperaReintentoTrabajo\(job\.reintentosAuto\)/);
 });
 
-test("V542 lote pausado se despausa solo al arrancar; si la actualización falla, todo sigue en automático", () => {
+test("V543 lote pausado se despausa solo al arrancar; si la actualización falla, todo sigue en automático", () => {
   const ini = html.indexOf("function reanudarLoteAutomatizado() {");
   const cuerpo = html.slice(ini, ini + 900);
   assert.match(cuerpo, /pausado: false/);

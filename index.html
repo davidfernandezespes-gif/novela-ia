@@ -868,7 +868,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
 <header class="topbar">
   <span id="topMotor" title="Motor de IA en uso" style="font-size:0.8rem;color:#047857;font-weight:600;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px;flex-shrink:1"></span>
   <div class="top-centro" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0">
-  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V542</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
+  <div class="brand-title">Iris Alcázar <span id="niaVersionBadge" title="Versión de la app" style="font-size:0.82em;font-weight:800;background:#1e3a8a;color:#fff;border-radius:999px;padding:1px 9px;vertical-align:middle">V543</span> <span id="brandBook" style="font-size:0.78em;opacity:0.95;font-weight:700;margin-left:8px;color:#1e3a8a"></span></div>
   <nav class="top-tabs" id="topTabs">
     <button data-tab="referencias">Libros de referencia</button>
     <button data-tab="ideas" class="active">Idea</button>
@@ -1548,7 +1548,7 @@ body:has(#tab-manual.page-tab.active) { --tab-bg: #e5e7eb; --tab-c: #4b5563; }
   <strong style="font-size:0.96rem">💾 Copias de seguridad: el disco sí o sí, cada minuto</strong>
   <div style="font-size:0.85rem;margin-top:6px"><b>El disco duro es la prioridad:</b> en cada guardado se escribe <b>primero en tu carpeta del disco</b> y se <b>verifica releyéndola</b> antes de darlo por bueno; el estado dice siempre «💾 Disco ✓ guardado a las HH:MM:SS (X libros, Y palabras)». Si la carpeta no está elegida, pierde el permiso o algo falla, sale un <b>aviso grande que no se va</b> con botón para elegir/reconectar la carpeta y se reintenta solo cada minuto: nunca se dice «guardado» si solo quedó en el navegador. La app no puede escribir en tu disco sin que elijas la carpeta y des permiso: es un límite del navegador.</div>
   <div style="font-size:0.82rem;color:var(--muted)">Se guarda <b>en tu ordenador</b>, no en la memoria del navegador: cada minuto, si algo cambió, se guarda <b>todo</b> (todos los libros empezados, terminados y a medias, la cola, la configuración y tus ajustes) en <b>tu carpeta del disco</b> y en las de <b>OneDrive/Drive</b> que añadas, <b>poco a poco y por partes</b> (solo lo que cambió, libro a libro). El navegador es solo una caché temporal para arrancar rápido: si se limpia, tus libros siguen en tu carpeta. Los trabajos largos también van por partes (capítulo a capítulo, «parte X de Y»), guardando cada parte en tu ordenador antes de seguir; si cierras o se actualiza a mitad, continúa desde la última parte guardada sin repetir nada. Además, copia versionada antes de borrar, rehacer, vaciar o regenerar (historial de 10 en IndexedDB, cada copia con fecha, versión y crc32).</div>
-  <div style="font-size:0.82rem;margin-top:6px;color:var(--muted)">🔄 <b>Actualización automática:</b> la app comprueba sola si hay una versión nueva al arrancar y cada minuto. Si la hay, sale un aviso grande con cuenta atrás (15 segundos, sin que tengas que pulsar nada; hay botón «Actualizar ahora» por si no quieres esperar): se pausan todas las tareas, se guarda todo de forma fiable —libros, capítulo en curso, cola y configuración, en el navegador, tu carpeta y tus nubes conectadas—, se comprueba releyendo lo guardado que coincide, se actualiza y todo se pone en automático y continúa solo hasta terminar lo pendiente —cola, piloto, lote y trabajos por partes, aunque algo quedara en pausa—, con el mensaje «🤖 Continuando en automático: X pendientes». Lo mismo al recargar o reabrir la app: nada de preguntas, todo sigue solo. Lo que estés escribiendo a mano entra en ese guardado. Si el guardado o la comprobación fallaran, no se actualiza, te avisa del motivo, las tareas se reanudan como estaban y lo reintenta solo en un minuto.</div>
+  <div style="font-size:0.82rem;margin-top:6px;color:var(--muted)">🔄 <b>Actualización automática:</b> la app comprueba sola si hay una versión nueva al arrancar y cada minuto. Si la hay, sale un aviso grande con cuenta atrás (15 segundos, sin que tengas que pulsar nada; hay botón «Actualizar ahora» por si no quieres esperar): se pausan todas las tareas, se guarda todo de forma fiable —libros, capítulo en curso, cola y configuración, en el navegador, tu carpeta y tus nubes conectadas—, se comprueba releyendo lo guardado que coincide, se actualiza y todo se pone en automático y continúa solo hasta terminar lo pendiente —cola, piloto, lote y trabajos por partes, aunque algo quedara en pausa—, busca <b>todo todo lo pendiente</b> —cola, <b>las novelas que mandaste crear y aún no se han creado (con su número guardado)</b>, pasos que faltan en tus libros, ciclos parados, promoción, carátulas a medias, órdenes del móvil y guardados— y se pone con todo en automático, con el mensaje «🔎 Buscando pendientes… X encontrados». Lo mismo al recargar o reabrir la app: nada de preguntas, todo sigue solo. Lo que estés escribiendo a mano entra en ese guardado. Si el guardado o la comprobación fallaran, no se actualiza, te avisa del motivo, las tareas se reanudan como estaban y lo reintenta solo en un minuto.</div>
   <div style="font-size:0.82rem;margin-top:6px;color:var(--muted)">☁ <b>Libros descargados, a la nube:</b> los libros que subas o importes a la biblioteca se guardan <b>al momento</b> en todas tus carpetas (disco primero verificado, OneDrive/Drive incluidas), libro a libro, sin esperar al guardado de cada minuto. Y los que descargues o exportes desde la app (.epub, .pdf, .docx, .cbz o copia .json/.zip) se guardan además en la subcarpeta <b>«Exportados»</b> de cada carpeta, con fecha y sin sobrescribir exportaciones anteriores. Ojo: la app no puede vigilar la carpeta Descargas de Windows ni subir libros descargados fuera de Iris; solo sube lo que entra o sale por la app.</div>
   <div id="niaDiscoStatus" style="font-size:0.85rem;margin-top:6px;font-weight:600">💾 Disco: comprobando carpeta…</div>
   <div id="niaUsoNavegador" style="font-size:0.82rem;margin-top:6px;color:var(--muted)"></div>
@@ -2341,6 +2341,53 @@ function toggleQueuePause() {
 // estaban en cola antes de recargar se reanudan solos, sin preguntar.
 const COLA_COPIA_KEY = "nIA_studio_v5:cola_copia";   // copia de seguridad: la última cola guardada, antes de cualquier cambio al reabrir
 const ACTUALIZACION_MARCA_KEY = "nIA_studio_v5:actualizacion_marca";
+
+// V543: inventario de TODO lo pendiente (cola, novelas por crear
+// del lote con su número guardado, faltas, ciclos, promoción,
+// carátulas, buzón móvil y guardado) para enseñarlo y ponerse
+// con ello en automático tras actualizar o reabrir.
+const PENDIENTES_ANOTADOS_KEY = "nIA_studio_v5:pendientes_anotados";
+function construirInventarioPendientes(trabajos) {
+  if (typeof inventarioPendientes !== "function") return null;
+  const control = (typeof loteActivo === "function") ? loteActivo()
+    : (typeof loteControlMasReciente === "function" ? loteControlMasReciente() : null);
+  return inventarioPendientes({
+    trabajos: trabajos || [],
+    lote: control ? control.loteAutomatizado : null,
+    libros: DB_BOOKS.libros.map(b => ({
+      id: b.id, titulo: b.titulo, modo: (typeof modoLibro === "function" ? modoLibro(b) : b.modo),
+      loteOrigen: b.loteOrigen || "", loteAutomatizado: !!b.loteAutomatizado,
+      pipelineJob: b.pipelineJob || null,
+      promocionEstado: b.promocionEstado || "",
+      caratulaEstado: b.caratulaEstado || "",
+      caratulaDataUrl: b.caratulaDataUrl ? "si" : "",
+      faltas: (typeof faltasLibro === "function" && !b.loteAutomatizado) ? faltasLibro(b) : [],
+    })),
+    ordenesSinProcesar: 0, // el buzón se revisa al momento; si hay órdenes, se procesan y se anuncian
+    guardadoPendiente: {
+      sucio: !!(window.__carpetaPendiente || (typeof DIRTY_IDS !== "undefined" && DIRTY_IDS.size)),
+      destinosFallidos: (typeof DISCO_ULTIMO_ERROR !== "undefined" && DISCO_ULTIMO_ERROR) ? ["carpeta principal"] : [],
+    },
+  });
+}
+function registrarHandlerPromocionPendiente() {
+  if (typeof JOB_HANDLERS === "undefined" || JOB_HANDLERS.niaPromocionPendiente) return;
+  JOB_HANDLERS.niaPromocionPendiente = async function (bookId) {
+    const libro = DB_BOOKS.libros.find(x => x.id === bookId);
+    if (!libro || typeof estadoPackPromocion !== "function" || estadoPackPromocion(libro).completo) {
+      if (libro) { libro.promocionEstado = "listo"; saveStore(); scheduleDiskSave([libro.id]); }
+      return;
+    }
+    const raw = await runPrompt(promptPackPromocion(libro), "default",
+      "Eres un editor de novelas. Devuelves solo JSON válido en español, sin texto fuera del JSON.",
+      { maxTokens: 2500 });
+    const obj = extraerJsonIA(raw);
+    if (obj) aplicarPromocionBiblia(libro, obj);
+    libro.promocionEstado = estadoPackPromocion(libro).completo ? "listo" : "pendiente";
+    saveStore(); scheduleDiskSave([libro.id]);
+    if (libro.promocionEstado !== "listo") throw new Error("pack de promoción aún incompleto: queda pendiente y se reintenta solo");
+  };
+}
 function resumeSavedQueue() {
   // V542 (David, 2026-12-14): «si se actualice, se ponga todo en
   // automático y continúe todo a terminar lo pendiente». Vale tras
@@ -2348,9 +2395,20 @@ function resumeSavedQueue() {
   // que bloqueen ni de descartar la cola; todo lo pendiente
   // reanudable arranca solo, sin duplicar, y cada trabajo continúa
   // desde su última parte guardada.
+  registrarHandlerPromocionPendiente();
   let guardado = null;
   try { guardado = JSON.parse(localStorage.getItem(COLA_KEY) || "null"); } catch (e) {}
-  const todos = (guardado && guardado.jobs) || [];
+  // V543: los trabajos que no se pudieron reanudar solos quedaron
+  // anotados (nunca descartados): se vuelven a mirar por si ahora
+  // sí se pueden, y si no, siguen anotados y contados.
+  let anotados = [];
+  try { anotados = JSON.parse(localStorage.getItem(PENDIENTES_ANOTADOS_KEY) || "[]") || []; } catch (e) {}
+  const vistosTodos = new Set();
+  const todos = [...((guardado && guardado.jobs) || []), ...anotados].filter(j => {
+    const k = [j && j.btnId || "", j && j.bookId || "", j && j.label || ""].join("\u0000");
+    if (vistosTodos.has(k)) return false;
+    vistosTodos.add(k); return true;
+  });
   // Copia de seguridad: nunca se pierde la cola anterior
   if (todos.length) { try { localStorage.setItem(COLA_COPIA_KEY, JSON.stringify({ copiadoEl: Date.now(), jobs: todos })); } catch (e) {} }
   const jobs = todos.filter(j => j.btnId && JOB_HANDLERS[j.btnId] && DB_BOOKS.libros.some(b => b.id === j.bookId));
@@ -2386,11 +2444,36 @@ function resumeSavedQueue() {
     });
   }
   plan.reanudar.forEach(j => enqueueJob(j.label, () => JOB_HANDLERS[j.btnId](j.bookId), j.btnId, j.bookId));
+  // V543: buscar TODO lo pendiente y ponerse con ello. El
+  // inventario se enseña con el número real guardado de novelas
+  // por crear; promoción, carátulas a medias y faltas de libros
+  // en automático se encolan sin duplicar lo ya en cola, el
+  // buzón móvil se revisa al momento y el guardado pendiente se
+  // reintenta. Lo cancelado por David y lo manual no se toca.
+  const inventario = construirInventarioPendientes(
+    todos.map(j => ({ ...j, reanudable: jobs.includes(j) })));
+  if (inventario) {
+    inventario.items.forEach(i => {
+      if ((i.tipo === "promocion" || i.tipo === "caratula" || i.tipo === "falta") && i.btnId && i.bookId) {
+        const fn = JOB_HANDLERS[i.btnId] ? () => JOB_HANDLERS[i.btnId](i.bookId)
+          : () => { const el = document.getElementById(i.btnId); if (el) el.click(); };
+        enqueueJob(i.etiqueta, fn, i.btnId, i.bookId);
+      }
+    });
+    if (inventario.guardadoPendiente) { try { scheduleDiskSave(); } catch (e) {} }
+    mostrarEnBarra(textoInventarioPendientes(inventario, trasActualizacion, versionAbierta.trim()));
+    try { localStorage.setItem("nIA_studio_v5:ultimo_inventario_pendientes",
+      JSON.stringify({ en: Date.now(), resumen: resumenInventarioPendientes(inventario),
+        items: inventario.items.map(i => i.etiqueta) })); } catch (e) {}
+  }
+  if (typeof niaMovilRevisarBuzon === "function") setTimeout(() => niaMovilRevisarBuzon(), 300);
+  // Lo no reanudable queda anotado y guardado, no descartado.
+  try { localStorage.setItem(PENDIENTES_ANOTADOS_KEY, JSON.stringify(noReanudables)); } catch (e) {}
   if (noReanudables.length) {
     showBannerError("Había " + noReanudables.length + " trabajo(s) que no se pueden reanudar solos (" +
-      noReanudables.map(j => j.label).join(", ") + "). Siguen guardados en la copia de seguridad del navegador; el resto continúa en automático.");
+      noReanudables.map(j => j.label).join(", ") + "). Quedan anotados y guardados, no se descartan; el resto continúa en automático.");
   }
-  if (plan.pendientes || plan.loteReactivar || trasActualizacion) {
+  if (!inventario && (plan.pendientes || plan.loteReactivar || trasActualizacion)) {
     mostrarEnBarra(textoContinuandoAutomatico(plan, trasActualizacion, versionAbierta.trim()));
   }
   saveQueue(); renderBusyBar(); processJobs();
@@ -7692,13 +7775,13 @@ function partirLibroHumanizado(texto, totalCapitulos) {
   return { ok: true, capitulos: capitulos };
 }
 
-// src/backup.js — V542
+// src/backup.js — V543
 // Copias de seguridad versionadas (puras, sin DOM): un snapshot es un
 // objeto JSON serializable con fecha, versión, motivo, crc32 y payload.
 // V510: el historial (10) vive en IndexedDB y el disco manda; en
 // localStorage solo queda una caché mínima (1-3 copias), porque 10
 // copias completas con carátulas llenaban su cuota (~5 MB).
-const BACKUP_VERSION = "V542";
+const BACKUP_VERSION = "V543";
 const BACKUP_MAX = 10; // historial en IndexedDB/disco; en localStorage solo unas pocas (V510, ver maxCopiasNavegador)
 
 function snapshotId(fechaIso) {
@@ -8502,7 +8585,7 @@ function informeExportadoEnCarpetas(resultados, nombre) {
   return partes.join(". ");
 }
 
-// src/drive.js — V542
+// src/drive.js — V543
 // Copia automática en Google Drive (pura, sin DOM): nombres de archivo,
 // detección de cambios por hash, rotación segura y payload. La conexión
 // OAuth (Google Identity Services) y las llamadas fetch viven en el glue.
@@ -8512,7 +8595,7 @@ const DRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
 const DRIVE_FOLDER_NAME = "Iris Alcázar — copias";
 const DRIVE_APP_PROP_KEY = "irisAlcazar";
 const DRIVE_APP_PROP_VALUE = "copia-drive";
-const DRIVE_VERSION = "V542";
+const DRIVE_VERSION = "V543";
 
 // Nombre de archivo de una copia: fecha legible y ordenable, con la
 // marca de la app. Ej.: iris-alcazar-copia-2026-12-11_17-35-02.json
@@ -8663,7 +8746,7 @@ function clientIdValido(id) {
   return /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(String(id || "").trim());
 }
 
-// src/storage.js — V542
+// src/storage.js — V543
 // Guardado con debounce y manejo de cuota (puro, sin DOM).
 // El guardado en disco NOVELAIA ya tenía debounce (800 ms en
 // scheduleDiskSave); aquí se unifica el de localStorage para no
@@ -9661,7 +9744,7 @@ function resumenTokens(lista) {
   return total;
 }
 
-// src/jsonia.js — V542
+// src/jsonia.js — V543
 // JSON de la IA sin atascos. Fallo real de David (2026-12-11 19:43):
 // en la revisión automática, etapa 2/4 RAE cap. 4, el modelo local
 // respondió pero no como JSON válido; el ciclo entero se paró y la
@@ -9670,7 +9753,7 @@ function resumenTokens(lista) {
 // devuelva el modelo, escalada al momento (reparar → reintento con
 // instrucción correctiva → trozos más pequeños, con tope de
 // intentos) y salto de lo que se resista para seguir con el resto.
-const JSONIA_VERSION = "V542";
+const JSONIA_VERSION = "V543";
 
 // Se añade al prompt cuando la respuesta anterior no era JSON válido.
 // Nunca se reintenta la petición idéntica.
@@ -9964,7 +10047,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
   return { hechos, saltados };
 }
 
-// src/revision.js — V542
+// src/revision.js — V543
 // Revisión automática del libro (continuidad + RAE + lector 0), lógica
 // pura sin DOM: caché por hash, deduplicación y verificación de fallos,
 // correcciones por fragmentos verificados, parada temprana e informe.
@@ -9980,7 +10063,7 @@ async function ejecutarConSaltos(items, procesar, onSaltado) {
 // comprobar tamaño ni contenido. Aquí: salida por fragmentos (pocos
 // tokens), solo se re-revisa lo que cambió (hash), se para en cuanto
 // no hay fallos nuevos reales y lo dudoso se enseña sin aplicarse.
-const REVISION_VERSION = "V542";
+const REVISION_VERSION = "V543";
 const REV_MAX_RONDAS = { auditoria: 4, rae: 3, lector0: 2 };
 
 // Hash corto y estable (FNV-1a) para la caché por capítulo/bloque.
@@ -10270,13 +10353,13 @@ function trocearPorParrafos(texto, maxChars) {
   return bloques;
 }
 
-// src/actualizacion.js — V542
+// src/actualizacion.js — V543
 // Actualización automática segura de la PWA (lógica pura, sin DOM):
 // detectar una versión desplegada más nueva, no recargar jamás con
 // trabajo en curso sin guardar, y dejar una marca para anunciar la
 // actualización y reanudar la cola tras la recarga.
 
-const ACTUALIZACION_VERSION = "V542";
+const ACTUALIZACION_VERSION = "V543";
 
 function numeroVersion(version) {
   const m = String(version || "").trim().match(/^V(\d+)$/i);
@@ -10339,6 +10422,11 @@ function crearMarcaActualizacion(datos) {
     // V528: recuento verificado antes de recargar, para anunciarlo al volver.
     libros: Number(d.libros) || 0,
     palabras: Number(d.palabras) || 0,
+    // V543: inventario de pendientes guardado antes de recargar,
+    // para reanudar exacto y enseñar el número real (novelas por
+    // crear incluidas) al volver.
+    inventario: d.inventario && typeof d.inventario === "object"
+      ? resumenInventarioPendientes(d.inventario) : null,
   };
 }
 
@@ -10559,7 +10647,186 @@ function textoContinuandoAutomatico(plan, trasActualizacion, version) {
     ", sin que tengas que tocar nada, hasta terminar lo pendiente.";
 }
 
-// src/ordenes.js — V542
+// ===== V543: buscar TODO lo pendiente y ponerse con ello =====
+// David (2026-12-14): «cuando se actualice la App se guarde todo
+// antes, se actualice, y busque todo todo lo pendiente y se ponga
+// con las tareas pendientes» + «que me cree las novelas que puse a
+// trabajar en pendiente, las que le había dicho que creará».
+// Inventario puro de TODAS las fuentes de pendientes reales:
+// cola de trabajos (incl. no reanudables, que quedan anotados),
+// novelas por crear del lote (número GUARDADO, jamás cambiado
+// aquí), libro del lote en curso y saltados, faltas por libro
+// (Biblia/escaleta/redactar/revisión) de libros en automático,
+// ciclos parados por fallo, pack de promoción pendiente, carátula
+// a medias, órdenes del buzón móvil sin procesar y guardado en
+// carpetas pendiente. Sin duplicar: lo que ya está en la cola no
+// se cuenta otra vez como falta. Lo cancelado por David (lote o
+// ciclo) y los libros en modo manual no se tocan: quedan fuera
+// de lo accionable y solo se anotan como respetados.
+function inventarioPendientes(entrada) {
+  const e = entrada || {};
+  const items = [];
+  const enCola = new Set();
+  const trabajos = Array.isArray(e.trabajos) ? e.trabajos : [];
+  let cola = 0, noReanudables = 0;
+  for (const t of trabajos) {
+    const seguro = trabajoSeguro(t);
+    if (!seguro) continue;
+    if (t.reanudable === false || !seguro.btnId) {
+      noReanudables++;
+      items.push({ tipo: "no-reanudable", accion: "anotado", bookId: seguro.bookId,
+        btnId: seguro.btnId, etiqueta: seguro.label || seguro.btnId || "trabajo sin nombre" });
+      continue;
+    }
+    const clave = seguro.btnId + "\u0000" + (seguro.bookId || "");
+    if (enCola.has(clave)) continue;
+    enCola.add(clave);
+    cola++;
+    items.push({ tipo: "cola", accion: "reanudar", bookId: seguro.bookId,
+      btnId: seguro.btnId, etiqueta: seguro.label || seguro.btnId });
+  }
+  // Novelas por crear: manda el número guardado en el PC de David.
+  const lote = e.lote && typeof e.lote === "object" ? e.lote : null;
+  let novelasPorCrear = 0, loteEnCurso = 0, loteSaltados = 0, loteRespetado = "";
+  if (lote) {
+    const total = Math.max(0, Math.floor(Number(lote.total) || 0));
+    const siguiente = Math.min(total, Math.max(0, Math.floor(Number(lote.siguiente) || 0)));
+    const completados = Math.max(0, Math.floor(Number(lote.completados) || 0));
+    if (lote.cancelado === true) loteRespetado = "cancelado";
+    else if (lote.terminado === true || (total > 0 && completados >= total)) loteRespetado = "terminado";
+    else if (total > 0) {
+      novelasPorCrear = Math.max(0, total - siguiente);
+      loteEnCurso = lote.actual && lote.actual.bookId ? 1 : 0;
+      loteSaltados = Array.isArray(lote.saltados) ? lote.saltados.length : 0;
+      if (novelasPorCrear) items.push({ tipo: "novelas-por-crear", accion: "crear",
+        cantidad: novelasPorCrear, total: total,
+        etiqueta: novelasPorCrear + " novela(s) por crear de las " + total + " que mandaste crear" });
+      if (loteEnCurso) items.push({ tipo: "lote-en-curso", accion: "reanudar",
+        bookId: String(lote.actual.bookId),
+        etiqueta: "novela del lote en curso «" + String(lote.actual.titulo || "") + "»" +
+          (lote.actual.fase ? " (" + lote.actual.fase + ")" : "") });
+      if (loteSaltados) items.push({ tipo: "lote-saltados", accion: "reintentar",
+        cantidad: loteSaltados,
+        etiqueta: loteSaltados + " novela(s) del lote saltadas, se reintentan al final" });
+    }
+  }
+  let faltas = 0, ciclos = 0, promocion = 0, caratulas = 0, manualesRespetados = 0;
+  for (const b of (Array.isArray(e.libros) ? e.libros : [])) {
+    if (!b || !b.id || b.loteAutomatizado) continue;
+    const titulo = String(b.titulo || "Sin título");
+    const j = b.pipelineJob;
+    if (j && j.status === "paused") {
+      if (/Cancelado por el usuario/i.test(j.lastError || "")) {
+        items.push({ tipo: "ciclo-cancelado", accion: "respetado", bookId: b.id,
+          etiqueta: "ciclo de «" + titulo + "» cancelado por ti: no se toca" });
+      } else {
+        ciclos++;
+        items.push({ tipo: "ciclo", accion: "reanudar", bookId: b.id,
+          etiqueta: "ciclo parado por fallo de «" + titulo + "»" });
+      }
+    }
+    if (b.promocionEstado === "pendiente") {
+      promocion++;
+      items.push({ tipo: "promocion", accion: "reintentar", bookId: b.id,
+        btnId: "niaPromocionPendiente",
+        etiqueta: "pack de promoción pendiente de «" + titulo + "»" });
+    }
+    if (/generando/i.test(String(b.caratulaEstado || "")) && !b.caratulaDataUrl &&
+        !enCola.has("btnGenCoverArt\u0000" + b.id)) {
+      caratulas++;
+      items.push({ tipo: "caratula", accion: "reintentar", bookId: b.id,
+        btnId: "btnGenCoverArt",
+        etiqueta: "carátula a medias de «" + titulo + "»" });
+    }
+    const listaFaltas = Array.isArray(b.faltas) ? b.faltas : [];
+    if (!listaFaltas.length) continue;
+    // Los libros del lote los completa el propio lote (en curso /
+    // saltados / por crear): sus faltas no se cuentan otra vez.
+    if (b.loteOrigen) continue;
+    if (b.modo === "manual") { manualesRespetados++; continue; }
+    for (const f of listaFaltas) {
+      if (!f || !f.btn) continue;
+      if (enCola.has(f.btn + "\u0000" + b.id)) continue; // ya está en la cola: no duplicar
+      faltas++;
+      items.push({ tipo: "falta", accion: "encolar", bookId: b.id, btnId: f.btn,
+        etiqueta: String(f.label || f.btn) + " de «" + titulo + "»" });
+    }
+  }
+  const ordenes = Math.max(0, Math.floor(Number(e.ordenesSinProcesar) || 0));
+  if (ordenes) items.push({ tipo: "ordenes-movil", accion: "procesar", cantidad: ordenes,
+    etiqueta: ordenes + " orden(es) del buzón móvil sin procesar" });
+  const guardado = e.guardadoPendiente && typeof e.guardadoPendiente === "object"
+    ? e.guardadoPendiente : {};
+  const destinosFallidos = Array.isArray(guardado.destinosFallidos)
+    ? guardado.destinosFallidos.filter(Boolean).map(String) : [];
+  const guardadoPendiente = guardado.sucio === true || destinosFallidos.length > 0;
+  if (guardadoPendiente) items.push({ tipo: "guardado", accion: "reintentar",
+    etiqueta: "guardado en carpetas pendiente" +
+      (destinosFallidos.length ? " (" + destinosFallidos.join(", ") + ")" : "") });
+  const accionables = items.filter(i => i.accion !== "respetado");
+  return {
+    items: items,
+    total: accionables.length,
+    cola: cola,
+    noReanudables: noReanudables,
+    novelasPorCrear: novelasPorCrear,
+    loteTotal: lote ? Math.max(0, Math.floor(Number(lote.total) || 0)) : 0,
+    loteEnCurso: loteEnCurso,
+    loteSaltados: loteSaltados,
+    loteRespetado: loteRespetado,
+    faltas: faltas,
+    ciclos: ciclos,
+    promocion: promocion,
+    caratulas: caratulas,
+    manualesRespetados: manualesRespetados,
+    ordenesSinProcesar: ordenes,
+    guardadoPendiente: guardadoPendiente,
+  };
+}
+
+function textoInventarioPendientes(inv, trasActualizacion, version) {
+  const i = inv || {};
+  const base = trasActualizacion
+    ? "✓ Actualizada a " + String(version || "").toUpperCase() + ". "
+    : "";
+  if (!i.total) return base + "🔎 Buscando pendientes… 0 encontrados. Todo en automático, nada que hacer.";
+  const partes = [];
+  if (i.novelasPorCrear) partes.push(i.novelasPorCrear.toLocaleString("es-ES") +
+    " novela(s) por crear de las " + Number(i.loteTotal || 0).toLocaleString("es-ES") + " que mandaste crear");
+  if (i.loteEnCurso) partes.push("la novela del lote en curso");
+  if (i.loteSaltados) partes.push(i.loteSaltados + " saltada(s) para reintentar al final");
+  if (i.cola) partes.push(i.cola + " trabajo(s) en cola");
+  if (i.faltas) partes.push(i.faltas + " paso(s) que faltan en tus libros");
+  if (i.ciclos) partes.push(i.ciclos + " ciclo(s) parado(s) por fallo");
+  if (i.promocion) partes.push(i.promocion + " pack(s) de promoción");
+  if (i.caratulas) partes.push(i.caratulas + " carátula(s) a medias");
+  if (i.ordenesSinProcesar) partes.push(i.ordenesSinProcesar + " orden(es) del móvil");
+  if (i.guardadoPendiente) partes.push("el guardado en carpetas");
+  if (i.noReanudables) partes.push(i.noReanudables + " anotado(s) que no se pueden reanudar solos (quedan guardados, no se descartan)");
+  return base + "🔎 Buscando pendientes… " + i.total + " encontrado(s): " +
+    partes.join(", ") + ". Me pongo con todo en automático, sin duplicar nada.";
+}
+
+// Resumen compacto del inventario para guardarlo en la marca de
+// actualización (antes de recargar) y poder reanudar exacto.
+function resumenInventarioPendientes(inv) {
+  const i = inv || {};
+  return {
+    total: Number(i.total) || 0,
+    cola: Number(i.cola) || 0,
+    novelasPorCrear: Number(i.novelasPorCrear) || 0,
+    loteTotal: Number(i.loteTotal) || 0,
+    faltas: Number(i.faltas) || 0,
+    ciclos: Number(i.ciclos) || 0,
+    promocion: Number(i.promocion) || 0,
+    caratulas: Number(i.caratulas) || 0,
+    ordenesSinProcesar: Number(i.ordenesSinProcesar) || 0,
+    guardadoPendiente: i.guardadoPendiente === true,
+    noReanudables: Number(i.noReanudables) || 0,
+  };
+}
+
+// src/ordenes.js — V543
 // Recuadro «💬 Dile a la IA qué hacer»: David escribe una orden con
 // sus palabras («revísame todos», «continúa con todos los capítulos
 // que faltan», «hazme la carátula de todos») y la app la convierte en
@@ -10570,7 +10837,7 @@ function textoContinuandoAutomatico(plan, trasActualizacion, version) {
 // navegador (recuadro, llamada al motor, confirmación y encolado)
 // vive en src/glue.js. Nada se encola sin que David pulse «Hacerlo»,
 // y ninguna orden puede borrar libros ni texto.
-const ORDENES_VERSION = "V542";
+const ORDENES_VERSION = "V543";
 
 // Acciones reales de la app a las que puede llevar una orden. btnId es
 // el trabajo de la cola existente que la ejecuta sobre cada libro
@@ -11061,7 +11328,7 @@ function parseEstadoMovil(contenido) {
   return [];
 }
 
-// src/onedrive.js — V542
+// src/onedrive.js — V543
 // Copia automática en OneDrive (pura, sin DOM): validación de Client
 // IDs, URL de autorización OAuth con PKCE, nombres, rotación segura y
 // mensajes de error. La conexión (ventana de Microsoft, intercambio
@@ -11075,7 +11342,7 @@ function parseEstadoMovil(contenido) {
 // 10 + 1/hora 24 h + 1/día 14 días borrando solo copias de la app.
 // Ámbito mínimo: Files.ReadWrite.AppFolder (la app solo ve su
 // carpeta de aplicación en OneDrive, «Aplicaciones/Iris Alcázar»).
-const ONEDRIVE_VERSION = "V542";
+const ONEDRIVE_VERSION = "V543";
 const ONEDRIVE_SCOPE =
   "https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access";
 const ONEDRIVE_INTERVAL_MS = 60000; // copia automática cada minuto
@@ -11223,7 +11490,7 @@ function mensajeErrorOneDrive(error) {
   return "No se pudo guardar la copia en OneDrive" + (status ? " (error " + status + ")" : "") + ". Se reintentará solo en el siguiente minuto.";
 }
 
-// src/progreso.js — V542
+// src/progreso.js — V543
 // Progreso visible de la escaleta (orden de David 2026-12-11 20:01:
 // «aqui tiene que poner por que capitulo va creando la escaleta»).
 // La escaleta se genera por bloques (una llamada al motor por bloque
@@ -11235,7 +11502,7 @@ function mensajeErrorOneDrive(error) {
 // guarda en el libro (sobrevive a pausa, guardado de cada minuto y
 // actualización automática con reanudación). La parte de navegador
 // (tarjeta, barra y pintado) vive en index.html.
-const PROGRESO_VERSION = "V542";
+const PROGRESO_VERSION = "V543";
 
 function enteroSeguro(v, defecto) {
   const n = Math.floor(+v);
@@ -11323,7 +11590,7 @@ function debeContinuarEscaleta(marca, total, escenasGuardadas) {
   return enteroSeguro(escenasGuardadas, 0) >= hechas;
 }
 
-// src/partes.js — V542
+// src/partes.js — V543
 // David (2026-12-12): «que se guarde en el ordenador, no en la
 // memoria del explorador, que vaya haciendo de a poco todos los
 // trabajos o los divida por partes las que necesite».
@@ -11340,7 +11607,7 @@ function debeContinuarEscaleta(marca, total, escenasGuardadas) {
 //    Drive/OneDrive, aviso ignorado, perfil) se guarda también en
 //    `_ajustes.json` dentro de las carpetas. Sin claves ni tokens:
 //    solo ajustes. El navegador queda como caché temporal.
-const PARTES_VERSION = "V542";
+const PARTES_VERSION = "V543";
 const AJUSTES_FILE = "_ajustes.json";
 
 // ---------- Trabajos por partes ----------
@@ -11546,7 +11813,7 @@ function textoDondeSeGuarda(hayCarpeta) {
     : "Todavía no hay carpeta de tu ordenador conectada: de momento solo hay caché en este navegador. Conecta tu carpeta y todo pasará a guardarse en tu ordenador, poco a poco y por partes.";
 }
 
-// src/lote.js — V542
+// src/lote.js — V543
 // David (2026-12-12): lote de libros automatizado. Él elige el
 // número de libros («diez, veinte, cien, mil, diez mil, los que
 // sea»), el trabajo se titula «Lote de libros automatizado» (nunca
@@ -11556,7 +11823,7 @@ function textoDondeSeGuarda(hayCarpeta) {
 // crea y encola vive en el script principal y guarda el estado del
 // lote en el libro de control, así sobrevive a recargas y a la
 // actualización automática sin duplicar libros ni capítulos.
-const LOTE_VERSION = "V542";
+const LOTE_VERSION = "V543";
 const LOTE_TITULO = "Lote de libros automatizado";
 // A partir de aquí el lote es «grande»: confirmación extra con el
 // número exacto, para que un cero de más no lance miles sin querer.
@@ -12089,7 +12356,7 @@ function estadoLoteParaInforme(entrada, libros, ahora, destinos, versionApp) {
   };
 }
 
-// src/edicion.js — V542
+// src/edicion.js — V543
 // David (2026-12-12, ya en Tenerife): «Quiere en el modo lectura,
 // poder editar la novela a mano, para cambiar pequeñas cosas».
 // Piezas puras, sin DOM: contar palabras, detectar si la IA está
@@ -12099,7 +12366,7 @@ function estadoLoteParaInforme(entrada, libros, ahora, destinos, versionApp) {
 // va a «Exportados». El texto del capítulo es plano (párrafos
 // separados por saltos de línea, «§§» para subtítulos): se edita
 // tal cual, sin conversión que pierda estructura.
-const EDICION_VERSION = "V542";
+const EDICION_VERSION = "V543";
 const EDICION_HISTORIAL_MAX = 5;
 
 function contarPalabrasEdicion(texto) {
@@ -12206,7 +12473,7 @@ function guardadoEdicionConfirmado(resultados) {
   return { ok: buenos.length > 0, destinosOk: buenos.length, destinosTotal: lista.length };
 }
 
-// src/contrato.js — V542
+// src/contrato.js — V543
 // David (2026-12-13) pasó un reel de Instagram (@virginiaargumosa)
 // y pidió: «utiliza esto en la App de novelas ia». El reel dice que
 // en el primer capítulo deben quedar claros 4 elementos: 1) el
@@ -12219,7 +12486,7 @@ function guardadoEdicionConfirmado(resultados) {
 // los libros antiguos sin ese campo siguen funcionando (se leen los
 // equivalentes que ya hubiera: género → tono, voz/POV/tiempo → voz
 // del narrador) y lo que no conste se muestra «sin definir».
-const CONTRATO_VERSION = "V542";
+const CONTRATO_VERSION = "V543";
 
 const CONTRATO_CAMPOS = [
   { id: "protagonistaDeseo", etiqueta: "Protagonista y su deseo",
@@ -12447,7 +12714,7 @@ function tarjetaContratoHtml(book) {
     filas;
 }
 
-// src/oficio.js — V542
+// src/oficio.js — V543
 // David (2026-12-13) pidió revisar el perfil de Instagram
 // @johanna.48 (autora/ilustradora, consejos de escritura en
 // carruseles) y aplicar sus ideas a la app. Ideas aplicadas:
@@ -12464,7 +12731,7 @@ function tarjetaContratoHtml(book) {
 // bible.oficioModo {campo: "manual"|"automatico"} como el
 // contrato V538. Libros antiguos sin esos campos siguen igual:
 // «sin definir», sin inventar ni tocar nada.
-const OFICIO_VERSION = "V542";
+const OFICIO_VERSION = "V543";
 
 // grupo: "siempre" | "mundo" (fantasía/ciencia ficción/distopía…)
 // | "misterio" (misterio/thriller/suspense). Solo se piden y se
@@ -12791,7 +13058,7 @@ function tarjetaOficioHtml(book) {
     filas + checks;
 }
 
-// src/mercado.js — V542
+// src/mercado.js — V543
 // David (2026-12-13) pegó un texto de estrategia comercial para
 // vender novelas: nicho hambriento antes de escribir, serie o
 // universo que multiplica el retorno, portada y sinopsis que
@@ -12815,7 +13082,7 @@ function tarjetaOficioHtml(book) {
 // bible.mercadoModo {campo: "manual"|"automatico"} como el
 // contrato V538 y el oficio V539. Libros antiguos sin esos
 // campos siguen igual: «sin definir», sin inventar ni tocar nada.
-const MERCADO_VERSION = "V542";
+const MERCADO_VERSION = "V543";
 
 const MERCADO_CAMPOS = [
   { id: "nicho", etiqueta: "Nicho hambriento",
@@ -13308,7 +13575,7 @@ function tarjetaMercadoHtml(book) {
     "</div>" + checks;
 }
 
-// src/promocion.js — V542
+// src/promocion.js — V543
 // David pidió otra vez analizar el perfil @johanna.48 para la
 // app. Su oficio de escritura ya entró en V539 y el mercado/
 // venta en V540; no había publicaciones nuevas. Lo que quedaba
@@ -13329,7 +13596,7 @@ function tarjetaMercadoHtml(book) {
 // siguen igual: «sin definir», sin inventar ni tocar nada. La
 // app prepara textos listos para copiar; nunca publica en
 // redes ni inventa enlaces.
-const PROMOCION_VERSION = "V542";
+const PROMOCION_VERSION = "V543";
 
 const PROMOCION_CAMPOS = [
   { id: "fraseGancho", etiqueta: "Frase gancho (una línea)",
@@ -13592,7 +13859,7 @@ function tarjetaPromocionHtml(book) {
     filas;
 }
 
-// src/glue.js — V542 (solo navegador, lo inyecta build.mjs en index.html)
+// src/glue.js — V543 (solo navegador, lo inyecta build.mjs en index.html)
 // Une los módulos puros (humanizador, backup, storage) con la app:
 // botones, paneles, copias antes de borrar y verificación de arranque.
 // No se importa en Node: usa $, esc, CUR_BOOK, DB_BOOKS, saveStore,
@@ -21776,6 +22043,9 @@ async function ejecutarActualizacion(intentoManual) {
     programadaPara: QUEUE_START_AT,
     libros: verificacion.huella.libros,
     palabras: verificacion.huella.palabras,
+    // V543: inventario de pendientes guardado antes de recargar
+    // (novelas por crear con su número guardado incluido).
+    inventario: construirInventarioPendientes(ACTUALIZACION_PREVIO.trabajos),
   });
   try {
     QUEUE_PAUSED = true; LOOP_PAUSED = true;

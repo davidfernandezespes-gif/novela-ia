@@ -47,10 +47,10 @@ const packIA = () => ({ promocion: {
   llamadaAccion: "Link en mi bio para leerlo 📖",
 } });
 
-test("V542: versión, módulo en el bundle y tarjeta en la Biblia", () => {
-  assert.equal(PROMOCION_VERSION, "V542");
-  assert.match(html, /id="niaVersionBadge"[^>]*>V542<\/span>/);
-  assert.match(html, /\/\/ src\/promocion\.js — V542/);
+test("V543: versión, módulo en el bundle y tarjeta en la Biblia", () => {
+  assert.equal(PROMOCION_VERSION, "V543");
+  assert.match(html, /id="niaVersionBadge"[^>]*>V543<\/span>/);
+  assert.match(html, /\/\/ src\/promocion\.js — V543/);
   assert.match(html, /id="promocionCard"/);
   assert.match(html, /tarjetaPromocionHtml\(CUR_BOOK\)/);
   assert.match(html, /instruccionPromocionBiblia\(CUR_BOOK\)/);
